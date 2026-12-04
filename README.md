@@ -10,13 +10,13 @@
 
 <p align="center">
   <b>A phone that is a full computer, and that you shape yourself.</b><br>
-  Android 17 with a real Linux inside, AI that builds for you, and a design worth looking at.
+  Android 17 with a real Linux, a system that works with AI, and a design worth looking at.
 </p>
 
 <p align="center">
   <a href="https://github.com/eyzner/VELIQEN-OS/releases/latest"><img src="https://img.shields.io/github/v/release/eyzner/VELIQEN-OS?label=download&style=for-the-badge&color=e61e2d" alt="Download"></a>
   <img src="https://img.shields.io/badge/Android-17-1c1c1e?style=for-the-badge&logo=android&logoColor=3ddc84" alt="Android 17">
-  <img src="https://img.shields.io/badge/Arch_Linux-inside-1c1c1e?style=for-the-badge&logo=archlinux&logoColor=1793d1" alt="Arch Linux inside">
+  <img src="https://img.shields.io/badge/Arch_Linux-ARM-1c1c1e?style=for-the-badge&logo=archlinux&logoColor=1793d1" alt="Arch Linux ARM">
   <img src="https://img.shields.io/badge/ARM64-GSI-1c1c1e?style=for-the-badge" alt="ARM64 GSI">
 </p>
 
@@ -24,7 +24,7 @@
 
 ## 🐧 A real Linux, in your pocket
 
-This is not an emulator or a stripped-down shell. **Arch Linux ARM ships inside the system** and installs in the background without a download. Then the full Linux world opens up:
+This is not an emulator or a stripped-down shell. VELIQEN OS has **Arch Linux ARM**, and with it the full Linux world:
 
 - **Install Linux apps** with `pacman` and the AUR, the same way you would on a desktop.
 - Linux apps live in the app drawer next to Android apps, under their own **Linux** tab.
@@ -33,7 +33,7 @@ This is not an emulator or a stripped-down shell. **Arch Linux ARM ships inside 
 
 ## ✨ Ask, and the phone builds it
 
-Describe what you need, and AI creates it for you: **a widget, a mini app or a whole theme**. Choose **Create with…** from the home screen menu and pick the model you trust:
+The system works with AI: describe what you need, **a widget, a mini app or a whole theme**. Choose **Create with…** from the home screen menu and pick the model you trust:
 
 - **Shepard**, a local model that runs on the phone itself, **with no internet** and no data leaving the device;
 - or any agent you prefer: Claude, Codex, OpenCode and more.
@@ -114,7 +114,6 @@ To check a download on Linux, put `SHA256SUMS` next to the ZIP and run `sha256su
 ## 🔗 More from VELIQEN
 
 - [**VELIQEN Store**](https://github.com/eyzner/veliqen-store): widgets, apps and themes for VELIQEN Launcher.
-- [**VELIQEN Link**](https://github.com/eyzner/VELIQEN-Link): Ubuntu and Android together, with files, clipboard, SMS, calls and screen control.
 
 ---
 

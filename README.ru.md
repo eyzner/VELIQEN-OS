@@ -10,13 +10,13 @@
 
 <p align="center">
   <b>Телефон, который стал полноценным компьютером и подстраивается под вас.</b><br>
-  Android 17 с настоящим Linux внутри, нейросеть, которая создаёт за вас, и дизайн, от которого не хочется отрываться.
+  Android 17 с настоящим Linux, работа системы с нейросетями и дизайн, от которого не хочется отрываться.
 </p>
 
 <p align="center">
   <a href="https://github.com/eyzner/VELIQEN-OS/releases/latest"><img src="https://img.shields.io/github/v/release/eyzner/VELIQEN-OS?label=скачать&style=for-the-badge&color=e61e2d" alt="Скачать"></a>
   <img src="https://img.shields.io/badge/Android-17-1c1c1e?style=for-the-badge&logo=android&logoColor=3ddc84" alt="Android 17">
-  <img src="https://img.shields.io/badge/Arch_Linux-внутри-1c1c1e?style=for-the-badge&logo=archlinux&logoColor=1793d1" alt="Arch Linux внутри">
+  <img src="https://img.shields.io/badge/Arch_Linux-ARM-1c1c1e?style=for-the-badge&logo=archlinux&logoColor=1793d1" alt="Arch Linux ARM">
   <img src="https://img.shields.io/badge/ARM64-GSI-1c1c1e?style=for-the-badge" alt="ARM64 GSI">
 </p>
 
@@ -24,7 +24,7 @@
 
 ## 🐧 Настоящий Linux в кармане
 
-Это не эмулятор и не урезанная оболочка. **Arch Linux ARM уже встроен в систему** и устанавливается в фоне без скачивания. А дальше открывается весь мир Linux:
+Это не эмулятор и не урезанная оболочка. В VELIQEN OS есть **Arch Linux ARM**, а с ним весь мир Linux:
 
 - **Устанавливайте Linux-приложения** через `pacman` и AUR, как на компьютере.
 - Linux-приложения живут в меню рядом с Android-приложениями, на своей вкладке **Linux**.
@@ -33,7 +33,7 @@
 
 ## ✨ Попросите, и телефон сделает
 
-Опишите, что вам нужно, и нейросеть создаст это за вас: **виджет, мини-приложение или целую тему**. Выберите **«Создать с…»** в меню рабочего стола и модель, которой доверяете:
+Система работает с нейросетями: опишите, что нужно, — **виджет, мини-приложение или целую тему**. Выберите **«Создать с…»** в меню рабочего стола и модель, которой доверяете:
 
 - **Shepard**, локальная нейросеть, которая работает прямо на телефоне, **без интернета**, и ваши данные никуда не уходят;
 - или любой другой агент: Claude, Codex, OpenCode и не только.
@@ -114,7 +114,6 @@ VELIQEN OS подстраивается под вас, а не наоборот.
 ## 🔗 Другие проекты VELIQEN
 
 - [**VELIQEN Store**](https://github.com/eyzner/veliqen-store): виджеты, приложения и темы для VELIQEN Launcher.
-- [**VELIQEN Link**](https://github.com/eyzner/VELIQEN-Link): Ubuntu и Android вместе — файлы, буфер обмена, SMS, звонки и управление экраном.
 
 ---
 
