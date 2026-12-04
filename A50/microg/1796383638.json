@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1796415440,
+    "type": "unofficial",
+    "version": "26-12-07-MOBI",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-07-MOBI-mobi-A50-from-26-12-07-ota.zip",
+        "sha256": "ba64d8f99b1fd22015decc9a26dac0096d0265759c037d489cb59e42cc0df059",
+        "size": 24366453,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-07-MOBI/VELIQEN-26-12-07-MOBI-mobi-A50-from-26-12-07-ota.zip",
+        "os_patch_level": "2026-11-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3653:115117,payload.bin:3653:24359571,payload_properties.txt:24363282:154,apex_info.pb:1864:1569,care_map.pb:3480:126,metadata:69:801,metadata.pb:938:878"
+      }
+    ]
+  }
+]
