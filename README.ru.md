@@ -1,6 +1,6 @@
-[English](README.md) · **Русский**
+[![VELIQEN OS — Shepard в горах](screenshots/banner.jpg)](screenshots/banner.jpg)
 
-[![VELIQEN OS: рабочий стол, меню приложений и темы](screenshots/banner.png)](screenshots/banner.png)
+[English](README.md) · **Русский**
 
 # VELIQEN OS
 
@@ -13,6 +13,14 @@ Android 17 с настоящим Linux, искусственным интелл�
 ![ARM64 GSI](https://img.shields.io/badge/ARM64-GSI-1c1c1e?style=for-the-badge)
 
 ---
+
+## Интерфейс VELIQEN OS
+
+<p align="center">
+  <a href="screenshots/26-12/home.png"><img src="screenshots/26-12/home.png" alt="Рабочий стол с иконками и виджетами" width="31%"></a>
+  <a href="screenshots/26-12/app-drawer.png"><img src="screenshots/26-12/app-drawer.png" alt="Меню приложений с вкладками Android, Linux и мини-приложений" width="31%"></a>
+  <a href="screenshots/26-12/home-menu.png"><img src="screenshots/26-12/home-menu.png" alt="Меню рабочего стола: добавление виджета, магазин, создание с Codex" width="31%"></a>
+</p>
 
 ## 🐧 Настоящий Linux в вашем кармане
 
@@ -31,12 +39,6 @@ Android 17 с настоящим Linux, искусственным интелл�
 - или любой другой удобный вам агент: Claude, Codex, OpenCode и другие.
 
 Делитесь своими разработками и пользуйтесь творениями других участников сообщества в [VELIQEN Store](https://github.com/eyzner/veliqen-store): виджеты, приложения и темы оформления.
-
-<p align="center">
-  <a href="screenshots/26-12/home-menu.png"><img src="screenshots/26-12/home-menu.png" alt="Меню рабочего стола: добавление виджета, магазин, создание с Codex" width="31%"></a>
-  <a href="screenshots/26-12/app-drawer.png"><img src="screenshots/26-12/app-drawer.png" alt="Меню приложений с вкладками Android, Linux и мини-приложений" width="31%"></a>
-  <a href="screenshots/26-12/home.png"><img src="screenshots/26-12/home.png" alt="Рабочий стол с иконками и виджетами" width="31%"></a>
-</p>
 
 ## 🎨 Дизайн, которым хочется делиться
 
@@ -78,9 +80,10 @@ VELIQEN OS подстраивается под вас, а не наоборот.
 Новые сборки доступны в разделе **Настройки → Система → Обновление VELIQEN OS**. Телефон загружает и устанавливает обновления в фоновом режиме во второй слот, поэтому вы можете продолжать пользоваться устройством во время обновления.
 
 <p align="center">
-  <a href="screenshots/26-12/settings.png"><img src="screenshots/26-12/settings.png" alt="Настройки" width="31%"></a>
-  <a href="screenshots/26-12/updater.png"><img src="screenshots/26-12/updater.png" alt="Обновления системы" width="31%"></a>
-  <a href="screenshots/26-12/about-device.png"><img src="screenshots/26-12/about-device.png" alt="Об устройстве" width="31%"></a>
+  <a href="screenshots/26-12/settings.png"><img src="screenshots/26-12/settings.png" alt="Настройки" width="23%"></a>
+  <a href="screenshots/26-12/updater.png"><img src="screenshots/26-12/updater.png" alt="Обновления системы" width="23%"></a>
+  <a href="screenshots/26-12/about-device.png"><img src="screenshots/26-12/about-device.png" alt="Об устройстве" width="23%"></a>
+  <a href="screenshots/26-12/usb-preferences.png"><img src="screenshots/26-12/usb-preferences.png" alt="Настройки USB и передача файлов" width="23%"></a>
 </p>
 
 ## 📦 Скачать

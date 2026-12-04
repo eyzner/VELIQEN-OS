@@ -1,6 +1,6 @@
-**English** · [Русский](README.ru.md)
+[![VELIQEN OS — Shepard in the mountains](screenshots/banner.jpg)](screenshots/banner.jpg)
 
-[![VELIQEN OS: home screen, app drawer and themes](screenshots/banner.png)](screenshots/banner.png)
+**English** · [Русский](README.ru.md)
 
 # VELIQEN OS
 
@@ -13,6 +13,14 @@ Android 17 with real Linux, a system that works with AI, and a design worth look
 ![ARM64 GSI](https://img.shields.io/badge/ARM64-GSI-1c1c1e?style=for-the-badge)
 
 ---
+
+## Explore VELIQEN OS
+
+<p align="center">
+  <a href="screenshots/26-12/home.png"><img src="screenshots/26-12/home.png" alt="Home screen with icons and widgets" width="31%"></a>
+  <a href="screenshots/26-12/app-drawer.png"><img src="screenshots/26-12/app-drawer.png" alt="App drawer with Android, Linux and Mini apps tabs" width="31%"></a>
+  <a href="screenshots/26-12/home-menu.png"><img src="screenshots/26-12/home-menu.png" alt="Home screen menu: add widget, store, Create with Codex" width="31%"></a>
+</p>
 
 ## 🐧 A real Linux, in your pocket
 
@@ -31,12 +39,6 @@ The system works with AI: describe what you need — **a widget, a mini app or a
 - or any agent you prefer: Claude, Codex, OpenCode and more.
 
 Share what you made, or take what others made, in the [VELIQEN Store](https://github.com/eyzner/veliqen-store): widgets, apps and themes from the community.
-
-<p align="center">
-  <a href="screenshots/26-12/home-menu.png"><img src="screenshots/26-12/home-menu.png" alt="Home screen menu: add widget, store, Create with Codex" width="31%"></a>
-  <a href="screenshots/26-12/app-drawer.png"><img src="screenshots/26-12/app-drawer.png" alt="App drawer with Android, Linux and Mini apps tabs" width="31%"></a>
-  <a href="screenshots/26-12/home.png"><img src="screenshots/26-12/home.png" alt="Home screen with icons and widgets" width="31%"></a>
-</p>
 
 ## 🎨 Design you will want to show off
 
@@ -78,9 +80,10 @@ Your data belongs to you, even when the phone is no longer in your hands.
 New builds arrive in **Settings → System → VELIQEN OS update**. The phone downloads them and installs them in the background into the second slot, so you keep using it while it updates.
 
 <p align="center">
-  <a href="screenshots/26-12/settings.png"><img src="screenshots/26-12/settings.png" alt="Settings" width="31%"></a>
-  <a href="screenshots/26-12/updater.png"><img src="screenshots/26-12/updater.png" alt="System updates" width="31%"></a>
-  <a href="screenshots/26-12/about-device.png"><img src="screenshots/26-12/about-device.png" alt="About device" width="31%"></a>
+  <a href="screenshots/26-12/settings.png"><img src="screenshots/26-12/settings.png" alt="Settings" width="23%"></a>
+  <a href="screenshots/26-12/updater.png"><img src="screenshots/26-12/updater.png" alt="System updates" width="23%"></a>
+  <a href="screenshots/26-12/about-device.png"><img src="screenshots/26-12/about-device.png" alt="About device" width="23%"></a>
+  <a href="screenshots/26-12/usb-preferences.png"><img src="screenshots/26-12/usb-preferences.png" alt="USB preferences and file transfer" width="23%"></a>
 </p>
 
 ## 📦 Download
