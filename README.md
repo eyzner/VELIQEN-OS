@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-# VELIQEN OS
+# VELIQEN OS GSI (Treble APP)
 
 **A phone that is a full computer, and that you shape yourself.**  
 Android 17 with real Linux, a system that works with AI, and a design worth looking at.
