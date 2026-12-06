@@ -1,0 +1,585 @@
+diff --git a/composer/Android.bp b/composer/Android.bp
+index 99d277ba0484f1830b2b378a00c09e0d5e2e2b8c..f4f8909d8286f3e46eff29e16d588970de69ad24 100644
+--- a/composer/Android.bp
++++ b/composer/Android.bp
+@@ -76,6 +76,7 @@ cc_binary {
+         "vendor.qti.hardware.display.mapperextensions@1.2",
+         "vendor.qti.hardware.display.mapperextensions@1.3",
+         "libgrallocutils",
++        "libtinyxml2",
+     ] + select(soong_config_variable("qtidisplay", "pxlw_vendor_namespace"), {
+         any @ value: [
+             "//" + value + ":libpwirisfeature",
+diff --git a/composer/hwc_display.cpp b/composer/hwc_display.cpp
+index 7ab62ef4b03dc8956cbc971fc4db57beae7de83a..7e9fb6ff58e9e236efd495db195d79c1bc6e9b2b 100755
+--- a/composer/hwc_display.cpp
++++ b/composer/hwc_display.cpp
+@@ -47,6 +47,7 @@
+ #include <vector>
+ 
+ #include "hwc_display.h"
++#include "hwc_display_resolution_extn.h"
+ #include "hwc_debugger.h"
+ #include "hwc_tonemapper.h"
+ #include "hwc_session.h"
+@@ -577,6 +578,10 @@ void HWCDisplay::UpdateConfigs() {
+     }
+   }
+ 
++  if (NeedsExtendedResolution()) {
++    PopulateExtendedDisplayResolution();
++  }
++
+   if (num_configs_ != 0) {
+     hwc2_config_t active_config = hwc_config_map_.at(0);
+     GetActiveConfig(&active_config);
+@@ -588,6 +593,102 @@ void HWCDisplay::UpdateConfigs() {
+   DLOGI("num_configs = %d", num_configs_);
+ }
+ 
++bool HWCDisplay::IsPanelConfig(uint32_t width, uint32_t height) {
++  for (auto &config : variable_config_map_) {
++    if (config.second.x_pixels == width && config.second.y_pixels == height) {
++      return true;
++    }
++  }
++  return false;
++}
++
++bool HWCDisplay::NeedsExtendedResolution() {
++  if (type_ != kBuiltIn) {
++    return false;
++  }
++
++  uint32_t scaler_count = 0;
++  DisplayError error = display_intf_->GetScalerCount(&scaler_count);
++  if (error != kErrorNone) {
++    return false;
++  }
++  return scaler_count != 0;
++}
++
++void HWCDisplay::PopulateExtendedDisplayResolution() {
++  uint32_t panel_width = 0, panel_height = 0;
++  for (auto &config : variable_config_map_) {
++    if (config.second.x_pixels * config.second.y_pixels > panel_width * panel_height) {
++      panel_width = config.second.x_pixels;
++      panel_height = config.second.y_pixels;
++    }
++  }
++
++  std::vector<std::pair<uint32_t, uint32_t>> extended_res = {}, final_res = {};
++  HWCDisplayResolutionExtn disp_res_ext;
++  if (disp_res_ext.GetExtendedDisplayResolutions(panel_width, panel_height, &extended_res) !=
++      kErrorNone) {
++    DLOGI("Extended display resolution not supported");
++    return;
++  }
++
++  if (display_intf_->ValidateExtendedDisplayResolutions(extended_res, &final_res) != kErrorNone) {
++    return;
++  }
++
++  std::vector<uint32_t> parents;
++  for (auto &config : variable_config_map_) {
++    if (config.second.x_pixels == panel_width && config.second.y_pixels == panel_height) {
++      parents.push_back(config.first);
++    }
++  }
++
++  uint32_t config_index = std::max(UINT32(hwc_config_map_.size()),
++                                   variable_config_map_.rbegin()->first + 1);
++  for (auto &res : final_res) {
++    if (IsPanelConfig(res.first, res.second)) {
++      continue;
++    }
++
++    for (uint32_t parent : parents) {
++      DisplayConfigVariableInfo info = variable_config_map_.at(parent);
++      info.x_pixels = res.first;
++      info.y_pixels = res.second;
++      info.x_dpi *= (FLOAT(info.x_pixels) / panel_width);
++      info.y_dpi *= (FLOAT(info.y_pixels) / panel_height);
++      info.h_total -= (panel_width - info.x_pixels);
++      info.v_total -= (panel_height - info.y_pixels);
++      variable_config_map_[config_index] = info;
++      virtual_config_parent_[config_index] = parent;
++      DLOGI("Virtual config %u: %ux%u@%u from config %u", config_index, info.x_pixels,
++            info.y_pixels, info.fps, parent);
++      config_index++;
++    }
++  }
++}
++
++hwc2_config_t HWCDisplay::GetClientVisibleConfig(hwc2_config_t real_config) {
++  int cached = GetActiveConfigIndex();
++  if (cached < 0 || !IsVirtualConfig(UINT32(cached))) {
++    return real_config;
++  }
++
++  if (GetParentConfig(UINT32(cached)) == real_config) {
++    return UINT32(cached);
++  }
++
++  const auto &virtual_info = variable_config_map_.at(UINT32(cached));
++  for (auto &[virtual_config, parent] : virtual_config_parent_) {
++    const auto &info = variable_config_map_.at(virtual_config);
++    if (parent == real_config && info.x_pixels == virtual_info.x_pixels &&
++        info.y_pixels == virtual_info.y_pixels) {
++      return virtual_config;
++    }
++  }
++
++  return real_config;
++}
++
+ int HWCDisplay::Deinit() {
+   DisplayError error = core_intf_->DestroyDisplay(display_intf_);
+   if (error != kErrorNone) {
+@@ -1229,13 +1330,17 @@ HWC2::Error HWCDisplay::GetActiveConfig(hwc2_config_t *out_config) {
+ 
+   if (pending_config_) {
+     *out_config = pending_config_index_;
++    if (*out_config < hwc_config_map_.size()) {
++      *out_config = hwc_config_map_.at(*out_config);
++    }
+   } else {
+     GetActiveDisplayConfig(out_config);
++    if (*out_config < hwc_config_map_.size()) {
++      *out_config = hwc_config_map_.at(*out_config);
++    }
++    *out_config = GetClientVisibleConfig(*out_config);
+   }
+ 
+-  if (*out_config < hwc_config_map_.size()) {
+-    *out_config = hwc_config_map_.at(*out_config);
+-  }
+   return HWC2::Error::None;
+ }
+ 
+@@ -2501,6 +2606,10 @@ int HWCDisplay::GetDisplayConfigCount(uint32_t *count) {
+ 
+ int HWCDisplay::GetDisplayAttributesForConfig(int config,
+                                             DisplayConfigVariableInfo *display_attributes) {
++  if (config >= 0 && IsVirtualConfig(UINT32(config))) {
++    *display_attributes = variable_config_map_.at(UINT32(config));
++    return 0;
++  }
+   return display_intf_->GetConfig(UINT32(config), display_attributes) == kErrorNone ? 0 : -1;
+ }
+ 
+@@ -2742,6 +2851,16 @@ void HWCDisplay::UpdateActiveConfig() {
+     return;
+   }
+ 
++  int active_config = GetActiveConfigIndex();
++  if (IsVirtualConfig(pending_config_index_) ||
++      (active_config >= 0 && IsVirtualConfig(UINT32(active_config)))) {
++    pending_config_ = false;
++    if (SubmitDisplayConfig(pending_config_index_) != HWC2::Error::None) {
++      DLOGI("Failed to set %d config", INT(pending_config_index_));
++    }
++    return;
++  }
++
+   DisplayError error = display_intf_->SetActiveConfig(pending_config_index_);
+   if (error != kErrorNone) {
+     DLOGI("Failed to set %d config", INT(pending_config_index_));
+@@ -2766,6 +2885,7 @@ int32_t HWCDisplay::GetDisplayConfigGroup(DisplayConfigGroupInfo variable_config
+ 
+ bool HWCDisplay::IsModeSwitchAllowed(uint32_t config) {
+   DisplayError error = kErrorNone;
++  config = GetParentConfig(config);
+   uint32_t allowed_mode_switch = 0;
+ 
+   error = display_intf_->IsSupportedOnDisplay(kSupportedModeSwitch, &allowed_mode_switch);
+@@ -2996,7 +3116,7 @@ HWC2::Error HWCDisplay::SubmitDisplayConfig(hwc2_config_t config) {
+   hwc2_config_t current_config = 0;
+   GetActiveConfig(&current_config);
+ 
+-  DisplayError error = display_intf_->SetActiveConfig(config);
++  DisplayError error = display_intf_->SetActiveConfig(GetParentConfig(config));
+   if (error == kErrorDeferred) {
+     DLOGW("Failed to set new config:%d from current config:%d! Error: %d",
+           config, current_config, error);
+@@ -3030,6 +3150,10 @@ HWC2::Error HWCDisplay::SubmitDisplayConfig(hwc2_config_t config) {
+ 
+ HWC2::Error HWCDisplay::GetCachedActiveConfig(hwc2_config_t *active_config) {
+   int config_index = GetActiveConfigIndex();
++  if (config_index >= 0 && IsVirtualConfig(UINT32(config_index))) {
++    *active_config = UINT32(config_index);
++    return HWC2::Error::None;
++  }
+   if ((config_index < 0) || (config_index >= hwc_config_map_.size())) {
+     return GetActiveConfig(active_config);
+   }
+diff --git a/composer/hwc_display.h b/composer/hwc_display.h
+index 624750bbd8dbb2fbf5b2f98b04889f5cac403704..f1ea7f7270fce434ea2867a451b8dd132a58c319 100644
+--- a/composer/hwc_display.h
++++ b/composer/hwc_display.h
+@@ -515,6 +515,17 @@ class HWCDisplay : public DisplayEventHandler {
+   void MarkLayersForGPUBypass(void);
+   void MarkLayersForClientComposition(void);
+   void UpdateConfigs();
++  bool NeedsExtendedResolution();
++  void PopulateExtendedDisplayResolution();
++  bool IsPanelConfig(uint32_t width, uint32_t height);
++  bool IsVirtualConfig(hwc2_config_t config) const {
++    return virtual_config_parent_.find(config) != virtual_config_parent_.end();
++  }
++  hwc2_config_t GetParentConfig(hwc2_config_t config) const {
++    auto it = virtual_config_parent_.find(config);
++    return (it == virtual_config_parent_.end()) ? config : it->second;
++  }
++  hwc2_config_t GetClientVisibleConfig(hwc2_config_t real_config);
+   virtual void ApplyScanAdjustment(hwc_rect_t *display_frame);
+   bool IsLayerUpdating(HWCLayer *layer);
+   uint32_t SanitizeRefreshRate(uint32_t req_refresh_rate);
+@@ -600,6 +611,7 @@ class HWCDisplay : public DisplayEventHandler {
+   bool skip_commit_ = false;
+   std::map<uint32_t, DisplayConfigVariableInfo> variable_config_map_;
+   std::vector<uint32_t> hwc_config_map_;
++  std::map<uint32_t, uint32_t> virtual_config_parent_;
+   bool client_connected_ = true;
+   bool pending_config_ = false;
+   bool has_client_composition_ = false;
+diff --git a/composer/hwc_display_resolution_extn.cpp b/composer/hwc_display_resolution_extn.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ea49958cfe1a4d96f0854e97471515db2711136
+--- /dev/null
++++ b/composer/hwc_display_resolution_extn.cpp
+@@ -0,0 +1,155 @@
++/*
++ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
++ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++ * SPDX-License-Identifier: BSD-3-Clause-Clear
++*/
++
++#include <math.h>
++#include <tinyxml2.h>
++#include <utils/constants.h>
++#include <utils/debug.h>
++
++#include <algorithm>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <string>
++#include <vector>
++
++#include "hwc_display_resolution_extn.h"
++
++#define __CLASS__ "HWCDisplayResolutionExtn"
++#define DISPLAY_RESOLUTION_EXTN_FILE "/vendor/etc/display/sdm_display_resolution_extn.xml"
++
++using tinyxml2::XMLElement;
++using tinyxml2::XMLDocument;
++using tinyxml2::XML_SUCCESS;
++
++namespace sdm {
++
++static const char *GetSocName() {
++  std::ifstream soc_id_file("/sys/devices/soc0/soc_id");
++  std::string soc_id;
++
++  if (!soc_id_file.is_open() || !std::getline(soc_id_file, soc_id) || soc_id.empty()) {
++    return "";
++  }
++
++  switch (std::atoi(soc_id.c_str())) {
++    case 519:  // Kalama
++    case 536:  // Kalama APQ
++    case 600:  // Kalama SG36
++    case 601:  // Kalama SG p
++    case 603:  // QCS Kalama
++    case 604:  // QCM Kalama
++      return "kalama";
++    default:
++      return "";
++  }
++}
++
++DisplayError HWCDisplayResolutionExtn::GetExtendedDisplayResolutions(uint32_t panel_width,
++                                                                     uint32_t panel_height,
++                                          std::vector<std::pair<uint32_t, uint32_t>> *extended_disp_res) {
++  DisplayError error = kErrorNotSupported;
++  const char *soc_name = GetSocName();
++
++  if (soc_name[0] == '\0') {
++    return error;
++  }
++
++  int value = 0;
++  if (Debug::GetProperty(ASPECT_RATIO_THRESHOLD, &value) == kErrorNone) {
++    aspect_ratio_threshold_ = 1 + (FLOAT(value) / 100);
++    DLOGI("aspect_ratio_threshold_: %f", aspect_ratio_threshold_);
++  }
++
++  XMLDocument document;
++  if (document.LoadFile(DISPLAY_RESOLUTION_EXTN_FILE) != XML_SUCCESS) {
++    DLOGI("Could not load %s", DISPLAY_RESOLUTION_EXTN_FILE);
++    return error;
++  }
++
++  XMLElement *targets = document.RootElement();
++  if (targets == nullptr) {
++    DLOGE("No targets configuration specified");
++    return error;
++  }
++
++  for (XMLElement *target_node = targets->FirstChildElement("Target"); target_node != nullptr;
++       target_node = target_node->NextSiblingElement("Target")) {
++    const char *target_name = target_node->Attribute("name");
++    if (target_name == nullptr || strcmp(target_name, soc_name)) {
++      continue;
++    }
++
++    for (XMLElement *panel_res_node = target_node->FirstChildElement("PanelResolution");
++         panel_res_node != nullptr;
++         panel_res_node = panel_res_node->NextSiblingElement("PanelResolution")) {
++      const char *width = panel_res_node->Attribute("width");
++      const char *height = panel_res_node->Attribute("height");
++      if (width == nullptr || height == nullptr) {
++        continue;
++      }
++
++      const uint32_t p_width = UINT32(std::atoi(width));
++      const uint32_t p_height = UINT32(std::atoi(height));
++      if (p_width != panel_width || p_height != panel_height) {
++        continue;
++      }
++
++      for (XMLElement *scaling_node = panel_res_node->FirstChildElement();
++           scaling_node != nullptr; scaling_node = scaling_node->NextSiblingElement()) {
++        double res_x = 0.0, res_y = 0.0;
++
++        if (!strcmp(scaling_node->Name(), "ScalingFactor")) {
++          const char *x = scaling_node->Attribute("x");
++          const char *y = scaling_node->Attribute("y");
++          if (x == nullptr || y == nullptr) {
++            continue;
++          }
++          const double x_factor = std::atof(x);
++          const double y_factor = std::atof(y);
++          if (x_factor < 1 || y_factor < 1) {
++            DLOGW("Unsupported scaling factor");
++            continue;
++          }
++          res_x = p_width / x_factor;
++          res_y = p_height / y_factor;
++        } else if (!strcmp(scaling_node->Name(), "ScalingResolution")) {
++          const char *w = scaling_node->Attribute("w");
++          const char *h = scaling_node->Attribute("h");
++          if (w == nullptr || h == nullptr) {
++            continue;
++          }
++          res_x = std::atof(w);
++          res_y = std::atof(h);
++        }
++
++        if (!res_x || !res_y) {
++          continue;
++        }
++
++        float display_aspect_ratio = FLOAT(p_width) / FLOAT(p_height);
++        float mixer_aspect_ratio = FLOAT(res_x) / FLOAT(res_y);
++        float display_to_mixer_aspect_ratio =
++            std::max(display_aspect_ratio, mixer_aspect_ratio) /
++            std::min(display_aspect_ratio, mixer_aspect_ratio);
++
++        if ((floor(res_x) == res_x) && (floor(res_y) == res_y) && (UINT32(res_x) % 2 == 0) &&
++            (UINT32(res_y) % 2 == 0) &&
++            (display_to_mixer_aspect_ratio <= aspect_ratio_threshold_)) {
++          extended_disp_res->push_back(std::make_pair(UINT32(res_x), UINT32(res_y)));
++        } else {
++          DLOGI("scaling resolution: %f x %f is invalid", res_x, res_y);
++        }
++      }
++
++      return extended_disp_res->empty() ? kErrorNotSupported : kErrorNone;
++    }
++  }
++
++  return error;
++}
++
++}  // namespace sdm
+diff --git a/composer/hwc_display_resolution_extn.h b/composer/hwc_display_resolution_extn.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..bab2915bfd1e357b6240ac3d107b514329d994f8
+--- /dev/null
++++ b/composer/hwc_display_resolution_extn.h
+@@ -0,0 +1,26 @@
++/*
++ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
++ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++ * SPDX-License-Identifier: BSD-3-Clause-Clear
++*/
++
++#ifndef __HWC_DISPLAY_RESOLUTION_EXTN_H__
++#define __HWC_DISPLAY_RESOLUTION_EXTN_H__
++
++#include <core/sdm_types.h>
++
++#include <utility>
++#include <vector>
++
++namespace sdm {
++
++class HWCDisplayResolutionExtn {
++ public:
++  DisplayError GetExtendedDisplayResolutions(uint32_t panel_width, uint32_t panel_height,
++                               std::vector<std::pair<uint32_t, uint32_t>> *extended_disp_res);
++  float aspect_ratio_threshold_ = 1.0f;
++};
++
++}  // namespace sdm
++
++#endif  // __HWC_DISPLAY_RESOLUTION_EXTN_H__
+diff --git a/sdm/include/core/display_interface.h b/sdm/include/core/display_interface.h
+index 0560e36983c6b4f5dee2382a565fd0ea9fece463..fc19de62f3cde370639b5eee0ab8a3d3c62abda8 100644
+--- a/sdm/include/core/display_interface.h
++++ b/sdm/include/core/display_interface.h
+@@ -1340,6 +1340,25 @@ class DisplayInterface {
+   */
+   virtual DisplayError SetDemuraState(int state) = 0;
+ 
++  /*! @brief Method to get the number of destination scalers available to the display.
++
++   @param[out] scaler_count : number of destination scaler blocks
++
++   @return \link DisplayError \endlink
++  */
++  virtual DisplayError GetScalerCount(uint32_t *scaler_count) = 0;
++
++  /*! @brief Method to filter the extended display resolutions the display can support.
++
++   @param[in] ext_disp_res : list of extended resolutions as width and height pairs
++   @param[out] fin_disp_res : list of supported extended resolutions
++
++   @return \link DisplayError \endlink
++  */
++  virtual DisplayError ValidateExtendedDisplayResolutions(
++      std::vector<std::pair<uint32_t, uint32_t>> ext_disp_res,
++      std::vector<std::pair<uint32_t, uint32_t>> *fin_disp_res) = 0;
++
+  protected:
+   virtual ~DisplayInterface() { }
+ };
+diff --git a/sdm/libs/core/display_base.cpp b/sdm/libs/core/display_base.cpp
+index 331a0cc46139bd6b722d07e29a10c3fdaca500d0..1199f7330dfe9e5c7bfd198dd6323fa65a69d1df 100644
+--- a/sdm/libs/core/display_base.cpp
++++ b/sdm/libs/core/display_base.cpp
+@@ -4387,4 +4387,43 @@ uint32_t DisplayBase::GetAvailableMixerCount() {
+   return max_count - cur_count;
+ }
+ 
++DisplayError DisplayBase::ValidateExtendedDisplayResolutions(
++    std::vector<std::pair<uint32_t, uint32_t>> ext_disp_res,
++    std::vector<std::pair<uint32_t, uint32_t>> *fin_disp_res) {
++  ClientLock lock(disp_mutex_);
++  std::vector<std::pair<uint32_t, uint32_t>> extended_res = {};
++  uint32_t align_x = display_attributes_.is_device_split ? 4 : 2;
++  uint32_t align_y = 2;
++  uint32_t splits = std::max(1u, display_attributes_.topology_num_split);
++  const HWDestScalarInfo &ds = hw_resource_info_.hw_dest_scalar_info;
++
++  for (auto &res : ext_disp_res) {
++    uint32_t width = res.first, height = res.second;
++
++    if ((width % align_x) || (height % align_y)) {
++      continue;
++    }
++    if (width >= display_attributes_.x_pixels || height >= display_attributes_.y_pixels) {
++      continue;
++    }
++    if (ds.max_input_width && (width / splits) > ds.max_input_width) {
++      continue;
++    }
++    if (ds.max_scale_up &&
++        ((FLOAT(display_attributes_.x_pixels) / width) > ds.max_scale_up ||
++         (FLOAT(display_attributes_.y_pixels) / height) > ds.max_scale_up)) {
++      continue;
++    }
++    extended_res.push_back(res);
++  }
++
++  if (extended_res.empty()) {
++    DLOGI("No supported extended display resolution");
++    return kErrorNotSupported;
++  }
++
++  *fin_disp_res = extended_res;
++  return kErrorNone;
++}
++
+ }  // namespace sdm
+diff --git a/sdm/libs/core/display_base.h b/sdm/libs/core/display_base.h
+index c5be95349d4d9eb06103a573ed5ba94974012573..a38b9fa8d4bb3070e5951c8ec6e045d2e47c3d08 100644
+--- a/sdm/libs/core/display_base.h
++++ b/sdm/libs/core/display_base.h
+@@ -253,6 +253,10 @@ class DisplayBase : public DisplayInterface, public CompManagerEventHandler {
+   virtual bool HandleCwbTeardown();
+   virtual uint32_t GetAvailableMixerCount();
+   virtual DisplayError SetDemuraState(int state) { return kErrorNotSupported; }
++  virtual DisplayError GetScalerCount(uint32_t *scaler_count) { return kErrorNotSupported; }
++  DisplayError ValidateExtendedDisplayResolutions(
++      std::vector<std::pair<uint32_t, uint32_t>> ext_disp_res,
++      std::vector<std::pair<uint32_t, uint32_t>> *fin_disp_res) override;
+ 
+  protected:
+   struct DisplayMutex {
+diff --git a/sdm/libs/core/display_builtin.cpp b/sdm/libs/core/display_builtin.cpp
+index af0a67cb15b37a6b1a6c03b63c49f4d018023aa0..59b0225aa41a752bdfe9faf30616828227870fdb 100644
+--- a/sdm/libs/core/display_builtin.cpp
++++ b/sdm/libs/core/display_builtin.cpp
+@@ -2646,6 +2646,15 @@ void DisplayBuiltIn::HandleVmReleaseEvent() {
+     event_handler_->HandleEvent(kVmReleaseDone);
+ }
+ 
++DisplayError DisplayBuiltIn::GetScalerCount(uint32_t *scaler_count) {
++  ClientLock lock(disp_mutex_);
++  if (!scaler_count) {
++    return kErrorParameters;
++  }
++  *scaler_count = mixer_attributes_.dest_scaler_blocks_used;
++  return kErrorNone;
++}
++
+ DisplayError DisplayBuiltIn::GetQsyncFps(uint32_t *qsync_fps) {
+   ClientLock lock(disp_mutex_);
+   return hw_intf_->GetQsyncFps(qsync_fps);
+diff --git a/sdm/libs/core/display_builtin.h b/sdm/libs/core/display_builtin.h
+index b2fe25c6d18e27fba5a99452dbd9ec3a79d4d9b9..cf1dcd9d15819b2adee8765f3485ae0f743f9088 100644
+--- a/sdm/libs/core/display_builtin.h
++++ b/sdm/libs/core/display_builtin.h
+@@ -222,6 +222,7 @@ class DisplayBuiltIn : public DisplayBase, HWEventHandler, DppsPropIntf {
+   DisplayError SetUpCommit(LayerStack *layer_stack) override;
+   DisplayError PostCommit(HWLayersInfo *hw_layers_info) override;
+   DisplayError GetQsyncFps(uint32_t *qsync_fps) override;
++  DisplayError GetScalerCount(uint32_t *scaler_count) override;
+ 
+  private:
+   bool CanCompareFrameROI(LayerStack *layer_stack);
+diff --git a/sdm/libs/core/display_null.h b/sdm/libs/core/display_null.h
+index 6b6f6eab2ff86f62b74d936cd14d736b6b969866..ce53d67901915758057f8fc017d85ed78ade8c65 100644
+--- a/sdm/libs/core/display_null.h
++++ b/sdm/libs/core/display_null.h
+@@ -76,6 +76,17 @@ class DisplayNull : public DisplayInterface {
+   virtual void CheckMMRMState() { }
+   virtual bool IsValidated() { return true; }
+   virtual DisplayError GetQsyncFps(uint32_t *qsync_fps) { return kErrorNotSupported; }
++  virtual DisplayError GetScalerCount(uint32_t *scaler_count) {
++    if (scaler_count) {
++      *scaler_count = 0;
++    }
++    return kErrorNotSupported;
++  }
++  virtual DisplayError ValidateExtendedDisplayResolutions(
++      std::vector<std::pair<uint32_t, uint32_t>> ext_disp_res,
++      std::vector<std::pair<uint32_t, uint32_t>> *fin_disp_res) {
++    return kErrorNotSupported;
++  }
+   virtual void FlushConcurrentWriteback() {}
+   virtual void ScreenRefresh() { }
+   virtual bool IsWriteBackSupportedFormat(const LayerBufferFormat &format) { return false; }

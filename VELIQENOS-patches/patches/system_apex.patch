@@ -1,0 +1,19 @@
+diff --git a/apexd/apex_file_repository.cpp b/apexd/apex_file_repository.cpp
+index df1f6db450ec8ac25eb0dbe160bba1f7eeac2b08..c5ceba1983f6a4013b366cf468ba4d6270c54302 100644
+--- a/apexd/apex_file_repository.cpp
++++ b/apexd/apex_file_repository.cpp
+@@ -156,6 +156,14 @@ Result<std::vector<ApexPath>> ApexFileRepository::CollectPreInstalledApex(
+     std::vector<std::string> apex_paths = OR_RETURN(FindFilesBySuffix(
+         dir, {kApexPackageSuffix, kCompressedApexPackageSuffix}));
+     for (auto&& path : apex_paths) {
++      // VELIQEN_UNIVERSAL_GAPPS
++      const auto veliqen_filename = android::base::Basename(path);
++      if ((veliqen_filename == "com.google.android.gmssystem.prodvic.apex" ||
++           veliqen_filename == "com.google.android.gmssystem.prodvic.capex") &&
++          android::base::GetBoolProperty("ro.veliqen.gapps.universal", false) &&
++          !android::base::GetBoolProperty("ro.veliqen.gapps.active", false)) {
++        continue;
++      }
+       LOG(INFO) << "Found pre-installed APEX " << path;
+       all_apex_paths.emplace_back(std::move(path), partition);
+     }

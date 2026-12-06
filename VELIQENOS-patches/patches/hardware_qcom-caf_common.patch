@@ -1,0 +1,25 @@
+diff --git a/BoardConfigQcom.mk b/BoardConfigQcom.mk
+index b2aed4fd1e6c276de41596382a94e23041956da9..4f9a81538aa97d5a0a70f7b81b1b65f81457826f 100644
+--- a/BoardConfigQcom.mk
++++ b/BoardConfigQcom.mk
+@@ -295,8 +295,8 @@ ifneq ($(filter $(UM_4_14_FAMILY) $(UM_4_19_FAMILY) $(UM_4_19_LEGACY_FAMILY) $(U
+     SOONG_CONFIG_qtidisplay_gralloc4 := true
+ endif
+ 
+-# Enable TARGET_NO_CAMERA_CUSTOM_FORMAT and USE_LEGACY_BUFFER_ALIGNMENT on sdm845 devices with kernel 4.19
+-ifneq ($(filter sdm845,$(TARGET_BOARD_PLATFORM)),)
++# Enable TARGET_NO_CAMERA_CUSTOM_FORMAT and USE_LEGACY_BUFFER_ALIGNMENT on sdm710/sdm845 devices with kernel 4.19
++ifneq ($(filter sdm710 sdm845,$(TARGET_BOARD_PLATFORM)),)
+ ifneq ($(filter $(UM_4_19_FAMILY),$(TARGET_BOARD_PLATFORM)),)
+     SOONG_CONFIG_qtidisplay_target_no_camera_custom_format := true
+     SOONG_CONFIG_qtidisplay_target_uses_legacy_buffer_alignment := true
+@@ -408,9 +408,6 @@ else
+     QCOM_HARDWARE_VARIANT := $(TARGET_BOARD_PLATFORM)
+ endif
+ 
+-# Pass board platform to kernel build
+-TARGET_KERNEL_ADDITIONAL_FLAGS += TARGET_BOARD_PLATFORM=$(TARGET_BOARD_PLATFORM)
+-
+ # Allow a device to opt-out hardset of PRODUCT_SOONG_NAMESPACES
+ QCOM_SOONG_NAMESPACE ?= hardware/qcom-caf/$(QCOM_HARDWARE_VARIANT)
+ PRODUCT_SOONG_NAMESPACES += $(QCOM_SOONG_NAMESPACE)

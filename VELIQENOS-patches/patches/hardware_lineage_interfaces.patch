@@ -1,0 +1,13 @@
+diff --git a/vibrator/aidl-legacy/Vibrator.cpp b/vibrator/aidl-legacy/Vibrator.cpp
+index aca2ecc601d4e4ba30db6668d6d3e8bf64ecd050..c7c849af9e36baca99280865bb85a3aaea3dea6b 100644
+--- a/vibrator/aidl-legacy/Vibrator.cpp
++++ b/vibrator/aidl-legacy/Vibrator.cpp
+@@ -38,7 +38,7 @@ Vibrator::Vibrator() {
+ 
+ ndk::ScopedAStatus Vibrator::getCapabilities(int32_t* _aidl_return) {
+     ALOGV("Vibrator reporting capabilities");
+-    *_aidl_return = IVibrator::CAP_ON_CALLBACK;
++    *_aidl_return = 0;
+     return ndk::ScopedAStatus::ok();
+ }
+ 

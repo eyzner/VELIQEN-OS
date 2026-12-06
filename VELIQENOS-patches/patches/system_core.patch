@@ -1,0 +1,3850 @@
+diff --git a/init/builtins.cpp b/init/builtins.cpp
+index 2e4a3b4dc77c57b9edbc9ed5350aa4f546af409b..f413b870ccf3719d96be18098c639fdec1e53a90 100644
+--- a/init/builtins.cpp
++++ b/init/builtins.cpp
+@@ -1070,12 +1070,23 @@ static Result<void> do_loglevel(const BuiltinArguments& args) {
+ }
+ 
+ static Result<void> do_load_persist_props(const BuiltinArguments& args) {
++    // VELIQEN_UNIVERSAL_GAPPS: the snapshot runs as the next init command.
+     SendLoadPersistentPropertiesMessage();
+ 
+     start_waiting_for_property("ro.persistent_properties.ready", "true");
+     return {};
+ }
+ 
++static Result<void> do_veliqen_snapshot_gapps(const BuiltinArguments&) {
++    if (android::base::GetBoolProperty("ro.veliqen.gapps.universal", false)) {
++        const bool enabled = android::base::GetBoolProperty("persist.sys.veliqen.gapps", false);
++        if (!SetProperty("ro.veliqen.gapps.active", enabled ? "1" : "0")) {
++            return Error() << "Cannot snapshot VELIQEN GApps edition";
++        }
++    }
++    return {};
++}
++
+ static Result<void> do_load_system_props(const BuiltinArguments& args) {
+     LOG(INFO) << "deprecated action `load_system_props` called.";
+     return {};
+@@ -1325,6 +1336,7 @@ const BuiltinFunctionMap& GetBuiltinFunctionMap() {
+         {"interface_start",         {1,     1,    {false,  do_interface_start}}},
+         {"interface_stop",          {1,     1,    {false,  do_interface_stop}}},
+         {"load_exports",            {1,     1,    {false,  do_load_exports}}},
++        {"veliqen_snapshot_gapps", {0, 0, {false, do_veliqen_snapshot_gapps}}},
+         {"load_persist_props",      {0,     0,    {false,  do_load_persist_props}}},
+         {"load_system_props",       {0,     0,    {false,  do_load_system_props}}},
+         {"loglevel",                {1,     1,    {false,  do_loglevel}}},
+diff --git a/init/init.cpp.veliqen-backup b/init/init.cpp.veliqen-backup
+new file mode 100644
+index 0000000000000000000000000000000000000000..aec2688fc8387d1166be7e6a6e24e4a536337c03
+--- /dev/null
++++ b/init/init.cpp.veliqen-backup
+@@ -0,0 +1,1346 @@
++/*
++ * Copyright (C) 2008 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "init.h"
++
++#include <dirent.h>
++#include <fcntl.h>
++#include <paths.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/eventfd.h>
++#include <sys/mount.h>
++#include <sys/signalfd.h>
++#include <sys/system_properties.h>
++#include <sys/types.h>
++#include <sys/utsname.h>
++#include <unistd.h>
++
++#include <condition_variable>
++#include <filesystem>
++#include <fstream>
++#include <functional>
++#include <iostream>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <optional>
++#include <thread>
++#include <vector>
++
++#include <android-base/chrono_utils.h>
++#include <android-base/file.h>
++#include <android-base/logging.h>
++#include <android-base/parseint.h>
++#include <android-base/properties.h>
++#include <android-base/stringprintf.h>
++#include <android-base/strings.h>
++#include <android-base/thread_annotations.h>
++#include <com_android_apex_flags.h>
++#include <fs_avb/fs_avb.h>
++#include <fs_mgr_vendor_overlay.h>
++#include <libavb/libavb.h>
++#include <libdm/loop_control.h>
++#include <libgsi/libgsi.h>
++#include <libsnapshot/snapshot.h>
++#include <logwrap/logwrap.h>
++#include <processgroup/processgroup.h>
++#include <processgroup/setup.h>
++#include <selinux/android.h>
++#include <unwindstack/AndroidUnwinder.h>
++
++#include "action.h"
++#include "action_manager.h"
++#include "action_parser.h"
++#include "apex_init_util.h"
++#include "com_android_init_flags.h"
++#include "epoll.h"
++#include "first_stage_init.h"
++#include "first_stage_mount.h"
++#include "import_parser.h"
++#include "keychords.h"
++#include "lmkd_service.h"
++#include "mount_handler.h"
++#include "mount_namespace.h"
++#include "ota_utils.h"
++#include "property_service.h"
++#include "proto_utils.h"
++#include "reboot.h"
++#include "reboot_utils.h"
++#include "second_stage_resources.h"
++#include "security.h"
++#include "selabel.h"
++#include "selinux.h"
++#include "service.h"
++#include "service_list.h"
++#include "service_parser.h"
++#include "sigchld_handler.h"
++#include "snapuserd_transition.h"
++#include "subcontext.h"
++#include "system/core/init/property_service.pb.h"
++#include "tradeinmode.h"
++#include "util.h"
++
++#ifndef RECOVERY
++#include "com_android_apex.h"
++#endif  // RECOVERY
++
++using namespace std::chrono_literals;
++using namespace std::string_literals;
++
++using android::base::boot_clock;
++using android::base::ConsumePrefix;
++using android::base::GetBoolProperty;
++using android::base::GetIntProperty;
++using android::base::GetProperty;
++using android::base::ReadFileToString;
++using android::base::SetProperty;
++using android::base::StringPrintf;
++using android::base::Timer;
++using android::base::Trim;
++using android::base::unique_fd;
++using android::base::WaitForProperty;
++using android::base::WriteStringToFile;
++using android::fs_mgr::AvbHandle;
++using android::snapshot::SnapshotManager;
++
++namespace android {
++namespace init {
++
++static int property_triggers_enabled = 0;
++
++static int sigterm_fd = -1;
++static int property_fd = -1;
++
++struct PendingControlMessage {
++    std::string message;
++    std::string name;
++    pid_t pid;
++    int fd;
++};
++[[clang::no_destroy]] static std::mutex pending_control_messages_lock;
++[[clang::no_destroy]] static std::queue<PendingControlMessage> pending_control_messages;
++
++[[clang::no_destroy]] static std::condition_variable udc_detection_cv;
++[[clang::no_destroy]] static std::mutex udc_controller_lock;
++static auto udc_controller_set = false;
++[[clang::no_destroy]] static std::atomic<bool> udc_timeout = false;
++
++// Init epolls various FDs to wait for various inputs.  It previously waited on property changes
++// with a blocking socket that contained the information related to the change, however, it was easy
++// to fill that socket and deadlock the system.  Now we use locks to handle the property changes
++// directly in the property thread, however we still must wake the epoll to inform init that there
++// is a change to process, so we use this FD.  It is non-blocking, since we do not care how many
++// times WakeMainInitThread() is called, only that the epoll will wake.
++static int wake_main_thread_fd = -1;
++static void InstallInitNotifier(Epoll* epoll) {
++    wake_main_thread_fd = eventfd(0, EFD_CLOEXEC);
++    if (wake_main_thread_fd == -1) {
++        PLOG(FATAL) << "Failed to create eventfd for waking init";
++    }
++    auto clear_eventfd = [] {
++        uint64_t counter;
++        TEMP_FAILURE_RETRY(read(wake_main_thread_fd, &counter, sizeof(counter)));
++    };
++
++    if (auto result = epoll->RegisterHandler(wake_main_thread_fd, clear_eventfd); !result.ok()) {
++        LOG(FATAL) << result.error();
++    }
++}
++
++static void WakeMainInitThread() {
++    uint64_t counter = 1;
++    TEMP_FAILURE_RETRY(write(wake_main_thread_fd, &counter, sizeof(counter)));
++}
++
++static class PropWaiterState {
++  public:
++    bool StartWaiting(const char* name, const char* value) {
++        auto lock = std::lock_guard{lock_};
++        if (waiting_for_prop_) {
++            return false;
++        }
++        if (GetProperty(name, "") != value) {
++            // Current property value is not equal to expected value
++            wait_prop_name_ = name;
++            wait_prop_value_ = value;
++            waiting_for_prop_.reset(new Timer());
++        } else {
++            LOG(INFO) << "start_waiting_for_property(\"" << name << "\", \"" << value
++                      << "\"): already set";
++        }
++        return true;
++    }
++
++    void ResetWaitForProp() {
++        auto lock = std::lock_guard{lock_};
++        ResetWaitForPropLocked();
++    }
++
++    void CheckAndResetWait(const std::string& name, const std::string& value) {
++        auto lock = std::lock_guard{lock_};
++        // We always record how long init waited for ueventd to tell us cold boot finished.
++        // If we aren't waiting on this property, it means that ueventd finished before we even
++        // started to wait.
++        if (name == kColdBootDoneProp) {
++            auto time_waited = waiting_for_prop_ ? waiting_for_prop_->duration().count() : 0;
++            std::thread([time_waited] {
++                SetProperty("ro.boottime.init.cold_boot_wait", std::to_string(time_waited));
++            }).detach();
++        }
++
++        if (waiting_for_prop_) {
++            if (wait_prop_name_ == name && wait_prop_value_ == value) {
++                LOG(INFO) << "Wait for property '" << wait_prop_name_ << "=" << wait_prop_value_
++                          << "' took " << *waiting_for_prop_;
++                ResetWaitForPropLocked();
++                WakeMainInitThread();
++            }
++        }
++    }
++
++    // This is not thread safe because it releases the lock when it returns, so the waiting state
++    // may change.  However, we only use this function to prevent running commands in the main
++    // thread loop when we are waiting, so we do not care about false positives; only false
++    // negatives.  StartWaiting() and this function are always called from the same thread, so false
++    // negatives are not possible and therefore we're okay.
++    bool MightBeWaiting() {
++        auto lock = std::lock_guard{lock_};
++        return static_cast<bool>(waiting_for_prop_);
++    }
++
++  private:
++    void ResetWaitForPropLocked() EXCLUSIVE_LOCKS_REQUIRED(lock_) {
++        wait_prop_name_.clear();
++        wait_prop_value_.clear();
++        waiting_for_prop_.reset();
++    }
++
++    std::mutex lock_;
++    GUARDED_BY(lock_) std::unique_ptr<Timer> waiting_for_prop_ { nullptr };
++    GUARDED_BY(lock_) std::string wait_prop_name_;
++    GUARDED_BY(lock_) std::string wait_prop_value_;
++
++} prop_waiter_state [[clang::no_destroy]];
++
++bool start_waiting_for_property(const char* name, const char* value) {
++    return prop_waiter_state.StartWaiting(name, value);
++}
++
++void ResetWaitForProp() {
++    prop_waiter_state.ResetWaitForProp();
++}
++
++[[clang::no_destroy]] static class ShutdownState {
++  public:
++    void TriggerShutdown(const std::string& command) {
++        // We can't call HandlePowerctlMessage() directly in this function,
++        // because it modifies the contents of the action queue, which can cause the action queue
++        // to get into a bad state if this function is called from a command being executed by the
++        // action queue.  Instead we set this flag and ensure that shutdown happens before the next
++        // command is run in the main init loop.
++        auto lock = std::lock_guard{shutdown_command_lock_};
++        shutdown_command_ = command;
++        do_shutdown_ = true;
++        WakeMainInitThread();
++    }
++
++    std::optional<std::string> CheckShutdown() __attribute__((warn_unused_result)) {
++        auto lock = std::lock_guard{shutdown_command_lock_};
++        if (do_shutdown_ && !IsShuttingDown()) {
++            do_shutdown_ = false;
++            return shutdown_command_;
++        }
++        return {};
++    }
++
++  private:
++    std::mutex shutdown_command_lock_;
++    std::string shutdown_command_ GUARDED_BY(shutdown_command_lock_);
++    bool do_shutdown_ = false;
++} shutdown_state;
++
++void DumpState() {
++    ServiceList::GetInstance().DumpState();
++    ActionManager::GetInstance().DumpState();
++}
++
++Parser CreateParser(ActionManager& action_manager, ServiceList& service_list) {
++    Parser parser;
++
++    parser.AddSectionParser("service",
++                            std::make_unique<ServiceParser>(&service_list, GetSubcontext()));
++    parser.AddSectionParser("on", std::make_unique<ActionParser>(&action_manager, GetSubcontext()));
++    parser.AddSectionParser("import", std::make_unique<ImportParser>(&parser));
++
++    return parser;
++}
++
++#ifndef RECOVERY
++template <typename T>
++struct LibXmlErrorHandler {
++    T handler_;
++    template <typename Handler>
++    LibXmlErrorHandler(Handler&& handler) : handler_(std::move(handler)) {
++        xmlSetGenericErrorFunc(nullptr, &ErrorHandler);
++    }
++    ~LibXmlErrorHandler() { xmlSetGenericErrorFunc(nullptr, nullptr); }
++    static void ErrorHandler(void*, const char* msg, ...) {
++        va_list args;
++        va_start(args, msg);
++        char* formatted;
++        if (vasprintf(&formatted, msg, args) >= 0) {
++            LOG(ERROR) << formatted;
++        }
++        free(formatted);
++        va_end(args);
++    }
++};
++
++template <typename Handler>
++LibXmlErrorHandler(Handler&&) -> LibXmlErrorHandler<Handler>;
++#endif  // RECOVERY
++
++// Returns a Parser that accepts scripts from APEX modules. It supports `service` and `on`.
++Parser CreateApexConfigParser(ActionManager& action_manager, ServiceList& service_list) {
++    Parser parser;
++    auto subcontext = GetSubcontext();
++#ifndef RECOVERY
++    if (subcontext) {
++        const auto apex_info_list_file = "/apex/apex-info-list.xml";
++        auto error_handler = LibXmlErrorHandler([&](const auto& error_message) {
++            LOG(ERROR) << "Failed to read " << apex_info_list_file << ":" << error_message;
++        });
++        const auto apex_info_list = com::android::apex::readApexInfoList(apex_info_list_file);
++        if (apex_info_list.has_value()) {
++            std::vector<std::string> subcontext_apexes;
++            for (const auto& info : apex_info_list->getApexInfo()) {
++                if (subcontext->PartitionMatchesSubcontext(info.getPartition())) {
++                    subcontext_apexes.push_back(info.getModuleName());
++                }
++            }
++            subcontext->SetApexList(std::move(subcontext_apexes));
++        }
++    }
++#endif  // RECOVERY
++    parser.AddSectionParser("service", std::make_unique<ServiceParser>(&service_list, subcontext));
++    parser.AddSectionParser("on", std::make_unique<ActionParser>(&action_manager, subcontext));
++
++    return parser;
++}
++
++static void LoadBootScripts(ActionManager& action_manager, ServiceList& service_list) {
++    Parser parser = CreateParser(action_manager, service_list);
++
++    std::string bootscript = GetProperty("ro.boot.init_rc", "");
++    if (bootscript.empty()) {
++        parser.ParseConfig("/system/etc/init/hw/init.rc");
++        if (!parser.ParseConfig("/system/etc/init")) {
++            late_import_paths.emplace_back("/system/etc/init");
++        }
++        // late_import is available only in Q and earlier release. As we don't
++        // have system_ext in those versions, skip late_import for system_ext.
++        parser.ParseConfig("/system_ext/etc/init");
++        if (!parser.ParseConfig("/vendor/etc/init")) {
++            late_import_paths.emplace_back("/vendor/etc/init");
++        }
++        if (!parser.ParseConfig("/odm/etc/init")) {
++            late_import_paths.emplace_back("/odm/etc/init");
++        }
++        if (!parser.ParseConfig("/product/etc/init")) {
++            late_import_paths.emplace_back("/product/etc/init");
++        }
++    } else {
++        parser.ParseConfig(bootscript);
++    }
++}
++
++void PropertyChanged(const std::string& name, const std::string& value) {
++    // If the property is sys.powerctl, we bypass the event queue and immediately handle it.
++    // This is to ensure that init will always and immediately shutdown/reboot, regardless of
++    // if there are other pending events to process or if init is waiting on an exec service or
++    // waiting on a property.
++    // In non-thermal-shutdown case, 'shutdown' trigger will be fired to let device specific
++    // commands to be executed.
++    if (name == "sys.powerctl") {
++        trigger_shutdown(value);
++    } else if (name == "sys.shutdown.requested") {
++        // Higher layers send "sys.shutdown.requested" before they're ready to ask the init
++        // system to shutdown via the above "sys.powerctl". Use the early warning to start
++        // the watchdog so that if higher layers hang before setting "sys.powerctl" we
++        // don't end up hung.
++        HandleShutdownRequestedMessage(value);
++    }
++
++    if (property_triggers_enabled) {
++        ActionManager::GetInstance().QueuePropertyChange(name, value);
++        WakeMainInitThread();
++    }
++
++    prop_waiter_state.CheckAndResetWait(name, value);
++}
++
++static std::optional<boot_clock::time_point> HandleProcessActions() {
++    std::optional<boot_clock::time_point> next_process_action_time;
++    for (const auto& s : ServiceList::GetInstance()) {
++        if ((s->flags() & SVC_RUNNING) && s->timeout_period()) {
++            auto timeout_time = s->time_started() + *s->timeout_period();
++            if (boot_clock::now() > timeout_time) {
++                s->Timeout();
++            } else {
++                if (!next_process_action_time || timeout_time < *next_process_action_time) {
++                    next_process_action_time = timeout_time;
++                }
++            }
++        }
++
++        if (!(s->flags() & SVC_RESTARTING)) continue;
++
++        auto restart_time = s->time_started() + s->restart_period();
++        if (boot_clock::now() > restart_time) {
++            if (auto result = s->Start(); !result.ok()) {
++                LOG(ERROR) << "Could not restart process '" << s->name() << "': " << result.error();
++            }
++        } else {
++            if (!next_process_action_time || restart_time < *next_process_action_time) {
++                next_process_action_time = restart_time;
++            }
++        }
++    }
++    return next_process_action_time;
++}
++
++static Result<void> DoControlStart(Service* service) {
++    return service->Start();
++}
++
++static Result<void> DoControlStop(Service* service) {
++    service->Stop();
++    return {};
++}
++
++static Result<void> DoControlRestart(Service* service) {
++    service->Restart();
++    return {};
++}
++
++int StopServicesFromApex(const std::string& apex_name) {
++    auto services = ServiceList::GetInstance().FindServicesByApexName(apex_name);
++    if (services.empty()) {
++        LOG(INFO) << "No service found for APEX: " << apex_name;
++        return 0;
++    }
++    std::set<std::string> service_names;
++    for (const auto& service : services) {
++        service_names.emplace(service->name());
++    }
++    constexpr std::chrono::milliseconds kServiceStopTimeout = 10s;
++    int still_running =
++            StopServicesAndLogViolations(service_names, kServiceStopTimeout, true /*SIGTERM*/);
++    // Send SIGKILL to ones that didn't terminate cleanly.
++    if (still_running > 0) {
++        still_running = StopServicesAndLogViolations(service_names, 0ms, false /*SIGKILL*/);
++    }
++    return still_running;
++}
++
++void RemoveServiceAndActionFromApex(const std::string& apex_name) {
++    // Remove services and actions that match apex name
++    ActionManager::GetInstance().RemoveActionIf([&](const std::unique_ptr<Action>& action) -> bool {
++        if (GetApexNameFromFileName(action->filename()) == apex_name) {
++            return true;
++        }
++        return false;
++    });
++    ServiceList::GetInstance().RemoveServiceIf([&](const std::unique_ptr<Service>& s) -> bool {
++        if (GetApexNameFromFileName(s->filename()) == apex_name) {
++            return true;
++        }
++        return false;
++    });
++}
++
++static Result<void> DoUnloadApex(const std::string& apex_name) {
++    if (StopServicesFromApex(apex_name) > 0) {
++        return Error() << "Unable to stop all service from " << apex_name;
++    }
++    RemoveServiceAndActionFromApex(apex_name);
++    return {};
++}
++
++static Result<void> UpdateApexLinkerConfig(const std::string& apex_name) {
++    // Do not invoke linkerconfig when there's no bin/ in the apex.
++    const std::string bin_path = "/apex/" + apex_name + "/bin";
++    if (access(bin_path.c_str(), R_OK) != 0) {
++        return {};
++    }
++#if defined(RELEASE_DEPRECATE_RUNTIME_APEX)
++    const char* linkerconfig_binary = "/system/bin/linkerconfig";
++#else
++    const char* linkerconfig_binary = "/apex/com.android.runtime/bin/linkerconfig";
++#endif
++    const char* linkerconfig_target = "/linkerconfig";
++    const char* arguments[] = {linkerconfig_binary, "--target", linkerconfig_target, "--apex",
++                               apex_name.c_str(),   "--strict"};
++
++    if (logwrap_fork_execvp(arraysize(arguments), arguments, nullptr, false, LOG_KLOG, false,
++                            nullptr) != 0) {
++        return ErrnoError() << "failed to execute linkerconfig";
++    }
++    LOG(INFO) << "Generated linker configuration for " << apex_name;
++    return {};
++}
++
++static Result<void> DoLoadApex(const std::string& apex_name) {
++    if (auto result = ParseRcScriptsFromApex(apex_name); !result.ok()) {
++        return result.error();
++    }
++
++    if (auto result = UpdateApexLinkerConfig(apex_name); !result.ok()) {
++        return result.error();
++    }
++
++    return {};
++}
++
++enum class ControlTarget {
++    SERVICE,    // function gets called for the named service
++    INTERFACE,  // action gets called for every service that holds this interface
++};
++
++using ControlMessageFunction = std::function<Result<void>(Service*)>;
++
++static const std::map<std::string, ControlMessageFunction, std::less<>>& GetControlMessageMap() {
++    // clang-format off
++    [[clang::no_destroy]]
++    static const std::map<std::string, ControlMessageFunction, std::less<>> control_message_functions = {
++        {"sigstop_on",        [](auto* service) { service->set_sigstop(true); return Result<void>{}; }},
++        {"sigstop_off",       [](auto* service) { service->set_sigstop(false); return Result<void>{}; }},
++        {"oneshot_on",        [](auto* service) { service->set_oneshot(true); return Result<void>{}; }},
++        {"oneshot_off",       [](auto* service) { service->set_oneshot(false); return Result<void>{}; }},
++        {"start",             DoControlStart},
++        {"stop",              DoControlStop},
++        {"restart",           DoControlRestart},
++    };
++    // clang-format on
++
++    return control_message_functions;
++}
++
++static Result<void> HandleApexControlMessage(std::string_view action, const std::string& name,
++                                             std::string_view message) {
++    if (action == "load") {
++        return DoLoadApex(name);
++    } else if (action == "unload") {
++        return DoUnloadApex(name);
++    } else {
++        return Error() << "Unknown control msg '" << message << "'";
++    }
++}
++
++static bool HandleControlMessage(std::string_view message, const std::string& name,
++                                 pid_t from_pid) {
++    std::string cmdline_path = StringPrintf("proc/%d/cmdline", from_pid);
++    std::string process_cmdline;
++    if (ReadFileToString(cmdline_path, &process_cmdline)) {
++        std::replace(process_cmdline.begin(), process_cmdline.end(), '\0', ' ');
++        process_cmdline = Trim(process_cmdline);
++    } else {
++        process_cmdline = "unknown process";
++    }
++
++    auto action = message;
++    if (ConsumePrefix(&action, "apex_")) {
++        if (auto result = HandleApexControlMessage(action, name, message); !result.ok()) {
++            LOG(ERROR) << "Control message: Could not ctl." << message << " for '" << name
++                       << "' from pid: " << from_pid << " (" << process_cmdline
++                       << "): " << result.error();
++            return false;
++        }
++        LOG(INFO) << "Control message: Processed ctl." << message << " for '" << name
++                  << "' from pid: " << from_pid << " (" << process_cmdline << ")";
++        return true;
++    }
++
++    Service* service = nullptr;
++    if (ConsumePrefix(&action, "interface_")) {
++        service = ServiceList::GetInstance().FindInterface(name);
++    } else {
++        service = ServiceList::GetInstance().FindService(name);
++    }
++
++    if (service == nullptr) {
++        LOG(ERROR) << "Control message: Could not find '" << name << "' for ctl." << message
++                   << " from pid: " << from_pid << " (" << process_cmdline << ")";
++        return false;
++    }
++
++    const auto& map = GetControlMessageMap();
++    const auto it = map.find(action);
++    if (it == map.end()) {
++        LOG(ERROR) << "Unknown control msg '" << message << "'";
++        return false;
++    }
++    const auto& function = it->second;
++
++    if (auto result = function(service); !result.ok()) {
++        LOG(ERROR) << "Control message: Could not ctl." << message << " for '" << name
++                   << "' from pid: " << from_pid << " (" << process_cmdline
++                   << "): " << result.error();
++        return false;
++    }
++
++    LOG(INFO) << "Control message: Processed ctl." << message << " for '" << name
++              << "' from pid: " << from_pid << " (" << process_cmdline << ")";
++    return true;
++}
++
++bool QueueControlMessage(const std::string& message, const std::string& name, pid_t pid, int fd) {
++    auto lock = std::lock_guard{pending_control_messages_lock};
++    if (pending_control_messages.size() > 100) {
++        LOG(ERROR) << "Too many pending control messages, dropped '" << message << "' for '" << name
++                   << "' from pid: " << pid;
++        return false;
++    }
++    pending_control_messages.push({message, name, pid, fd});
++    WakeMainInitThread();
++    return true;
++}
++
++static void HandleControlMessages() {
++    auto lock = std::unique_lock{pending_control_messages_lock};
++    // Init historically would only execute handle one property message, including control messages
++    // in each iteration of its main loop.  We retain this behavior here to prevent starvation of
++    // other actions in the main loop.
++    if (!pending_control_messages.empty()) {
++        auto control_message = pending_control_messages.front();
++        pending_control_messages.pop();
++        lock.unlock();
++
++        bool success = HandleControlMessage(control_message.message, control_message.name,
++                                            control_message.pid);
++
++        uint32_t response = success ? PROP_SUCCESS : PROP_ERROR_HANDLE_CONTROL_MESSAGE;
++        if (control_message.fd != -1) {
++            TEMP_FAILURE_RETRY(send(control_message.fd, &response, sizeof(response), 0));
++            close(control_message.fd);
++        }
++        lock.lock();
++    }
++    // If we still have items to process, make sure we wake back up to do so.
++    if (!pending_control_messages.empty()) {
++        WakeMainInitThread();
++    }
++}
++
++static Result<void> wait_for_coldboot_done_action(const BuiltinArguments& args) {
++    if (!prop_waiter_state.StartWaiting(kColdBootDoneProp, "true")) {
++        LOG(FATAL) << "Could not wait for '" << kColdBootDoneProp << "'";
++    }
++
++    return {};
++}
++
++static Result<void> SetupCgroupsAction(const BuiltinArguments&) {
++    if (!CgroupsAvailable()) {
++        LOG(INFO) << "Cgroups support in kernel is not enabled";
++        return {};
++    }
++    if (!CgroupSetup()) {
++        return ErrnoError() << "Failed to setup cgroups";
++    }
++
++    return {};
++}
++
++static void export_oem_lock_status() {
++    if (!android::base::GetBoolProperty("ro.oem_unlock_supported", false)) {
++        return;
++    }
++    SetProperty(
++            "ro.boot.flash.locked",
++            android::base::GetProperty("ro.boot.verifiedbootstate", "") == "orange" ? "0" : "1");
++}
++
++static Result<void> property_enable_triggers_action(const BuiltinArguments& args) {
++    /* Enable property triggers. */
++    property_triggers_enabled = 1;
++    return {};
++}
++
++static Result<void> queue_property_triggers_action(const BuiltinArguments& args) {
++    ActionManager::GetInstance().QueueBuiltinAction(property_enable_triggers_action,
++                                                    "enable_property_trigger");
++    ActionManager::GetInstance().QueueAllPropertyActions();
++    return {};
++}
++
++// Needs to be called after PropertyInit() is called
++static BootMode GetBootMode() {
++    auto bootmode = GetProperty("ro.bootmode", GetProperty("ro.boot.mode", ""));
++    if (bootmode == "charger") {
++        return BootMode::CHARGER_MODE;
++    } else if (IsRecoveryMode() && GetIntProperty("ro.boot.force_normal_boot", 0) == 0) {
++        return BootMode::RECOVERY_MODE;
++    }
++
++    return BootMode::NORMAL_MODE;
++}
++
++// Set the UDC controller for the ConfigFS USB Gadgets.
++// Read the UDC controller in use from "/sys/class/udc".
++// In case of multiple UDC controllers select the first one.
++static void SetUsbController(bool run_loop) {
++    if (udc_controller_set) return;
++
++    do {
++        std::unique_ptr<DIR, decltype(&closedir)> dir(opendir("/sys/class/udc"), closedir);
++        if (!dir) return;
++
++        dirent* dp;
++        while ((dp = readdir(dir.get())) != nullptr) {
++            if (dp->d_name[0] == '.') continue;
++
++            SetProperty("sys.usb.controller", dp->d_name);
++            std::lock_guard<std::mutex> lock(udc_controller_lock);
++            udc_controller_set = true;
++
++            // Recovery and Charger mode always uses configfs=1.
++            if (GetBootMode() != BootMode::NORMAL_MODE) {
++                SetProperty("sys.usb.configfs", "1");
++            }
++            run_loop = false;
++            break;
++        }
++
++        if (run_loop && !udc_timeout) {
++            std::this_thread::sleep_for(100ms);
++        }
++    } while (!udc_timeout && run_loop);
++
++    udc_detection_cv.notify_one();
++}
++
++/// Set ro.kernel.version property to contain the major.minor pair as returned
++/// by uname(2).
++static void SetKernelVersion() {
++    struct utsname uts;
++    unsigned int major, minor;
++
++    if ((uname(&uts) != 0) || (sscanf(uts.release, "%u.%u", &major, &minor) != 2)) {
++        LOG(ERROR) << "Could not parse the kernel version from uname";
++        return;
++    }
++    SetProperty("ro.kernel.version", android::base::StringPrintf("%u.%u", major, minor));
++}
++
++static void HandleSigtermSignal(const signalfd_siginfo& siginfo) {
++    if (siginfo.ssi_pid != 0) {
++        // Drop any userspace SIGTERM requests.
++        LOG(DEBUG) << "Ignoring SIGTERM from pid " << siginfo.ssi_pid;
++        return;
++    }
++
++    HandlePowerctlMessage("shutdown,container");
++}
++
++static void HandleSignalFd(int signal) {
++    signalfd_siginfo siginfo;
++    const int signal_fd = signal == SIGCHLD ? Service::GetSigchldFd() : sigterm_fd;
++    ssize_t bytes_read = TEMP_FAILURE_RETRY(read(signal_fd, &siginfo, sizeof(siginfo)));
++    if (bytes_read != sizeof(siginfo)) {
++        PLOG(ERROR) << "Failed to read siginfo from signal_fd";
++        return;
++    }
++
++    switch (siginfo.ssi_signo) {
++        case SIGCHLD:
++            ReapAnyOutstandingChildren();
++            break;
++        case SIGTERM:
++            HandleSigtermSignal(siginfo);
++            break;
++        default:
++            LOG(ERROR) << "signal_fd: received unexpected signal " << siginfo.ssi_signo;
++            break;
++    }
++}
++
++static void UnblockSignals() {
++    const struct sigaction act{.sa_handler = SIG_DFL};
++    sigaction(SIGCHLD, &act, nullptr);
++
++    sigset_t mask;
++    sigemptyset(&mask);
++    sigaddset(&mask, SIGCHLD);
++    sigaddset(&mask, SIGTERM);
++
++    if (sigprocmask(SIG_UNBLOCK, &mask, nullptr) == -1) {
++        PLOG(FATAL) << "failed to unblock signals for PID " << getpid();
++    }
++}
++
++static Result<void> RegisterSignalFd(Epoll* epoll, int signal, int fd) {
++    return epoll->RegisterHandler(fd, [signal]() { HandleSignalFd(signal); }, EPOLLIN | EPOLLPRI);
++}
++
++static Result<int> CreateAndRegisterSignalFd(Epoll* epoll, int signal) {
++    sigset_t mask;
++    sigemptyset(&mask);
++    sigaddset(&mask, signal);
++    if (sigprocmask(SIG_BLOCK, &mask, nullptr) == -1) {
++        return ErrnoError() << "failed to block signal " << signal;
++    }
++
++    unique_fd signal_fd(signalfd(-1, &mask, SFD_CLOEXEC));
++    if (signal_fd.get() < 0) {
++        return ErrnoError() << "failed to create signalfd for signal " << signal;
++    }
++    OR_RETURN(RegisterSignalFd(epoll, signal, signal_fd.get()));
++
++    return signal_fd.release();
++}
++
++static void InstallSignalFdHandler(Epoll* epoll) {
++    // Applying SA_NOCLDSTOP to a defaulted SIGCHLD handler prevents the signalfd from receiving
++    // SIGCHLD when a child process stops or continues (b/77867680#comment9).
++    const struct sigaction act{.sa_flags = SA_NOCLDSTOP, .sa_handler = SIG_DFL};
++    sigaction(SIGCHLD, &act, nullptr);
++
++    // Register a handler to unblock signals in the child processes.
++    const int result = pthread_atfork(nullptr, nullptr, &UnblockSignals);
++    if (result != 0) {
++        LOG(FATAL) << "Failed to register a fork handler: " << strerror(result);
++    }
++
++    Result<void> cs_result = RegisterSignalFd(epoll, SIGCHLD, Service::GetSigchldFd());
++    if (!cs_result.ok()) {
++        PLOG(FATAL) << cs_result.error();
++    }
++
++    if (!IsRebootCapable()) {
++        Result<int> cs_result = CreateAndRegisterSignalFd(epoll, SIGTERM);
++        if (!cs_result.ok()) {
++            PLOG(FATAL) << cs_result.error();
++        }
++        sigterm_fd = cs_result.value();
++    }
++}
++
++void HandleKeychord(const std::vector<int>& keycodes) {
++    // Only handle keychords if adb is enabled.
++    std::string adb_enabled = android::base::GetProperty("init.svc.adbd", "");
++    if (adb_enabled != "running") {
++        LOG(WARNING) << "Not starting service for keychord " << android::base::Join(keycodes, ' ')
++                     << " because ADB is disabled";
++        return;
++    }
++
++    auto found = false;
++    for (const auto& service : ServiceList::GetInstance()) {
++        auto svc = service.get();
++        if (svc->keycodes() == keycodes) {
++            found = true;
++            LOG(INFO) << "Starting service '" << svc->name() << "' from keychord "
++                      << android::base::Join(keycodes, ' ');
++            if (auto result = svc->Start(); !result.ok()) {
++                LOG(ERROR) << "Could not start service '" << svc->name() << "' from keychord "
++                           << android::base::Join(keycodes, ' ') << ": " << result.error();
++            }
++        }
++    }
++    if (!found) {
++        LOG(ERROR) << "Service for keychord " << android::base::Join(keycodes, ' ') << " not found";
++    }
++}
++
++static void UmountDebugRamdisk() {
++    if (umount("/debug_ramdisk") != 0) {
++        PLOG(ERROR) << "Failed to umount /debug_ramdisk";
++    }
++}
++
++static void UmountSecondStageRes() {
++    if (umount(kSecondStageRes) != 0) {
++        PLOG(ERROR) << "Failed to umount " << kSecondStageRes;
++    }
++}
++
++static void MountExtraFilesystems() {
++#define CHECKCALL(x) \
++    if ((x) != 0) PLOG(FATAL) << #x " failed.";
++
++    // /apex is used to mount APEXes
++    CHECKCALL(mount("tmpfs", "/apex", "tmpfs", MS_NOEXEC | MS_NOSUID | MS_NODEV,
++                    "mode=0755,uid=0,gid=0"));
++
++    if (NeedsTwoMountNamespaces()) {
++        // /bootstrap-apex is used to mount "bootstrap" APEXes.
++        CHECKCALL(mount("tmpfs", "/bootstrap-apex", "tmpfs", MS_NOEXEC | MS_NOSUID | MS_NODEV,
++                        "mode=0755,uid=0,gid=0"));
++    }
++
++    // /linkerconfig is used to keep generated linker configuration
++    CHECKCALL(mount("tmpfs", "/linkerconfig", "tmpfs", MS_NOEXEC | MS_NOSUID | MS_NODEV,
++                    "mode=0755,uid=0,gid=0"));
++#undef CHECKCALL
++}
++
++static void RecordStageBoottimes(const boot_clock::time_point& second_stage_start_time) {
++    int64_t first_stage_start_time_ns = -1;
++    if (auto first_stage_start_time_str = getenv(kEnvFirstStageStartedAt);
++        first_stage_start_time_str) {
++        SetProperty("ro.boottime.init", first_stage_start_time_str);
++        android::base::ParseInt(first_stage_start_time_str, &first_stage_start_time_ns);
++    }
++    unsetenv(kEnvFirstStageStartedAt);
++
++    int64_t selinux_start_time_ns = -1;
++    if (auto selinux_start_time_str = getenv(kEnvSelinuxStartedAt); selinux_start_time_str) {
++        android::base::ParseInt(selinux_start_time_str, &selinux_start_time_ns);
++    }
++    unsetenv(kEnvSelinuxStartedAt);
++
++    if (selinux_start_time_ns == -1) return;
++    if (first_stage_start_time_ns == -1) return;
++
++    SetProperty("ro.boottime.init.first_stage",
++                std::to_string(selinux_start_time_ns - first_stage_start_time_ns));
++    SetProperty("ro.boottime.init.selinux",
++                std::to_string(second_stage_start_time.time_since_epoch().count() -
++                               selinux_start_time_ns));
++    if (auto init_module_time_str = getenv(kEnvInitModuleDurationMs); init_module_time_str) {
++        SetProperty("ro.boottime.init.modules", init_module_time_str);
++        unsetenv(kEnvInitModuleDurationMs);
++    }
++}
++
++void SendLoadPersistentPropertiesMessage() {
++    auto init_message = InitMessage{};
++    init_message.set_load_persistent_properties(true);
++    if (auto result = SendMessage(property_fd, init_message); !result.ok()) {
++        LOG(ERROR) << "Failed to send load persistent properties message: " << result.error();
++    }
++}
++
++static Result<void> ConnectEarlyStageSnapuserdAction(const BuiltinArguments& args) {
++    auto pid = GetSnapuserdFirstStagePid();
++    if (!pid) {
++        return {};
++    }
++
++    // Socket handoff is supported.
++    auto svc = ServiceList::GetInstance().FindService("snapuserd");
++    if (!svc) {
++        LOG(FATAL) << "Failed to find snapuserd service entry";
++    }
++
++    svc->SetShutdownCritical();
++    svc->SetStartedInFirstStage(*pid);
++
++    svc = ServiceList::GetInstance().FindService("snapuserd_proxy");
++    if (!svc) {
++        LOG(FATAL) << "Failed find snapuserd_proxy service entry, merge will never initiate";
++    }
++    if (!svc->MarkSocketPersistent("snapuserd")) {
++        LOG(FATAL) << "Could not find snapuserd socket in snapuserd_proxy service entry";
++    }
++    if (auto result = svc->Start(); !result.ok()) {
++        LOG(FATAL) << "Could not start snapuserd_proxy: " << result.error();
++    }
++    return {};
++}
++
++static Result<void> CheckTradeInModeStatus([[maybe_unused]] const BuiltinArguments& args) {
++    RequestTradeInModeWipeIfNeeded();
++    return {};
++}
++
++static void GetAndCopyRollbackLogs() {
++    LOG(INFO) << "Rollback indicator detected, checking pstore for rollback logs";
++    // These logs help diagnose the reason for the rollback,
++    // especially when /data might be wiped.
++    const std::vector<std::string> pstore_paths = {
++            "/sys/fs/pstore/console-ramoops",
++            "/sys/fs/pstore/console-ramoops-0",
++            "/sys/fs/pstore/pmsg-ramoops-0",
++    };
++
++    std::string pstore_content;
++    for (const auto& pstore_path : pstore_paths) {
++        if (access(pstore_path.c_str(), R_OK) == 0) {
++            std::string file_content;
++            if (android::base::ReadFileToString(pstore_path, &file_content)) {
++                pstore_content += "\n\n--- " + pstore_path + " ---\n" + file_content;
++            } else {
++                PLOG(WARNING) << "Failed to read pstore log: " << pstore_path;
++            }
++        }
++    }
++    if (pstore_content.empty()) {
++        LOG(ERROR) << "rollback detected but pstore is empty";
++        return;
++    }
++
++#ifdef __ANDROID__
++    if (!WaitForProperty("sys.boot_completed", "1")) {
++        LOG(ERROR) << "WaitForProperty failed";
++        return;
++    }
++    const std::string rollback_log_path = "/data/misc/update_engine_log/rollback_logs.txt";
++    // these logs should be retained from as early as possible in the boot process. Unfortunately it
++    // doesn't look like pstore can be read at the beginning of secondstage, so we'll either have to
++    // shift the mounting of sys/fs to earlier, or find the earliest point we can read pstore
++    // Append to the log file. Permissions 0644, owner root,
++    // group root.
++    if (!android::base::WriteStringToFile(pstore_content, rollback_log_path, 0644, 0, 0, true)) {
++        PLOG(ERROR) << "Failed to write rollback logs to " << rollback_log_path;
++    } else {
++        LOG(INFO) << "Copied rollback logs to " << rollback_log_path;
++    }
++#endif
++}
++
++// This function forks a subprocess to copy rollback logs. A subprocess is required to avoid
++// blocking init on WaitForProperty("sys.boot_completed", "1").
++static Result<void> SetCopyRollbackLogsAction(const BuiltinArguments& args) {
++    if (access(android::snapshot::SnapshotManager::GetGlobalRollbackIndicatorPath().c_str(),
++               F_OK) != 0) {
++        return {};
++    }
++    pid_t c_pid = fork();
++
++    if (c_pid == 0) {
++        GetAndCopyRollbackLogs();
++        _exit(EXIT_SUCCESS);
++    }
++    return {};
++}
++
++static void SecondStageBootMonitor(int timeout_sec) {
++    auto cur_time = boot_clock::now().time_since_epoch();
++    int cur_sec = std::chrono::duration_cast<std::chrono::seconds>(cur_time).count();
++    int extra_sec = timeout_sec <= cur_sec ? 0 : timeout_sec - cur_sec;
++    auto boot_timeout = std::chrono::seconds(extra_sec);
++
++    // since boot_completed isn't updated in the recovery boot, let's skip the monitor
++    if (IsRecoveryMode()) {
++        return;
++    }
++
++    LOG(INFO) << "Started BootMonitorThread, expiring in " << timeout_sec
++              << " seconds from boot-up";
++
++    if (!WaitForProperty("sys.boot_completed", "1", boot_timeout)) {
++        LOG(ERROR) << "BootMonitorThread: boot didn't complete in " << timeout_sec
++                   << " seconds. Trigger a panic!";
++
++        // add a short delay for logs to be flushed out.
++        std::this_thread::sleep_for(200ms);
++
++        // trigger a kernel panic
++        WriteStringToFile("c", PROC_SYSRQ);
++    }
++}
++
++static void StartSecondStageBootMonitor(int timeout_sec) {
++    std::thread monitor_thread(&SecondStageBootMonitor, timeout_sec);
++    monitor_thread.detach();
++}
++
++int SecondStageMain(int argc, char** argv) {
++    if (REBOOT_BOOTLOADER_ON_PANIC && !AttemptingToBootNewSlot()) {
++        InstallRebootSignalHandlers();
++    }
++
++    // No threads should be spin up until signalfd
++    // is registered. If the threads are indeed required,
++    // each of these threads _should_ make sure SIGCHLD signal
++    // is blocked. See b/223076262
++    boot_clock::time_point start_time = boot_clock::now();
++
++    trigger_shutdown = [](const std::string& command) { shutdown_state.TriggerShutdown(command); };
++
++    SetStdioToDevNull(argv);
++    InitKernelLogging(argv);
++    LOG(INFO) << "init second stage started!";
++
++    SelinuxSetupKernelLogging();
++
++    // Update $PATH in the case the second stage init is newer than first stage init, where it is
++    // first set.
++    if (setenv("PATH", _PATH_DEFPATH, 1) != 0) {
++        PLOG(FATAL) << "Could not set $PATH to '" << _PATH_DEFPATH << "' in second stage";
++    }
++
++    // Init should not crash because of a dependence on any other process, therefore we ignore
++    // SIGPIPE and handle EPIPE at the call site directly.  Note that setting a signal to SIG_IGN
++    // is inherited across exec, but custom signal handlers are not.  Since we do not want to
++    // ignore SIGPIPE for child processes, we set a no-op function for the signal handler instead.
++    {
++        struct sigaction action = {.sa_flags = SA_RESTART};
++        action.sa_handler = [](int) {};
++        sigaction(SIGPIPE, &action, nullptr);
++    }
++
++    // Set init and its forked children's oom_adj.
++    if (auto result =
++                WriteFile("/proc/1/oom_score_adj", StringPrintf("%d", DEFAULT_OOM_SCORE_ADJUST));
++        !result.ok()) {
++        LOG(ERROR) << "Unable to write " << DEFAULT_OOM_SCORE_ADJUST
++                   << " to /proc/1/oom_score_adj: " << result.error();
++    }
++
++    // Indicate that booting is in progress to background fw loaders, etc.
++    close(open("/dev/.booting", O_WRONLY | O_CREAT | O_CLOEXEC, 0000));
++
++    // See if need to load debug props to allow adb root, when the device is unlocked.
++    const char* force_debuggable_env = getenv("INIT_FORCE_DEBUGGABLE");
++    bool load_debug_prop = false;
++    if (force_debuggable_env && AvbHandle::IsDeviceUnlocked()) {
++        load_debug_prop = "true"s == force_debuggable_env;
++    }
++    unsetenv("INIT_FORCE_DEBUGGABLE");
++
++    // Umount the debug ramdisk so property service doesn't read .prop files from there, when it
++    // is not meant to.
++    if (!load_debug_prop) {
++        UmountDebugRamdisk();
++    }
++
++    PropertyInit();
++
++    // Umount second stage resources after property service has read the .prop files.
++    UmountSecondStageRes();
++
++    // Umount the debug ramdisk after property service has read the .prop files when it means to.
++    if (load_debug_prop) {
++        UmountDebugRamdisk();
++    }
++
++    // Mount extra filesystems required during second stage init
++    MountExtraFilesystems();
++
++    // Now set up SELinux for second stage.
++    SelabelInitialize();
++    SelinuxRestoreContext();
++
++    Epoll epoll;
++    if (auto result = epoll.Open(); !result.ok()) {
++        PLOG(FATAL) << result.error();
++    }
++
++    // We always reap children before responding to the other pending functions. This is to
++    // prevent a race where other daemons see that a service has exited and ask init to
++    // start it again via ctl.start before init has reaped it.
++    epoll.SetFirstCallback(ReapAnyOutstandingChildren);
++
++    InstallSignalFdHandler(&epoll);
++    InstallInitNotifier(&epoll);
++    StartPropertyService(&property_fd);
++
++    // If boot_timeout property has been set in a debug build, start the boot monitor
++    if (GetBoolProperty("ro.debuggable", false)) {
++        int timeout = GetIntProperty("ro.boot.boot_timeout", 0);
++        if (timeout > 0) {
++            StartSecondStageBootMonitor(timeout);
++        }
++    }
++
++    // Make the time that init stages started available for bootstat to log.
++    RecordStageBoottimes(start_time);
++
++    // Set libavb version for Framework-only OTA match in Treble build.
++    if (const char* avb_version = getenv("INIT_AVB_VERSION"); avb_version != nullptr) {
++        SetProperty("ro.boot.avb_version", avb_version);
++    }
++    unsetenv("INIT_AVB_VERSION");
++
++    if constexpr (!IsMicrodroid()) {
++        fs_mgr_vendor_overlay_mount_all();
++    }
++    export_oem_lock_status();
++    MountHandler mount_handler(&epoll);
++
++    BootMode bootmode = GetBootMode();
++
++    // Set the default value of sys.usb.configfs
++    SetProperty("sys.usb.configfs", "0");
++
++    std::unique_ptr<std::thread> usb_controller_thread;
++    bool wait_for_udc =
++            bootmode != BootMode::NORMAL_MODE && GetBoolProperty("ro.boot.wait_for_udc", false);
++    if (!wait_for_udc) {
++        SetUsbController(false);
++    } else {
++        usb_controller_thread = std::make_unique<std::thread>(&SetUsbController, true);
++    }
++    SetKernelVersion();
++
++    const BuiltinFunctionMap& function_map = GetBuiltinFunctionMap();
++    Action::set_function_map(&function_map);
++
++    if (!SetupMountNamespaces()) {
++        PLOG(FATAL) << "SetupMountNamespaces failed";
++    }
++
++    InitializeSubcontext();
++
++    ActionManager& am = ActionManager::GetInstance();
++    am.EnableInitEventTimestamp(com::android::init::flags::enable_init_event_timestamp());
++    ServiceList& sm = ServiceList::GetInstance();
++
++    LoadBootScripts(am, sm);
++
++    // Turning this on and letting the INFO logging be discarded adds 0.2s to
++    // Nexus 9 boot time, so it's disabled by default.
++    if (false) DumpState();
++
++    // Make the GSI status available before scripts start running.
++    auto is_running = android::gsi::IsGsiRunning() ? "1" : "0";
++    SetProperty(gsi::kGsiBootedProp, is_running);
++    auto is_installed = android::gsi::IsGsiInstalled() ? "1" : "0";
++    SetProperty(gsi::kGsiInstalledProp, is_installed);
++    if (android::gsi::IsGsiRunning()) {
++        std::string dsu_slot;
++        if (android::gsi::GetActiveDsu(&dsu_slot)) {
++            SetProperty(gsi::kDsuSlotProp, dsu_slot);
++        }
++        // Disable mount-apex-before-data for DSU/GSI device to avoid using /metadata/apex
++        // which is for the original Android.
++        // TODO(b/487508309)
++        SetProperty(kApexdUseFiemapProp, "false");
++    }
++
++    // This needs to happen before kptr_restrict is raised, as we are trying to
++    // open /proc/kallsyms while still being allowed to see the full addresses
++    // (since init holds CAP_SYSLOG, and Linux boots with kptr_restrict=0). The
++    // address visibility through the saved fd (more specifically, the backing
++    // open file description) will then be remembered by the kernel for the rest
++    // of its lifetime, even after we raise the kptr_restrict.
++    Service::OpenAndSaveStaticKallsymsFd();
++
++    am.QueueBuiltinAction(SetupCgroupsAction, "SetupCgroups");
++    am.QueueEventTrigger("early-init");
++    am.QueueBuiltinAction(ConnectEarlyStageSnapuserdAction, "ConnectEarlyStageSnapuserd");
++
++    // Queue an action that waits for coldboot done so we know ueventd has set up all of /dev...
++    am.QueueBuiltinAction(wait_for_coldboot_done_action, "wait_for_coldboot_done");
++    if (!IsMicrodroid()) {
++        am.QueueBuiltinAction(CheckTradeInModeStatus, "CheckTradeInModeStatus");
++    }
++    // ... so that we can start queuing up actions that require stuff from /dev.
++    am.QueueBuiltinAction(SetMmapRndBitsAction, "SetMmapRndBits");
++    Keychords keychords;
++    am.QueueBuiltinAction(
++            [&epoll, &keychords](const BuiltinArguments& args) -> Result<void> {
++                for (const auto& svc : ServiceList::GetInstance()) {
++                    keychords.Register(svc->keycodes());
++                }
++                keychords.Start(&epoll, HandleKeychord);
++                return {};
++            },
++            "KeychordInit");
++
++    // Trigger all the boot actions to get us started.
++    am.QueueEventTrigger("init");
++
++    // Copy logs captures from pstore. Flush the logs when boot completes
++    am.QueueBuiltinAction(SetCopyRollbackLogsAction, "CopyRollbackLogs");
++
++    if (wait_for_udc) {
++        std::unique_lock<std::mutex> udc_lock(udc_controller_lock);
++        bool ret = udc_detection_cv.wait_for(udc_lock, std::chrono::seconds(10),
++                                             [] { return udc_controller_set; });
++        if (!ret) {
++            // Notify the SetUsbController thread to exit
++            udc_timeout = true;
++        }
++        udc_lock.unlock();
++        usb_controller_thread->join();
++    }
++
++    // Don't mount filesystems or start core system services in charger mode.
++    if (bootmode == BootMode::CHARGER_MODE) {
++        am.QueueEventTrigger("charger");
++    } else {
++        am.QueueEventTrigger("late-init");
++    }
++
++    // Run all property triggers based on current state of the properties.
++    am.QueueBuiltinAction(queue_property_triggers_action, "queue_property_triggers");
++
++    // Restore prio before main loop
++    setpriority(PRIO_PROCESS, 0, 0);
++    while (true) {
++        // By default, sleep until something happens. Do not convert far_future into
++        // std::chrono::milliseconds because that would trigger an overflow. The unit of boot_clock
++        // is 1ns.
++        const boot_clock::time_point far_future = boot_clock::time_point::max();
++        boot_clock::time_point next_action_time = far_future;
++
++        auto shutdown_command = shutdown_state.CheckShutdown();
++        if (shutdown_command) {
++            LOG(INFO) << "Got shutdown_command '" << *shutdown_command
++                      << "' Calling HandlePowerctlMessage()";
++            HandlePowerctlMessage(*shutdown_command);
++        }
++
++        if (!(prop_waiter_state.MightBeWaiting() || Service::is_exec_service_running())) {
++            am.ExecuteOneCommand();
++            // If there's more work to do, wake up again immediately.
++            if (am.HasMoreCommands()) {
++                next_action_time = boot_clock::now();
++            }
++        }
++        // Since the above code examined pending actions, no new actions must be
++        // queued by the code between this line and the Epoll::Wait() call below
++        // without calling WakeMainInitThread().
++        if (!IsShuttingDown()) {
++            auto next_process_action_time = HandleProcessActions();
++
++            // If there's a process that needs restarting, wake up in time for that.
++            if (next_process_action_time) {
++                next_action_time = std::min(next_action_time, *next_process_action_time);
++            }
++        }
++
++        std::optional<std::chrono::milliseconds> epoll_timeout;
++        if (next_action_time != far_future) {
++            epoll_timeout = std::chrono::ceil<std::chrono::milliseconds>(
++                    std::max(next_action_time - boot_clock::now(), 0ns));
++        } else {
++            // If we are unlikely to do anything soon, release memory from the
++            // allocator.
++            mallopt(M_PURGE_ALL, 0);
++        }
++        auto epoll_result = epoll.Wait(epoll_timeout);
++        if (!epoll_result.ok()) {
++            LOG(ERROR) << epoll_result.error();
++        }
++        if (!IsShuttingDown()) {
++            HandleControlMessages();
++            SetUsbController(false);
++        }
++    }
++
++    return 0;
++}
++
++}  // namespace init
++}  // namespace android
+diff --git a/init/property_service.cpp.veliqen-backup b/init/property_service.cpp.veliqen-backup
+new file mode 100644
+index 0000000000000000000000000000000000000000..89adf3331170a161d922d8b662fe453e5aed2a50
+--- /dev/null
++++ b/init/property_service.cpp.veliqen-backup
+@@ -0,0 +1,1581 @@
++/*
++ * Copyright (C) 2007 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "property_service.h"
++
++#include <android/api-level.h>
++#include <ctype.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <inttypes.h>
++#include <limits.h>
++#include <netinet/in.h>
++#include <stdarg.h>
++#include <stddef.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/poll.h>
++#include <sys/select.h>
++#include <sys/system_properties.h>
++#include <sys/types.h>
++#include <sys/un.h>
++#include <unistd.h>
++#include <wchar.h>
++
++#include <map>
++#include <memory>
++#include <mutex>
++#include <optional>
++#include <queue>
++#include <string_view>
++#include <thread>
++#include <vector>
++
++#include <android-base/chrono_utils.h>
++#include <android-base/file.h>
++#include <android-base/logging.h>
++#include <android-base/parseint.h>
++#include <android-base/properties.h>
++#include <android-base/result.h>
++#include <android-base/stringprintf.h>
++#include <android-base/strings.h>
++#include <fs_mgr.h>
++#include <private/android_filesystem_config.h>
++#include <property_info_parser/property_info_parser.h>
++#include <property_info_serializer/property_info_serializer.h>
++#include <selinux/android.h>
++#include <selinux/label.h>
++#include <selinux/selinux.h>
++#include <vendorsupport/api_level.h>
++
++#include "debug_ramdisk.h"
++#include "epoll.h"
++#include "init.h"
++#include "persistent_properties.h"
++#include "property_type.h"
++#include "proto_utils.h"
++#include "second_stage_resources.h"
++#include "selinux.h"
++#include "subcontext.h"
++#include "system/core/init/property_service.pb.h"
++#include "util.h"
++#include "vendor_init.h"
++
++[[maybe_unused]] static constexpr char APPCOMPAT_OVERRIDE_PROP_FOLDERNAME[] =
++        "/dev/__properties__/appcompat_override";
++[[maybe_unused]] static constexpr char APPCOMPAT_OVERRIDE_PROP_TREE_FILE[] =
++        "/dev/__properties__/appcompat_override/property_info";
++using namespace std::literals;
++
++using android::base::ErrnoError;
++using android::base::Error;
++using android::base::GetIntProperty;
++using android::base::GetProperty;
++using android::base::ParseInt;
++using android::base::ReadFileToString;
++using android::base::Result;
++using android::base::Split;
++using android::base::StartsWith;
++using android::base::StringPrintf;
++using android::base::Timer;
++using android::base::Trim;
++using android::base::unique_fd;
++using android::base::WriteStringToFile;
++using android::properties::BuildTrie;
++using android::properties::ParsePropertyInfoFile;
++using android::properties::PropertyInfoAreaFile;
++using android::properties::PropertyInfoEntry;
++
++namespace android {
++namespace init {
++
++static bool persistent_properties_loaded = false;
++
++static int from_init_socket = -1;
++static int init_socket = -1;
++static bool accept_messages = false;
++[[clang::no_destroy]] static std::mutex accept_messages_lock;
++[[clang::no_destroy]] static std::mutex selinux_check_access_lock;
++[[clang::no_destroy]] static std::thread property_service_thread;
++[[clang::no_destroy]] static std::thread property_service_for_system_thread;
++
++[[clang::no_destroy]] static PropertyInfoAreaFile property_info_area;
++
++struct PropertyAuditData {
++    const ucred* cr;
++    const char* name;
++};
++
++static int PropertyAuditCallback(void* data, security_class_t /*cls*/, char* buf, size_t len) {
++    auto* d = reinterpret_cast<PropertyAuditData*>(data);
++
++    if (!d || !d->name || !d->cr) {
++        LOG(ERROR) << "AuditCallback invoked with null data arguments!";
++        return 0;
++    }
++
++    snprintf(buf, len, "property=%s pid=%d uid=%d gid=%d", d->name, d->cr->pid, d->cr->uid,
++             d->cr->gid);
++    return 0;
++}
++
++void StartSendingMessages() {
++    auto lock = std::lock_guard{accept_messages_lock};
++    accept_messages = true;
++}
++
++void StopSendingMessages() {
++    auto lock = std::lock_guard{accept_messages_lock};
++    accept_messages = false;
++}
++
++bool CanReadProperty(const std::string& source_context, const std::string& name) {
++    const char* target_context = nullptr;
++    property_info_area->GetPropertyInfo(name.c_str(), &target_context, nullptr);
++
++    PropertyAuditData audit_data;
++
++    audit_data.name = name.c_str();
++
++    ucred cr = {.pid = 0, .uid = 0, .gid = 0};
++    audit_data.cr = &cr;
++
++    auto lock = std::lock_guard{selinux_check_access_lock};
++    return selinux_check_access(source_context.c_str(), target_context, "file", "read",
++                                &audit_data) == 0;
++}
++
++static bool CheckMacPerms(const std::string& name, const char* target_context,
++                          const char* source_context, const ucred& cr) {
++    if (!target_context || !source_context) {
++        return false;
++    }
++
++    PropertyAuditData audit_data;
++
++    audit_data.name = name.c_str();
++    audit_data.cr = &cr;
++
++    auto lock = std::lock_guard{selinux_check_access_lock};
++    return selinux_check_access(source_context, target_context, "property_service", "set",
++                                &audit_data) == 0;
++}
++
++void NotifyPropertyChange(const std::string& name, const std::string& value) {
++    // If init hasn't started its main loop, then it won't be handling property changed messages
++    // anyway, so there's no need to try to send them.
++    auto lock = std::lock_guard{accept_messages_lock};
++    if (accept_messages) {
++        PropertyChanged(name, value);
++    }
++}
++
++class AsyncRestorecon {
++  public:
++    void TriggerRestorecon(const std::string& path) {
++        auto guard = std::lock_guard{mutex_};
++        paths_.emplace(path);
++
++        if (!thread_started_) {
++            thread_started_ = true;
++            std::thread{&AsyncRestorecon::ThreadFunction, this}.detach();
++        }
++    }
++
++  private:
++    void ThreadFunction() {
++        auto lock = std::unique_lock{mutex_};
++
++        while (!paths_.empty()) {
++            auto path = paths_.front();
++            paths_.pop();
++
++            lock.unlock();
++            if (selinux_android_restorecon(path.c_str(), SELINUX_ANDROID_RESTORECON_RECURSE) != 0) {
++                LOG(ERROR) << "Asynchronous restorecon of '" << path << "' failed'";
++            }
++            android::base::SetProperty(kRestoreconProperty, path);
++            lock.lock();
++        }
++
++        thread_started_ = false;
++    }
++
++    std::mutex mutex_;
++    std::queue<std::string> paths_;
++    bool thread_started_ = false;
++};
++
++class SocketConnection {
++  public:
++    SocketConnection() = default;
++    SocketConnection(int socket, const ucred& cred) : socket_(socket), cred_(cred) {}
++    SocketConnection(SocketConnection&&) = default;
++
++    bool RecvUint32(uint32_t* value, uint32_t* timeout_ms) {
++        return RecvFully(value, sizeof(*value), timeout_ms);
++    }
++
++    bool RecvChars(char* chars, size_t size, uint32_t* timeout_ms) {
++        return RecvFully(chars, size, timeout_ms);
++    }
++
++    bool RecvString(std::string* value, uint32_t* timeout_ms) {
++        uint32_t len = 0;
++        if (!RecvUint32(&len, timeout_ms)) {
++            return false;
++        }
++
++        if (len == 0) {
++            *value = "";
++            return true;
++        }
++
++        // http://b/35166374: don't allow init to make arbitrarily large allocations.
++        if (len > 0xffff) {
++            LOG(ERROR) << "sys_prop: RecvString asked to read huge string: " << len;
++            errno = ENOMEM;
++            return false;
++        }
++
++        std::vector<char> chars(len);
++        if (!RecvChars(&chars[0], len, timeout_ms)) {
++            return false;
++        }
++
++        *value = std::string(&chars[0], len);
++        return true;
++    }
++
++    bool SendUint32(uint32_t value) {
++        if (!socket_.ok()) {
++            return true;
++        }
++        int result = TEMP_FAILURE_RETRY(send(socket_.get(), &value, sizeof(value), 0));
++        return result == sizeof(value);
++    }
++
++    bool GetSourceContext(std::string* source_context) const {
++        char* c_source_context = nullptr;
++        if (getpeercon(socket_.get(), &c_source_context) != 0) {
++            return false;
++        }
++        *source_context = c_source_context;
++        freecon(c_source_context);
++        return true;
++    }
++
++    [[nodiscard]] int Release() { return socket_.release(); }
++
++    const ucred& cred() { return cred_; }
++
++    SocketConnection& operator=(SocketConnection&&) = default;
++
++  private:
++    bool PollIn(uint32_t* timeout_ms) {
++        struct pollfd ufd = {
++                .fd = socket_.get(),
++                .events = POLLIN,
++        };
++        while (*timeout_ms > 0) {
++            auto start_time = std::chrono::steady_clock::now();
++            int nr = poll(&ufd, 1, *timeout_ms);
++            auto now = std::chrono::steady_clock::now();
++            auto time_elapsed =
++                std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time);
++            uint64_t millis = time_elapsed.count();
++            *timeout_ms = (millis > *timeout_ms) ? 0 : *timeout_ms - millis;
++
++            if (nr > 0) {
++                return true;
++            }
++
++            if (nr == 0) {
++                // Timeout
++                break;
++            }
++
++            if (nr < 0 && errno != EINTR) {
++                PLOG(ERROR) << "sys_prop: error waiting for uid " << cred_.uid
++                            << " to send property message";
++                return false;
++            } else {  // errno == EINTR
++                // Timer rounds milliseconds down in case of EINTR we want it to be rounded up
++                // to avoid slowing init down by causing EINTR with under millisecond timeout.
++                if (*timeout_ms > 0) {
++                    --(*timeout_ms);
++                }
++            }
++        }
++
++        LOG(ERROR) << "sys_prop: timeout waiting for uid " << cred_.uid
++                   << " to send property message.";
++        return false;
++    }
++
++    bool RecvFully(void* data_ptr, size_t size, uint32_t* timeout_ms) {
++        size_t bytes_left = size;
++        char* data = static_cast<char*>(data_ptr);
++        while (*timeout_ms > 0 && bytes_left > 0) {
++            if (!PollIn(timeout_ms)) {
++                return false;
++            }
++
++            int result = TEMP_FAILURE_RETRY(recv(socket_.get(), data, bytes_left, MSG_DONTWAIT));
++            if (result <= 0) {
++                PLOG(ERROR) << "sys_prop: recv error";
++                return false;
++            }
++
++            bytes_left -= result;
++            data += result;
++        }
++
++        if (bytes_left != 0) {
++            LOG(ERROR) << "sys_prop: recv data is not properly obtained.";
++        }
++
++        return bytes_left == 0;
++    }
++
++    unique_fd socket_;
++    ucred cred_;
++
++    DISALLOW_COPY_AND_ASSIGN(SocketConnection);
++};
++
++class PersistWriteThread {
++  public:
++    PersistWriteThread();
++    void Write(std::string name, std::string value, SocketConnection socket);
++
++  private:
++    void Work();
++
++  private:
++    std::thread thread_;
++    std::mutex mutex_;
++    std::condition_variable cv_;
++    std::deque<std::tuple<std::string, std::string, SocketConnection>> work_;
++};
++
++[[clang::no_destroy]] static std::unique_ptr<PersistWriteThread> persist_write_thread;
++
++static std::optional<uint32_t> PropertySet(const std::string& name, const std::string& value,
++                                           SocketConnection* socket, std::string* error) {
++    size_t valuelen = value.size();
++
++    if (!IsLegalPropertyName(name)) {
++        *error = "Illegal property name";
++        return {PROP_ERROR_INVALID_NAME};
++    }
++
++    if (auto result = IsLegalPropertyValue(name, value); !result.ok()) {
++        *error = result.error().message();
++        return {PROP_ERROR_INVALID_VALUE};
++    }
++
++    if (name == "sys.powerctl") {
++        // No action here - NotifyPropertyChange will trigger the appropriate action, and since this
++        // can come to the second thread, we mustn't call out to the __system_property_* functions
++        // which support multiple readers but only one mutator.
++    } else {
++        prop_info* pi = (prop_info*)__system_property_find(name.c_str());
++        if (pi != nullptr) {
++            // ro.* properties are actually "write-once".
++            if (StartsWith(name, "ro.")) {
++                *error = "Read-only property was already set";
++                return {PROP_ERROR_READ_ONLY_PROPERTY};
++            }
++
++            __system_property_update(pi, value.c_str(), valuelen);
++        } else {
++            int rc = __system_property_add(name.c_str(), name.size(), value.c_str(), valuelen);
++            if (rc < 0) {
++                *error = "__system_property_add failed";
++                return {PROP_ERROR_SET_FAILED};
++            }
++        }
++
++        // Don't write properties to disk until after we have read all default
++        // properties to prevent them from being overwritten by default values.
++        bool need_persist = StartsWith(name, "persist.") || StartsWith(name, "next_boot.");
++        if (socket && persistent_properties_loaded && need_persist) {
++            if (persist_write_thread) {
++                persist_write_thread->Write(name, value, std::move(*socket));
++                return {};
++            }
++            WritePersistentProperty(name, value);
++        }
++    }
++
++    NotifyPropertyChange(name, value);
++    return {PROP_SUCCESS};
++}
++
++// Helper for PropertySet, for the case where no socket is used, and therefore an asynchronous
++// return is not possible.
++static uint32_t PropertySetNoSocket(const std::string& name, const std::string& value,
++                                    std::string* error) {
++    auto ret = PropertySet(name, value, nullptr, error);
++    CHECK(ret.has_value());
++    return *ret;
++}
++
++static uint32_t SendControlMessage(const std::string& msg, const std::string& name, pid_t pid,
++                                   SocketConnection* socket, std::string* error) {
++    auto lock = std::lock_guard{accept_messages_lock};
++    if (!accept_messages) {
++        // If we're already shutting down and you're asking us to stop something,
++        // just say we did (https://issuetracker.google.com/336223505).
++        if (msg == "stop") return PROP_SUCCESS;
++
++        *error = "Received control message after shutdown, ignoring";
++        return PROP_ERROR_HANDLE_CONTROL_MESSAGE;
++    }
++
++    // We must release the fd before sending it to init, otherwise there will be a race with init.
++    // If init calls close() before Release(), then fdsan will see the wrong tag and abort().
++    int fd = -1;
++    if (socket != nullptr && SelinuxGetVendorAndroidVersion() > __ANDROID_API_Q__) {
++        fd = socket->Release();
++    }
++
++    bool queue_success = QueueControlMessage(msg, name, pid, fd);
++    if (!queue_success && fd != -1) {
++        uint32_t response = PROP_ERROR_HANDLE_CONTROL_MESSAGE;
++        TEMP_FAILURE_RETRY(send(fd, &response, sizeof(response), 0));
++        close(fd);
++    }
++
++    return PROP_SUCCESS;
++}
++
++bool CheckControlPropertyPerms(const std::string& name, const std::string& value,
++                               const std::string& source_context, const ucred& cr) {
++    // We check the legacy method first but these properties are dontaudit, so we only log an audit
++    // if the newer method fails as well.  We only do this with the legacy ctl. properties.
++    if (name == "ctl.start" || name == "ctl.stop" || name == "ctl.restart") {
++        // The legacy permissions model is that ctl. properties have their name ctl.<action> and
++        // their value is the name of the service to apply that action to.  Permissions for these
++        // actions are based on the service, so we must create a fake name of ctl.<service> to
++        // check permissions.
++        auto control_string_legacy = "ctl." + value;
++        const char* target_context_legacy = nullptr;
++        const char* type_legacy = nullptr;
++        property_info_area->GetPropertyInfo(control_string_legacy.c_str(), &target_context_legacy,
++                                            &type_legacy);
++
++        if (CheckMacPerms(control_string_legacy, target_context_legacy, source_context.c_str(), cr)) {
++            return true;
++        }
++    }
++
++    auto control_string_full = name + "$" + value;
++    const char* target_context_full = nullptr;
++    const char* type_full = nullptr;
++    property_info_area->GetPropertyInfo(control_string_full.c_str(), &target_context_full,
++                                        &type_full);
++
++    return CheckMacPerms(control_string_full, target_context_full, source_context.c_str(), cr);
++}
++
++// This returns one of the enum of PROP_SUCCESS or PROP_ERROR*.
++uint32_t CheckPermissions(const std::string& name, const std::string& value,
++                          const std::string& source_context, const ucred& cr, std::string* error) {
++    if (!IsLegalPropertyName(name)) {
++        *error = "Illegal property name";
++        return PROP_ERROR_INVALID_NAME;
++    }
++
++    if (StartsWith(name, "ctl.")) {
++        if (!CheckControlPropertyPerms(name, value, source_context, cr)) {
++            *error = StringPrintf("Invalid permissions to perform '%s' on '%s'", name.c_str() + 4,
++                                  value.c_str());
++            return PROP_ERROR_HANDLE_CONTROL_MESSAGE;
++        }
++
++        return PROP_SUCCESS;
++    }
++
++    const char* target_context = nullptr;
++    const char* type = nullptr;
++    property_info_area->GetPropertyInfo(name.c_str(), &target_context, &type);
++
++    if (!CheckMacPerms(name, target_context, source_context.c_str(), cr)) {
++        // Info about contexts are available also in the selinux denials in the kernel message,
++        // but they may be suppressed by the ratelimiter, in which case this log from init can be
++        // helpful.
++        *error = StringPrintf(
++                "SELinux permission check failed "
++                "(source_context=%s, target_context=%s)",
++                source_context.c_str(), target_context ?: "(null)");
++        return PROP_ERROR_PERMISSION_DENIED;
++    }
++
++    if (!CheckType(type, value)) {
++        *error = StringPrintf("Property type check failed, value doesn't match expected type '%s'",
++                              (type ?: "(null)"));
++        return PROP_ERROR_INVALID_VALUE;
++    }
++
++    return PROP_SUCCESS;
++}
++
++// This returns one of the enum of PROP_SUCCESS or PROP_ERROR*, or std::nullopt
++// if asynchronous.
++std::optional<uint32_t> HandlePropertySet(const std::string& name, const std::string& value,
++                                          const std::string& source_context, const ucred& cr,
++                                          SocketConnection* socket, std::string* error) {
++    if (auto ret = CheckPermissions(name, value, source_context, cr, error); ret != PROP_SUCCESS) {
++        return {ret};
++    }
++
++    if (StartsWith(name, "ctl.")) {
++        return {SendControlMessage(name.c_str() + 4, value, cr.pid, socket, error)};
++    }
++
++    // sys.powerctl is a special property that is used to make the device reboot.  We want to log
++    // any process that sets this property to be able to accurately blame the cause of a shutdown.
++    if (name == "sys.powerctl") {
++        std::string cmdline_path = StringPrintf("proc/%d/cmdline", cr.pid);
++        std::string process_cmdline;
++        std::string process_log_string;
++        if (ReadFileToString(cmdline_path, &process_cmdline)) {
++            // Since cmdline is null deliminated, .c_str() conveniently gives us just the process
++            // path.
++            process_log_string = StringPrintf(" (%s)", process_cmdline.c_str());
++        }
++        LOG(INFO) << "Received sys.powerctl='" << value << "' from pid: " << cr.pid
++                  << process_log_string;
++        if (value == "reboot,userspace") {
++            *error = "Userspace reboot is deprecated.";
++            return {PROP_ERROR_INVALID_VALUE};
++        }
++    }
++
++    // If a process other than init is writing a non-empty value, it means that process is
++    // requesting that init performs a restorecon operation on the path specified by 'value'.
++    // We use a thread to do this restorecon operation to prevent holding up init, as it may take
++    // a long time to complete.
++    if (name == kRestoreconProperty && cr.pid != 1 && !value.empty()) {
++        [[clang::no_destroy]] static AsyncRestorecon async_restorecon;
++        async_restorecon.TriggerRestorecon(value);
++        return {PROP_SUCCESS};
++    }
++
++    return PropertySet(name, value, socket, error);
++}
++
++// Helper for HandlePropertySet, for the case where no socket is used, and
++// therefore an asynchronous return is not possible.
++uint32_t HandlePropertySetNoSocket(const std::string& name, const std::string& value,
++                                   const std::string& source_context, const ucred& cr,
++                                   std::string* error) {
++    auto ret = HandlePropertySet(name, value, source_context, cr, nullptr, error);
++    CHECK(ret.has_value());
++    return *ret;
++}
++
++static void handle_property_set_fd(int fd) {
++    static constexpr uint32_t kDefaultSocketTimeout = 5000; /* ms */
++
++    int s = accept4(fd, nullptr, nullptr, SOCK_CLOEXEC);
++    if (s == -1) {
++        return;
++    }
++
++    ucred cr;
++    socklen_t cr_size = sizeof(cr);
++    if (getsockopt(s, SOL_SOCKET, SO_PEERCRED, &cr, &cr_size) < 0) {
++        close(s);
++        PLOG(ERROR) << "sys_prop: unable to get SO_PEERCRED";
++        return;
++    }
++
++    SocketConnection socket(s, cr);
++    uint32_t timeout_ms = kDefaultSocketTimeout;
++
++    uint32_t cmd = 0;
++    if (!socket.RecvUint32(&cmd, &timeout_ms)) {
++        PLOG(ERROR) << "sys_prop: error while reading command from the socket";
++        socket.SendUint32(PROP_ERROR_READ_CMD);
++        return;
++    }
++
++    switch (cmd) {
++    case PROP_MSG_SETPROP: {
++        char prop_name[PROP_NAME_MAX];
++        char prop_value[PROP_VALUE_MAX];
++
++        if (!socket.RecvChars(prop_name, PROP_NAME_MAX, &timeout_ms) ||
++            !socket.RecvChars(prop_value, PROP_VALUE_MAX, &timeout_ms)) {
++          PLOG(ERROR) << "sys_prop(PROP_MSG_SETPROP): error while reading name/value from the socket";
++          return;
++        }
++
++        prop_name[PROP_NAME_MAX-1] = 0;
++        prop_value[PROP_VALUE_MAX-1] = 0;
++
++        std::string source_context;
++        if (!socket.GetSourceContext(&source_context)) {
++            PLOG(ERROR) << "Unable to set property '" << prop_name << "': getpeercon() failed";
++            return;
++        }
++
++        const auto& cr = socket.cred();
++        std::string error;
++        auto result = HandlePropertySetNoSocket(prop_name, prop_value, source_context, cr, &error);
++        if (result != PROP_SUCCESS) {
++            LOG(ERROR) << "Unable to set property '" << prop_name << "' from uid:" << cr.uid
++                       << " gid:" << cr.gid << " pid:" << cr.pid << ": " << error;
++        }
++
++        break;
++      }
++
++    case PROP_MSG_SETPROP2: {
++        std::string name;
++        std::string value;
++        if (!socket.RecvString(&name, &timeout_ms) ||
++            !socket.RecvString(&value, &timeout_ms)) {
++          PLOG(ERROR) << "sys_prop(PROP_MSG_SETPROP2): error while reading name/value from the socket";
++          socket.SendUint32(PROP_ERROR_READ_DATA);
++          return;
++        }
++
++        std::string source_context;
++        if (!socket.GetSourceContext(&source_context)) {
++            PLOG(ERROR) << "Unable to set property '" << name << "': getpeercon() failed";
++            socket.SendUint32(PROP_ERROR_PERMISSION_DENIED);
++            return;
++        }
++
++        // HandlePropertySet takes ownership of the socket if the set is handled asynchronously.
++        const auto& cr = socket.cred();
++        std::string error;
++        auto result = HandlePropertySet(name, value, source_context, cr, &socket, &error);
++        if (!result) {
++            // Result will be sent after completion.
++            return;
++        }
++        if (*result != PROP_SUCCESS) {
++            LOG(ERROR) << "Unable to set property '" << name << "' from uid:" << cr.uid
++                       << " gid:" << cr.gid << " pid:" << cr.pid << ": " << error;
++        }
++        socket.SendUint32(*result);
++        break;
++      }
++
++    default:
++        LOG(ERROR) << "sys_prop: invalid command " << cmd;
++        socket.SendUint32(PROP_ERROR_INVALID_CMD);
++        break;
++    }
++}
++
++uint32_t InitPropertySet(const std::string& name, const std::string& value) {
++    ucred cr = {.pid = 1, .uid = 0, .gid = 0};
++    std::string error;
++    auto result = HandlePropertySetNoSocket(name, value, kInitContext, cr, &error);
++    if (result != PROP_SUCCESS) {
++        LOG(ERROR) << "Init cannot set '" << name << "' to '" << value << "': " << error;
++    }
++
++    return result;
++}
++
++static Result<void> load_properties_from_file(const char*, const char*,
++                                              std::map<std::string, std::string>*);
++
++/*
++ * Filter is used to decide which properties to load: NULL loads all keys,
++ * "ro.foo.*" is a prefix match, and "ro.foo.bar" is an exact match.
++ */
++static void LoadProperties(char* data, const char* filter, const char* filename,
++                           std::map<std::string, std::string>* properties) {
++    char *key, *value, *eol, *sol, *tmp, *fn;
++    size_t flen = 0;
++
++    static constexpr const char* const kVendorPathPrefixes[4] = {
++            "/vendor",
++            "/odm",
++            "/vendor_dlkm",
++            "/odm_dlkm",
++    };
++
++    const char* context = kInitContext;
++    if (SelinuxGetVendorAndroidVersion() >= __ANDROID_API_P__) {
++        for (const auto& vendor_path_prefix : kVendorPathPrefixes) {
++            if (StartsWith(filename, vendor_path_prefix)) {
++                context = kVendorContext;
++            }
++        }
++    }
++
++    if (filter) {
++        flen = strlen(filter);
++    }
++
++    sol = data;
++    while ((eol = strchr(sol, '\n'))) {
++        key = sol;
++        *eol++ = 0;
++        sol = eol;
++
++        while (isspace(*key)) key++;
++        if (*key == '#') continue;
++
++        tmp = eol - 2;
++        while ((tmp > key) && isspace(*tmp)) *tmp-- = 0;
++
++        if (!strncmp(key, "import ", 7) && flen == 0) {
++            fn = key + 7;
++            while (isspace(*fn)) fn++;
++
++            key = strchr(fn, ' ');
++            if (key) {
++                *key++ = 0;
++                while (isspace(*key)) key++;
++            }
++
++            std::string raw_filename(fn);
++            auto expanded_filename = ExpandProps(raw_filename);
++
++            if (!expanded_filename.ok()) {
++                LOG(ERROR) << "Could not expand filename ': " << expanded_filename.error();
++                continue;
++            }
++
++            if (auto res = load_properties_from_file(expanded_filename->c_str(), key, properties);
++                !res.ok()) {
++                LOG(WARNING) << res.error();
++            }
++        } else {
++            value = strchr(key, '=');
++            if (!value) continue;
++            *value++ = 0;
++
++            tmp = value - 2;
++            while ((tmp > key) && isspace(*tmp)) *tmp-- = 0;
++
++            while (isspace(*value)) value++;
++
++            if (flen > 0) {
++                if (filter[flen - 1] == '*') {
++                    if (strncmp(key, filter, flen - 1) != 0) continue;
++                } else {
++                    if (strcmp(key, filter) != 0) continue;
++                }
++            }
++
++            if (StartsWith(key, "ctl.") || key == "sys.powerctl"s ||
++                std::string{key} == kRestoreconProperty) {
++                LOG(ERROR) << "Ignoring disallowed property '" << key
++                           << "' with special meaning in prop file '" << filename << "'";
++                continue;
++            }
++
++            ucred cr = {.pid = 1, .uid = 0, .gid = 0};
++
++            auto expanded_value = ExpandProps(value);
++            if (!expanded_value.ok()) {
++                LOG(ERROR) << "Could not expand value for property '" << key
++                           << "': " << expanded_value.error();
++                continue;
++            }
++
++            std::string error;
++            if (CheckPermissions(key, *expanded_value, context, cr, &error) == PROP_SUCCESS) {
++                auto it = properties->find(key);
++                if (it == properties->end()) {
++                    (*properties)[key] = std::move(*expanded_value);
++                } else if (it->second != *expanded_value) {
++                    LOG(WARNING) << "Overriding previous property '" << key << "':'" << it->second
++                                 << "' with new value '" << *expanded_value << "'";
++                    it->second = std::move(*expanded_value);
++                }
++            } else {
++                LOG(ERROR) << "Do not have permissions to set '" << key << "' to '"
++                           << *expanded_value << "' in property file '" << filename
++                           << "': " << error;
++            }
++        }
++    }
++}
++
++// Filter is used to decide which properties to load: NULL loads all keys,
++// "ro.foo.*" is a prefix match, and "ro.foo.bar" is an exact match.
++static Result<void> load_properties_from_file(const char* filename, const char* filter,
++                                              std::map<std::string, std::string>* properties) {
++    Timer t;
++    auto file_contents = ReadFile(filename);
++    if (!file_contents.ok()) {
++        return Error() << "Couldn't load property file '" << filename
++                       << "': " << file_contents.error();
++    }
++    file_contents->push_back('\n');
++
++    LoadProperties(file_contents->data(), filter, filename, properties);
++    LOG(VERBOSE) << "(Loading properties from " << filename << " took " << t << ".)";
++    return {};
++}
++
++static void LoadPropertiesFromSecondStageRes(std::map<std::string, std::string>* properties) {
++    std::string prop = GetRamdiskPropForSecondStage();
++    if (access(prop.c_str(), R_OK) != 0) {
++        CHECK(errno == ENOENT) << "Cannot access " << prop << ": " << strerror(errno);
++        return;
++    }
++    if (auto res = load_properties_from_file(prop.c_str(), nullptr, properties); !res.ok()) {
++        LOG(WARNING) << res.error();
++    }
++}
++
++// persist.sys.usb.config values can't be combined on build-time when property
++// files are split into each partition.
++// So we need to apply the same rule of build/make/tools/post_process_props.py
++// on runtime.
++static void update_sys_usb_config() {
++    // emulators don't have USB, they enable adb another way.
++    const bool add_adb_func = android::base::GetBoolProperty("ro.debuggable", false) &&
++                              android::base::GetBoolProperty("ro.adb.has_usb", true);
++
++    std::string config = android::base::GetProperty("persist.sys.usb.config", "");
++    // b/150130503, add (config == "none") condition here to prevent appending
++    // ",adb" if "none" is explicitly defined in default prop.
++    if (config.empty() || config == "none") {
++        InitPropertySet("persist.sys.usb.config", add_adb_func ? "adb" : "none");
++    } else if (add_adb_func && config.find("adb") == std::string::npos &&
++               config.length() + 4 < PROP_VALUE_MAX) {
++        config.append(",adb");
++        InitPropertySet("persist.sys.usb.config", config);
++    }
++}
++
++static void load_override_properties() {
++    if (ALLOW_LOCAL_PROP_OVERRIDE) {
++        std::map<std::string, std::string> properties;
++        load_properties_from_file("/data/local.prop", nullptr, &properties);
++        for (const auto& [name, value] : properties) {
++            std::string error;
++            if (PropertySetNoSocket(name, value, &error) != PROP_SUCCESS) {
++                LOG(ERROR) << "Could not set '" << name << "' to '" << value
++                           << "' in /data/local.prop: " << error;
++            }
++        }
++    }
++}
++
++// If the ro.product.[brand|device|manufacturer|model|name] properties have not been explicitly
++// set, derive them from ro.product.${partition}.* properties
++static void property_initialize_ro_product_props() {
++    const char* RO_PRODUCT_PROPS_PREFIX = "ro.product.";
++    const char* RO_PRODUCT_PROPS[] = {
++            "brand", "device", "manufacturer", "model", "name",
++    };
++    const char* RO_PRODUCT_PROPS_ALLOWED_SOURCES[] = {
++            "odm", "product", "system_ext", "system", "vendor",
++    };
++    const char* RO_PRODUCT_PROPS_DEFAULT_SOURCE_ORDER = "product,odm,vendor,system_ext,system";
++    const std::string EMPTY = "";
++
++    std::string ro_product_props_source_order =
++            GetProperty("ro.product.property_source_order", EMPTY);
++
++    if (!ro_product_props_source_order.empty()) {
++        // Verify that all specified sources are valid
++        for (const auto& source : Split(ro_product_props_source_order, ",")) {
++            // Verify that the specified source is valid
++            bool is_allowed_source = false;
++            for (const auto& allowed_source : RO_PRODUCT_PROPS_ALLOWED_SOURCES) {
++                if (source == allowed_source) {
++                    is_allowed_source = true;
++                    break;
++                }
++            }
++            if (!is_allowed_source) {
++                LOG(ERROR) << "Found unexpected source in ro.product.property_source_order; "
++                              "using the default property source order";
++                ro_product_props_source_order = RO_PRODUCT_PROPS_DEFAULT_SOURCE_ORDER;
++                break;
++            }
++        }
++    } else {
++        ro_product_props_source_order = RO_PRODUCT_PROPS_DEFAULT_SOURCE_ORDER;
++    }
++
++    for (const auto& ro_product_prop : RO_PRODUCT_PROPS) {
++        std::string base_prop(RO_PRODUCT_PROPS_PREFIX);
++        base_prop += ro_product_prop;
++
++        std::string base_prop_val = GetProperty(base_prop, EMPTY);
++        if (!base_prop_val.empty()) {
++            continue;
++        }
++
++        for (const auto& source : Split(ro_product_props_source_order, ",")) {
++            std::string target_prop(RO_PRODUCT_PROPS_PREFIX);
++            target_prop += source;
++            target_prop += '.';
++            target_prop += ro_product_prop;
++
++            std::string target_prop_val = GetProperty(target_prop, EMPTY);
++            if (!target_prop_val.empty()) {
++                LOG(INFO) << "Setting product property " << base_prop << " to '" << target_prop_val
++                          << "' (from " << target_prop << ")";
++                std::string error;
++                auto res = PropertySetNoSocket(base_prop, target_prop_val, &error);
++                if (res != PROP_SUCCESS) {
++                    LOG(ERROR) << "Error setting product property " << base_prop << ": err=" << res
++                               << " (" << error << ")";
++                }
++                break;
++            }
++        }
++    }
++
++    // ro.build.product property is obsolete and replaced with ro.product.device, but define it for
++    // the compatibility with old features.
++    std::string device_name = GetProperty("ro.product.device", EMPTY);
++    if (GetProperty("ro.build.product", EMPTY).empty() && !device_name.empty()) {
++        std::string error;
++        auto res = PropertySetNoSocket("ro.build.product", device_name, &error);
++        if (res != PROP_SUCCESS) {
++            LOG(ERROR) << "Failed to set ro.build.product to " << device_name << ": err=" << res
++                       << " (" << error << ")";
++        }
++    }
++}
++
++static void initialize_microdroid_properties(std::map<std::string, std::string>* properties) {
++    if (properties == NULL || !IsMicrodroid()) {
++        return;
++    }
++
++    // To ensure deterministic output of the microdroid image, build identity information is not
++    // included in the static build.prop. Instead, they are injected from the host via kernel
++    // parameters.
++    if (auto id = GetProperty("ro.boot.microdroid.build_id", ""); !id.empty()) {
++        (*properties)["ro.build.id"] = id;
++    }
++    if (auto incremental = GetProperty("ro.boot.microdroid.build_version_incremental", "");
++        !incremental.empty()) {
++        (*properties)["ro.build.version.incremental"] = incremental;
++    }
++
++    char hostname_cstr[HOST_NAME_MAX];
++    if (gethostname(hostname_cstr, sizeof(hostname_cstr)) != 0) {
++        PLOG(ERROR) << "Failed to gethostname";
++        return;
++    }
++    const std::string hostname(hostname_cstr);
++    if (hostname != "localhost") {
++        (*properties)["ro.product.name"] = hostname;
++    }
++}
++
++// If the ro.build.fingerprint property has not been set, derive it from constituent pieces
++static void property_derive_build_fingerprint() {
++    std::string build_fingerprint = GetProperty("ro.build.fingerprint", "");
++    if (!build_fingerprint.empty()) {
++        return;
++    }
++
++    const std::string UNKNOWN = "unknown";
++    build_fingerprint = GetProperty("ro.product.brand", UNKNOWN);
++    build_fingerprint += '/';
++    build_fingerprint += GetProperty("ro.product.name", UNKNOWN);
++
++    // should be set in /product/etc/build.prop
++    // when we have a dev option device, and we've switched the kernel to 16kb mode
++    // we use the same system image, but we've switched out the kernel, so make it
++    // visible at a high level
++    bool has16KbDevOption =
++            android::base::GetBoolProperty("ro.product.build.16k_page.enabled", false);
++    if (has16KbDevOption && getpagesize() == 16384) {
++        build_fingerprint += "_16kb";
++    }
++
++    build_fingerprint += '/';
++    build_fingerprint += GetProperty("ro.product.device", UNKNOWN);
++    build_fingerprint += ':';
++    build_fingerprint += GetProperty("ro.build.version.release_or_codename", UNKNOWN);
++    build_fingerprint += '/';
++    build_fingerprint += GetProperty("ro.build.id", UNKNOWN);
++    build_fingerprint += '/';
++    build_fingerprint += GetProperty("ro.build.version.incremental", UNKNOWN);
++    build_fingerprint += ':';
++    build_fingerprint += GetProperty("ro.build.type", UNKNOWN);
++    build_fingerprint += '/';
++    build_fingerprint += GetProperty("ro.build.tags", UNKNOWN);
++
++    LOG(INFO) << "Setting property 'ro.build.fingerprint' to '" << build_fingerprint << "'";
++
++    std::string error;
++    auto res = PropertySetNoSocket("ro.build.fingerprint", build_fingerprint, &error);
++    if (res != PROP_SUCCESS) {
++        LOG(ERROR) << "Error setting property 'ro.build.fingerprint': err=" << res << " (" << error
++                   << ")";
++    }
++}
++
++// If the ro.product.cpu.abilist* properties have not been explicitly
++// set, derive them from ro.${partition}.product.cpu.abilist* properties.
++static void property_initialize_ro_cpu_abilist() {
++    // From high to low priority.
++    const char* kAbilistSources[] = {
++            "product",
++            "odm",
++            "vendor",
++            "system",
++    };
++    const std::string EMPTY = "";
++    const char* kAbilistProp = "ro.product.cpu.abilist";
++    const char* kAbilist32Prop = "ro.product.cpu.abilist32";
++    const char* kAbilist64Prop = "ro.product.cpu.abilist64";
++
++    // If the properties are defined explicitly, just use them.
++    if (GetProperty(kAbilistProp, EMPTY) != EMPTY) {
++        return;
++    }
++
++    // Find the first source defining these properties by order.
++    std::string abilist32_prop_val;
++    std::string abilist64_prop_val;
++    for (const auto& source : kAbilistSources) {
++        const auto abilist32_prop = std::string("ro.") + source + ".product.cpu.abilist32";
++        const auto abilist64_prop = std::string("ro.") + source + ".product.cpu.abilist64";
++        abilist32_prop_val = GetProperty(abilist32_prop, EMPTY);
++        abilist64_prop_val = GetProperty(abilist64_prop, EMPTY);
++        // The properties could be empty on 32-bit-only or 64-bit-only devices,
++        // but we cannot identify a property is empty or undefined by GetProperty().
++        // So, we assume both of these 2 properties are empty as undefined.
++        if (abilist32_prop_val != EMPTY || abilist64_prop_val != EMPTY) {
++            break;
++        }
++    }
++
++    // Merge ABI lists for ro.product.cpu.abilist
++    auto abilist_prop_val = abilist64_prop_val;
++    if (abilist32_prop_val != EMPTY) {
++        if (abilist_prop_val != EMPTY) {
++            abilist_prop_val += ",";
++        }
++        abilist_prop_val += abilist32_prop_val;
++    }
++
++    // Set these properties
++    const std::pair<const char*, const std::string&> set_prop_list[] = {
++            {kAbilistProp, abilist_prop_val},
++            {kAbilist32Prop, abilist32_prop_val},
++            {kAbilist64Prop, abilist64_prop_val},
++    };
++    for (const auto& [prop, prop_val] : set_prop_list) {
++        LOG(INFO) << "Setting property '" << prop << "' to '" << prop_val << "'";
++
++        std::string error;
++        auto res = PropertySetNoSocket(prop, prop_val, &error);
++        if (res != PROP_SUCCESS) {
++            LOG(ERROR) << "Error setting property '" << prop << "': err=" << res << " (" << error
++                       << ")";
++        }
++    }
++}
++
++static void property_initialize_ro_vendor_api_level() {
++    // ro.vendor.api_level shows the api_level that the vendor images (vendor, odm, ...) are
++    // required to support.
++    constexpr auto VENDOR_API_LEVEL_PROP = "ro.vendor.api_level";
++
++    if (__system_property_find(VENDOR_API_LEVEL_PROP) != nullptr) {
++        // The device already have ro.vendor.api_level in its vendor/build.prop.
++        // Skip initializing the ro.vendor.api_level property.
++        return;
++    }
++
++    const auto board_first_api_level =
++            GetIntProperty("ro.board.first_api_level", __ANDROID_VENDOR_API_MAX__);
++    const bool is_frozen_chipset = board_first_api_level != __ANDROID_VENDOR_API_MAX__;
++
++    // In Android U and earlier, ro.board.api_level may not be defined, so use the first api level
++    // instead.
++    const auto board_api_level = GetIntProperty("ro.board.api_level", board_first_api_level);
++
++    // If the chipset is frozen, ro.vendor.api_level may be lowered to the board API level, since
++    // the vendor image is frozen and not expected to change anymore.
++    const auto effective_board_api_level =
++            is_frozen_chipset ? board_api_level : __ANDROID_VENDOR_API_MAX__;
++
++    auto product_first_api_level =
++            GetIntProperty("ro.product.first_api_level", __ANDROID_API_FUTURE__);
++    if (product_first_api_level == __ANDROID_API_FUTURE__) {
++        // Fallback to "ro.build.version.sdk" if the "ro.product.first_api_level" is not defined.
++        product_first_api_level = GetIntProperty("ro.build.version.sdk", __ANDROID_API_FUTURE__);
++    }
++
++    auto vendor_api_level = std::min(AVendorSupport_getVendorApiLevelOf(product_first_api_level),
++                                     effective_board_api_level);
++
++    if (vendor_api_level < 0) {
++        LOG(ERROR) << "Unexpected vendor api level for " << VENDOR_API_LEVEL_PROP << ". Check "
++                   << "ro.product.first_api_level and ro.build.version.sdk.";
++        vendor_api_level = __ANDROID_VENDOR_API_MAX__;
++    }
++
++    std::string error;
++    auto res = PropertySetNoSocket(VENDOR_API_LEVEL_PROP, std::to_string(vendor_api_level), &error);
++    if (res != PROP_SUCCESS) {
++        LOG(ERROR) << "Failed to set " << VENDOR_API_LEVEL_PROP << " with " << vendor_api_level
++                   << ": " << error << "(" << res << ")";
++    }
++}
++
++void PropertyLoadBootDefaults() {
++    // We read the properties and their values into a map, in order to always allow properties
++    // loaded in the later property files to override the properties in loaded in the earlier
++    // property files, regardless of if they are "ro." properties or not.
++    std::map<std::string, std::string> properties;
++
++    if (IsRecoveryMode()) {
++        if (auto res = load_properties_from_file("/prop.default", nullptr, &properties);
++            !res.ok()) {
++            LOG(ERROR) << res.error();
++        }
++    }
++
++    // /<part>/etc/build.prop is the canonical location of the build-time properties since S.
++    // Falling back to /<part>/defalt.prop and /<part>/build.prop only when legacy path has to
++    // be supported, which is controlled by the support_legacy_path_until argument.
++    const auto load_properties_from_partition = [&properties](const std::string& partition,
++                                                              int support_legacy_path_until) {
++        auto path = "/" + partition + "/etc/build.prop";
++        if (load_properties_from_file(path.c_str(), nullptr, &properties).ok()) {
++            return;
++        }
++        // To read ro.<partition>.build.version.sdk, temporarily load the legacy paths into a
++        // separate map. Then by comparing its value with legacy_version, we know that if the
++        // partition is old enough so that we need to respect the legacy paths.
++        std::map<std::string, std::string> temp;
++        auto legacy_path1 = "/" + partition + "/default.prop";
++        auto legacy_path2 = "/" + partition + "/build.prop";
++        load_properties_from_file(legacy_path1.c_str(), nullptr, &temp);
++        load_properties_from_file(legacy_path2.c_str(), nullptr, &temp);
++        bool support_legacy_path = false;
++        auto version_prop_name = "ro." + partition + ".build.version.sdk";
++        auto it = temp.find(version_prop_name);
++        if (it == temp.end()) {
++            // This is embarassing. Without the prop, we can't determine how old the partition is.
++            // Let's be conservative by assuming it is very very old.
++            support_legacy_path = true;
++        } else if (int value;
++                   ParseInt(it->second.c_str(), &value) && value <= support_legacy_path_until) {
++            support_legacy_path = true;
++        }
++        if (support_legacy_path) {
++            // We don't update temp into properties directly as it might skip any (future) logic
++            // for resolving duplicates implemented in load_properties_from_file.  Instead, read
++            // the files again into the properties map.
++            load_properties_from_file(legacy_path1.c_str(), nullptr, &properties);
++            load_properties_from_file(legacy_path2.c_str(), nullptr, &properties);
++        } else {
++            LOG(FATAL) << legacy_path1 << " and " << legacy_path2 << " were not loaded "
++                       << "because " << version_prop_name << "(" << it->second << ") is newer "
++                       << "than " << support_legacy_path_until;
++        }
++    };
++
++    // Order matters here. The more the partition is specific to a product, the higher its
++    // precedence is.
++    LoadPropertiesFromSecondStageRes(&properties);
++
++    // system should have build.prop, unlike the other partitions
++    if (auto res = load_properties_from_file("/system/build.prop", nullptr, &properties);
++        !res.ok()) {
++        LOG(WARNING) << res.error();
++    }
++
++    load_properties_from_partition("system_ext", /* support_legacy_path_until */ 30);
++    load_properties_from_file("/system_dlkm/etc/build.prop", nullptr, &properties);
++    // TODO(b/117892318): uncomment the following condition when vendor.imgs for aosp_* targets are
++    // all updated.
++    // if (SelinuxGetVendorAndroidVersion() <= __ANDROID_API_R__) {
++    load_properties_from_file("/vendor/default.prop", nullptr, &properties);
++    // }
++    load_properties_from_file("/vendor/build.prop", nullptr, &properties);
++    load_properties_from_file("/vendor_dlkm/etc/build.prop", nullptr, &properties);
++    load_properties_from_file("/odm_dlkm/etc/build.prop", nullptr, &properties);
++    load_properties_from_partition("odm", /* support_legacy_path_until */ 28);
++    load_properties_from_partition("product", /* support_legacy_path_until */ 30);
++
++    if (access(kDebugRamdiskProp, R_OK) == 0) {
++        LOG(INFO) << "Loading " << kDebugRamdiskProp;
++        if (auto res = load_properties_from_file(kDebugRamdiskProp, nullptr, &properties);
++            !res.ok()) {
++            LOG(WARNING) << res.error();
++        }
++    }
++
++    initialize_microdroid_properties(&properties);
++    for (const auto& [name, value] : properties) {
++        std::string error;
++        if (PropertySetNoSocket(name, value, &error) != PROP_SUCCESS) {
++            LOG(ERROR) << "Could not set '" << name << "' to '" << value
++                       << "' while loading .prop files" << error;
++        }
++    }
++
++    // Update with vendor-specific property runtime overrides
++    vendor_load_properties();
++
++    property_initialize_ro_product_props();
++    property_derive_build_fingerprint();
++    property_initialize_ro_cpu_abilist();
++    property_initialize_ro_vendor_api_level();
++
++    update_sys_usb_config();
++}
++
++void PropertyLoadDerivedDefaults() {
++    const char* PAGE_PROP = "ro.boot.hardware.cpu.pagesize";
++    if (GetProperty(PAGE_PROP, "").empty()) {
++        std::string error;
++        if (PropertySetNoSocket(PAGE_PROP, std::to_string(getpagesize()), &error) != PROP_SUCCESS) {
++            LOG(ERROR) << "Could not set '" << PAGE_PROP << "' because: " << error;
++        }
++    }
++}
++
++bool LoadPropertyInfoFromFile(const std::string& filename,
++                              std::vector<PropertyInfoEntry>* property_infos) {
++    auto file_contents = std::string();
++    if (!ReadFileToString(filename, &file_contents)) {
++        PLOG(ERROR) << "Could not read properties from '" << filename << "'";
++        return false;
++    }
++
++    auto errors = std::vector<std::string>{};
++    bool require_prefix_or_exact = SelinuxGetVendorAndroidVersion() >= __ANDROID_API_R__;
++    ParsePropertyInfoFile(file_contents, require_prefix_or_exact, property_infos, &errors);
++    // Individual parsing errors are reported but do not cause a failed boot, which is what
++    // returning false would do here.
++    for (const auto& error : errors) {
++        LOG(ERROR) << "Could not read line from '" << filename << "': " << error;
++    }
++
++    return true;
++}
++
++void CreateSerializedPropertyInfo() {
++    auto property_infos = std::vector<PropertyInfoEntry>();
++    if (access("/system/etc/selinux/plat_property_contexts", R_OK) != -1) {
++        if (!LoadPropertyInfoFromFile("/system/etc/selinux/plat_property_contexts",
++                                      &property_infos)) {
++            return;
++        }
++        // Don't check for failure here, since we don't always have all of these partitions.
++        // E.g. In case of recovery, the vendor partition will not have mounted and we
++        // still need the system / platform properties to function.
++        if (access("/system_ext/etc/selinux/system_ext_property_contexts", R_OK) != -1) {
++            LoadPropertyInfoFromFile("/system_ext/etc/selinux/system_ext_property_contexts",
++                                     &property_infos);
++        }
++        if (access("/vendor/etc/selinux/vendor_property_contexts", R_OK) != -1) {
++            LoadPropertyInfoFromFile("/vendor/etc/selinux/vendor_property_contexts",
++                                     &property_infos);
++        }
++        if (access("/product/etc/selinux/product_property_contexts", R_OK) != -1) {
++            LoadPropertyInfoFromFile("/product/etc/selinux/product_property_contexts",
++                                     &property_infos);
++        }
++        if (access("/odm/etc/selinux/odm_property_contexts", R_OK) != -1) {
++            LoadPropertyInfoFromFile("/odm/etc/selinux/odm_property_contexts", &property_infos);
++        }
++    } else {
++        if (!LoadPropertyInfoFromFile("/plat_property_contexts", &property_infos)) {
++            return;
++        }
++        LoadPropertyInfoFromFile("/system_ext_property_contexts", &property_infos);
++        LoadPropertyInfoFromFile("/vendor_property_contexts", &property_infos);
++        LoadPropertyInfoFromFile("/product_property_contexts", &property_infos);
++        LoadPropertyInfoFromFile("/odm_property_contexts", &property_infos);
++    }
++
++    auto serialized_contexts = std::string();
++    auto error = std::string();
++    if (!BuildTrie(property_infos, "u:object_r:default_prop:s0", "string", &serialized_contexts,
++                   &error)) {
++        LOG(ERROR) << "Unable to serialize property contexts: " << error;
++        return;
++    }
++
++    if (!WriteStringToFile(serialized_contexts, PROP_TREE_FILE, 0444, 0, 0, false)) {
++        PLOG(ERROR) << "Unable to write serialized property infos to file";
++    }
++    selinux_android_restorecon(PROP_TREE_FILE, 0);
++
++#ifdef WRITE_APPCOMPAT_OVERRIDE_SYSTEM_PROPERTIES
++    mkdir(APPCOMPAT_OVERRIDE_PROP_FOLDERNAME, S_IRWXU | S_IXGRP | S_IXOTH);
++    if (!WriteStringToFile(serialized_contexts, APPCOMPAT_OVERRIDE_PROP_TREE_FILE, 0444, 0, 0,
++                           false)) {
++        PLOG(ERROR) << "Unable to write appcompat override property infos to file";
++    }
++    selinux_android_restorecon(APPCOMPAT_OVERRIDE_PROP_TREE_FILE, 0);
++#endif
++}
++
++static void ExportKernelBootProps() {
++    constexpr const char* UNSET = "";
++    struct {
++        const char* src_prop;
++        const char* dst_prop;
++        const char* default_value;
++    } prop_map[] = {
++            // clang-format off
++        { "ro.boot.serialno",   "ro.serialno",   UNSET, },
++        { "ro.boot.mode",       "ro.bootmode",   "unknown", },
++        { "ro.boot.baseband",   "ro.baseband",   "unknown", },
++        { "ro.boot.bootloader", "ro.bootloader", "unknown", },
++        { "ro.boot.hardware",   "ro.hardware",   "unknown", },
++        { "ro.boot.revision",   "ro.revision",   "0", },
++            // clang-format on
++    };
++    for (const auto& prop : prop_map) {
++        std::string value = GetProperty(prop.src_prop, prop.default_value);
++        if (value != UNSET) InitPropertySet(prop.dst_prop, value);
++    }
++}
++
++static void ProcessKernelDt() {
++    if (!is_android_dt_value_expected("compatible", "android,firmware")) {
++        return;
++    }
++
++    std::unique_ptr<DIR, int (*)(DIR*)> dir(opendir(android::fs_mgr::GetAndroidDtDir().c_str()),
++                                            closedir);
++    if (!dir) return;
++
++    std::string dt_file;
++    struct dirent* dp;
++    while ((dp = readdir(dir.get())) != NULL) {
++        if (dp->d_type != DT_REG || !strcmp(dp->d_name, "compatible") ||
++            !strcmp(dp->d_name, "name")) {
++            continue;
++        }
++
++        std::string file_name = android::fs_mgr::GetAndroidDtDir() + dp->d_name;
++
++        android::base::ReadFileToString(file_name, &dt_file);
++        std::replace(dt_file.begin(), dt_file.end(), ',', '.');
++
++        InitPropertySet("ro.boot."s + dp->d_name, dt_file);
++    }
++}
++
++constexpr auto ANDROIDBOOT_PREFIX = "androidboot."sv;
++
++static void ProcessKernelCmdline() {
++    android::fs_mgr::ImportKernelCmdline([&](const std::string& key, const std::string& value) {
++        if (StartsWith(key, ANDROIDBOOT_PREFIX)) {
++            InitPropertySet("ro.boot." + key.substr(ANDROIDBOOT_PREFIX.size()), value);
++        }
++    });
++}
++
++
++static void ProcessBootconfig() {
++    android::fs_mgr::ImportBootconfig([&](const std::string& key, const std::string& value) {
++        if (StartsWith(key, ANDROIDBOOT_PREFIX)) {
++            InitPropertySet("ro.boot." + key.substr(ANDROIDBOOT_PREFIX.size()), value);
++        }
++    });
++}
++
++void PropertyInit() {
++    selinux_callback cb;
++    cb.func_audit = PropertyAuditCallback;
++    selinux_set_callback(SELINUX_CB_AUDIT, cb);
++
++    mkdir("/dev/__properties__", S_IRWXU | S_IXGRP | S_IXOTH);
++    CreateSerializedPropertyInfo();
++    if (__system_property_area_init()) {
++        LOG(FATAL) << "Failed to initialize property area";
++    }
++    if (!property_info_area.LoadDefaultPath()) {
++        LOG(FATAL) << "Failed to load serialized property info file";
++    }
++
++    // If arguments are passed both on the command line and in DT,
++    // properties set in DT always have priority over the command-line ones.
++    ProcessKernelDt();
++    ProcessBootconfig();
++    ProcessKernelCmdline();
++
++    vendor_process_bootenv();
++
++    // Propagate the kernel variables to internal variables
++    // used by init as well as the current required properties.
++    ExportKernelBootProps();
++
++    PropertyLoadBootDefaults();
++    PropertyLoadDerivedDefaults();
++}
++
++static void HandleInitSocket() {
++    auto message = ReadMessage(init_socket);
++    if (!message.ok()) {
++        LOG(ERROR) << "Could not read message from init_dedicated_recv_socket: " << message.error();
++        return;
++    }
++
++    auto init_message = InitMessage{};
++    if (!init_message.ParseFromString(*message)) {
++        LOG(ERROR) << "Could not parse message from init";
++        return;
++    }
++
++    switch (init_message.msg_case()) {
++        case InitMessage::kLoadPersistentProperties: {
++            load_override_properties();
++
++            auto persistent_properties = LoadPersistentProperties();
++            for (const auto& property_record : persistent_properties.properties()) {
++                auto const& prop_name = property_record.name();
++                auto const& prop_value = property_record.value();
++                InitPropertySet(prop_name, prop_value);
++            }
++
++            // Apply debug ramdisk special settings after persistent properties are loaded.
++            if (android::base::GetBoolProperty("ro.force.debuggable", false)) {
++                // Always enable usb adb if device is booted with debug ramdisk.
++                update_sys_usb_config();
++            }
++            InitPropertySet("ro.persistent_properties.ready", "true");
++            persistent_properties_loaded = true;
++            break;
++        }
++        default:
++            LOG(ERROR) << "Unknown message type from init: " << init_message.msg_case();
++    }
++}
++
++static void PropertyServiceThread(int fd, bool listen_init) {
++    Epoll epoll;
++    if (auto result = epoll.Open(); !result.ok()) {
++        LOG(FATAL) << result.error();
++    }
++
++    if (auto result = epoll.RegisterHandler(fd, std::bind(handle_property_set_fd, fd));
++        !result.ok()) {
++        LOG(FATAL) << result.error();
++    }
++
++    if (listen_init) {
++        if (auto result = epoll.RegisterHandler(init_socket, HandleInitSocket); !result.ok()) {
++            LOG(FATAL) << result.error();
++        }
++    }
++
++    while (true) {
++        auto epoll_result = epoll.Wait(std::nullopt);
++        if (!epoll_result.ok()) {
++            LOG(ERROR) << epoll_result.error();
++        }
++    }
++}
++
++PersistWriteThread::PersistWriteThread() {
++    auto new_thread = std::thread([this]() -> void { Work(); });
++    thread_.swap(new_thread);
++}
++
++void PersistWriteThread::Work() {
++    while (true) {
++        std::tuple<std::string, std::string, SocketConnection> item;
++
++        // Grab the next item within the lock.
++        {
++            std::unique_lock<std::mutex> lock(mutex_);
++
++            while (work_.empty()) {
++                cv_.wait(lock);
++            }
++
++            item = std::move(work_.front());
++            work_.pop_front();
++        }
++
++        // Perform write/fsync outside the lock.
++        WritePersistentProperty(std::get<0>(item), std::get<1>(item));
++        NotifyPropertyChange(std::get<0>(item), std::get<1>(item));
++
++        SocketConnection& socket = std::get<2>(item);
++        socket.SendUint32(PROP_SUCCESS);
++    }
++}
++
++void PersistWriteThread::Write(std::string name, std::string value, SocketConnection socket) {
++    {
++        std::unique_lock<std::mutex> lock(mutex_);
++        work_.emplace_back(std::move(name), std::move(value), std::move(socket));
++    }
++    cv_.notify_all();
++}
++
++void StartThread(const char* name, int mode, int gid, std::thread& t, bool listen_init) {
++    int fd = -1;
++    if (auto result = CreateSocket(name, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK,
++                                   /*passcred=*/false, /*should_listen=*/false, mode, /*uid=*/0,
++                                   /*gid=*/gid, /*socketcon=*/{});
++        result.ok()) {
++        fd = *result;
++    } else {
++        LOG(FATAL) << "start_property_service socket creation failed: " << result.error();
++    }
++
++    listen(fd, 8);
++
++    auto new_thread = std::thread(PropertyServiceThread, fd, listen_init);
++    t.swap(new_thread);
++}
++
++void StartPropertyService(int* epoll_socket) {
++    InitPropertySet("ro.property_service.version", "2");
++
++    int sockets[2];
++    if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) != 0) {
++        PLOG(FATAL) << "Failed to socketpair() between property_service and init";
++    }
++    *epoll_socket = from_init_socket = sockets[0];
++    init_socket = sockets[1];
++    StartSendingMessages();
++
++    StartThread(PROP_SERVICE_FOR_SYSTEM_NAME, 0660, AID_SYSTEM, property_service_for_system_thread,
++                true);
++    StartThread(PROP_SERVICE_NAME, 0666, 0, property_service_thread, false);
++
++    auto async_persist_writes =
++            android::base::GetBoolProperty("ro.property_service.async_persist_writes", false);
++
++    if (async_persist_writes) {
++        persist_write_thread = std::make_unique<PersistWriteThread>();
++    }
++}
++
++}  // namespace init
++}  // namespace android
+diff --git a/init/selinux.cpp.veliqen-backup b/init/selinux.cpp.veliqen-backup
+new file mode 100644
+index 0000000000000000000000000000000000000000..4baf9a4fe6cf71aae844ebd65ab6a9ee4979e521
+--- /dev/null
++++ b/init/selinux.cpp.veliqen-backup
+@@ -0,0 +1,844 @@
++/*
++ * Copyright (C) 2017 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++// This file contains the functions that initialize SELinux during boot as well as helper functions
++// for SELinux operation for init.
++
++// When the system boots, there is no SEPolicy present and init is running in the kernel domain.
++// Init loads the SEPolicy from the file system, restores the context of /system/bin/init based on
++// this SEPolicy, and finally exec()'s itself to run in the proper domain.
++
++// The SEPolicy on Android comes in two variants: monolithic and split.
++
++// The monolithic policy variant is for legacy non-treble devices that contain a single SEPolicy
++// file located at /sepolicy and is directly loaded into the kernel SELinux subsystem.
++
++// The split policy is for supporting treble devices.  It splits the SEPolicy across files on
++// /system/etc/selinux (the 'plat' portion of the policy) and /vendor/etc/selinux (the 'vendor'
++// portion of the policy).  This is necessary to allow the system image to be updated independently
++// of the vendor image, while maintaining contributions from both partitions in the SEPolicy.  This
++// is especially important for VTS testing, where the SEPolicy on the Google System Image may not be
++// identical to the system image shipped on a vendor's device.
++
++// The split SEPolicy is loaded as described below:
++// 1) There is a precompiled SEPolicy located at either /vendor/etc/selinux/precompiled_sepolicy or
++//    /odm/etc/selinux/precompiled_sepolicy if odm parition is present.  Stored along with this file
++//    are the sha256 hashes of the parts of the SEPolicy on /system, /system_ext and /product that
++//    were used to compile this precompiled policy.  The system partition contains a similar sha256
++//    of the parts of the SEPolicy that it currently contains.  Symmetrically, system_ext and
++//    product paritition contain sha256 hashes of their SEPolicy.  The init loads this
++//    precompiled_sepolicy directly if and only if the hashes along with the precompiled SEPolicy on
++//    /vendor or /odm match the hashes for system, system_ext and product SEPolicy, respectively.
++// 2) If these hashes do not match, then either /system or /system_ext or /product (or some of them)
++//    have been updated out of sync with /vendor (or /odm if it is present) and the init needs to
++//    compile the SEPolicy.  /system contains the SEPolicy compiler, secilc, and it is used by the
++//    OpenSplitPolicy() function below to compile the SEPolicy to a temp directory and load it.
++//    That function contains even more documentation with the specific implementation details of how
++//    the SEPolicy is compiled if needed.
++
++#include "selinux.h"
++
++#include <android/api-level.h>
++#include <fcntl.h>
++#include <linux/audit.h>
++#include <linux/netlink.h>
++#include <stdlib.h>
++#include <sys/mount.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++#include <android-base/chrono_utils.h>
++#include <android-base/file.h>
++#include <android-base/logging.h>
++#include <android-base/parseint.h>
++#include <android-base/result.h>
++#include <android-base/strings.h>
++#include <android-base/unique_fd.h>
++#include <android/avf_cc_flags.h>
++#include <com_android_apex_flags.h>
++#include <fs_avb/fs_avb.h>
++#include <fs_mgr.h>
++#include <fs_mgr_overlayfs.h>
++#include <genfslabelsversion.h>
++#include <libgsi/libgsi.h>
++#include <libsnapshot/snapshot.h>
++#include <selinux/android.h>
++
++#include "block_dev_initializer.h"
++#include "debug_ramdisk.h"
++#include "reboot_utils.h"
++#include "second_stage_resources.h"
++#include "snapuserd_transition.h"
++#include "util.h"
++#include "ota_utils.h"
++
++using namespace std::string_literals;
++
++using android::base::ParseInt;
++using android::base::Timer;
++using android::base::unique_fd;
++using android::fs_mgr::AvbHandle;
++using android::snapshot::SnapshotManager;
++
++namespace android {
++namespace init {
++
++namespace {
++
++enum EnforcingStatus { SELINUX_PERMISSIVE, SELINUX_ENFORCING };
++
++EnforcingStatus StatusFromProperty() {
++    std::string value;
++    if (android::fs_mgr::GetKernelCmdline("androidboot.selinux", &value) && value == "permissive") {
++        return SELINUX_PERMISSIVE;
++    }
++    if (android::fs_mgr::GetBootconfig("androidboot.selinux", &value) && value == "permissive") {
++        return SELINUX_PERMISSIVE;
++    }
++    return SELINUX_ENFORCING;
++}
++
++bool IsEnforcing() {
++    if (ALLOW_PERMISSIVE_SELINUX) {
++        return StatusFromProperty() == SELINUX_ENFORCING;
++    }
++    return true;
++}
++
++bool ReadFirstLine(const char* file, std::string* line) {
++    line->clear();
++
++    std::string contents;
++    if (!android::base::ReadFileToString(file, &contents, true /* follow symlinks */)) {
++        return false;
++    }
++    std::istringstream in(contents);
++    std::getline(in, *line);
++    return true;
++}
++
++Result<std::string> FindPrecompiledSplitPolicy() {
++    std::string precompiled_sepolicy;
++    // If there is an odm partition, precompiled_sepolicy will be in
++    // odm/etc/selinux. Otherwise it will be in vendor/etc/selinux.
++    static constexpr const char vendor_precompiled_sepolicy[] =
++            "/vendor/etc/selinux/precompiled_sepolicy";
++    static constexpr const char odm_precompiled_sepolicy[] =
++            "/odm/etc/selinux/precompiled_sepolicy";
++    if (access(odm_precompiled_sepolicy, R_OK) == 0) {
++        precompiled_sepolicy = odm_precompiled_sepolicy;
++    } else if (access(vendor_precompiled_sepolicy, R_OK) == 0) {
++        precompiled_sepolicy = vendor_precompiled_sepolicy;
++    } else {
++        return ErrnoError() << "No precompiled sepolicy at " << vendor_precompiled_sepolicy;
++    }
++
++    // Use precompiled sepolicy only when all corresponding hashes are equal.
++    std::vector<std::pair<std::string, std::string>> sepolicy_hashes{
++            {"/system/etc/selinux/plat_sepolicy_and_mapping.sha256",
++             precompiled_sepolicy + ".plat_sepolicy_and_mapping.sha256"},
++            {"/system_ext/etc/selinux/system_ext_sepolicy_and_mapping.sha256",
++             precompiled_sepolicy + ".system_ext_sepolicy_and_mapping.sha256"},
++            {"/product/etc/selinux/product_sepolicy_and_mapping.sha256",
++             precompiled_sepolicy + ".product_sepolicy_and_mapping.sha256"},
++    };
++
++    for (const auto& [actual_id_path, precompiled_id_path] : sepolicy_hashes) {
++        // Both of them should exist or both of them shouldn't exist.
++        if (access(actual_id_path.c_str(), R_OK) != 0) {
++            if (access(precompiled_id_path.c_str(), R_OK) == 0) {
++                return Error() << precompiled_id_path << " exists but " << actual_id_path
++                               << " doesn't";
++            }
++            continue;
++        }
++
++        std::string actual_id;
++        if (!ReadFirstLine(actual_id_path.c_str(), &actual_id)) {
++            return ErrnoError() << "Failed to read " << actual_id_path;
++        }
++
++        std::string precompiled_id;
++        if (!ReadFirstLine(precompiled_id_path.c_str(), &precompiled_id)) {
++            return ErrnoError() << "Failed to read " << precompiled_id_path;
++        }
++
++        if (actual_id.empty() || actual_id != precompiled_id) {
++            return Error() << actual_id_path << " and " << precompiled_id_path << " differ";
++        }
++    }
++
++    return precompiled_sepolicy;
++}
++
++bool GetVendorMappingVersion(std::string* plat_vers) {
++    if (!ReadFirstLine("/vendor/etc/selinux/plat_sepolicy_vers.txt", plat_vers)) {
++        PLOG(ERROR) << "Failed to read /vendor/etc/selinux/plat_sepolicy_vers.txt";
++        return false;
++    }
++    if (plat_vers->empty()) {
++        LOG(ERROR) << "No version present in plat_sepolicy_vers.txt";
++        return false;
++    }
++    return true;
++}
++
++constexpr const char plat_policy_cil_file[] = "/system/etc/selinux/plat_sepolicy.cil";
++
++bool IsSplitPolicyDevice() {
++    return access(plat_policy_cil_file, R_OK) != -1;
++}
++
++std::optional<const char*> GetUserdebugPlatformPolicyFile() {
++    // See if we need to load userdebug_plat_sepolicy.cil instead of plat_sepolicy.cil.
++    const char* force_debuggable_env = getenv("INIT_FORCE_DEBUGGABLE");
++    if (force_debuggable_env && "true"s == force_debuggable_env && AvbHandle::IsDeviceUnlocked()) {
++        const std::vector<const char*> debug_policy_candidates = {
++#if INSTALL_DEBUG_POLICY_TO_SYSTEM_EXT == 1
++            "/system_ext/etc/selinux/userdebug_plat_sepolicy.cil",
++#endif
++            kDebugRamdiskSEPolicy,
++        };
++        for (const char* debug_policy : debug_policy_candidates) {
++            if (access(debug_policy, F_OK) == 0) {
++                return debug_policy;
++            }
++        }
++    }
++    return std::nullopt;
++}
++
++struct PolicyFile {
++    unique_fd fd;
++    std::string path;
++};
++
++bool OpenSplitPolicy(PolicyFile* policy_file) {
++    // IMPLEMENTATION NOTE: Split policy consists of three or more CIL files:
++    // * platform -- policy needed due to logic contained in the system image,
++    // * vendor -- policy needed due to logic contained in the vendor image,
++    // * mapping -- mapping policy which helps preserve forward-compatibility of non-platform policy
++    //   with newer versions of platform policy.
++    // * (optional) policy needed due to logic on product, system_ext, or odm images.
++    // secilc is invoked to compile the above three policy files into a single monolithic policy
++    // file. This file is then loaded into the kernel.
++
++    const auto userdebug_plat_sepolicy = GetUserdebugPlatformPolicyFile();
++    const bool use_userdebug_policy = userdebug_plat_sepolicy.has_value();
++    if (use_userdebug_policy) {
++        LOG(INFO) << "Using userdebug system sepolicy " << *userdebug_plat_sepolicy;
++    }
++
++    // Load precompiled policy from vendor image, if a matching policy is found there. The policy
++    // must match the platform policy on the system image.
++    // use_userdebug_policy requires compiling sepolicy with userdebug_plat_sepolicy.cil.
++    // Thus it cannot use the precompiled policy from vendor image.
++    if (!use_userdebug_policy) {
++        if (auto res = FindPrecompiledSplitPolicy(); res.ok()) {
++            unique_fd fd(open(res->c_str(), O_RDONLY | O_CLOEXEC | O_BINARY));
++            if (fd != -1) {
++                policy_file->fd = std::move(fd);
++                policy_file->path = std::move(*res);
++                return true;
++            }
++        } else {
++            LOG(INFO) << res.error();
++        }
++    }
++    // No suitable precompiled policy could be loaded
++
++    LOG(INFO) << "Compiling SELinux policy";
++
++    // We store the output of the compilation on /dev because this is the most convenient tmpfs
++    // storage mount available this early in the boot sequence.
++    char compiled_sepolicy[] = "/dev/sepolicy.XXXXXX";
++    unique_fd compiled_sepolicy_fd(mkostemp(compiled_sepolicy, O_CLOEXEC));
++    if (compiled_sepolicy_fd < 0) {
++        PLOG(ERROR) << "Failed to create temporary file " << compiled_sepolicy;
++        return false;
++    }
++
++    // Determine which mapping file to include
++    std::string vend_plat_vers;
++    if (!GetVendorMappingVersion(&vend_plat_vers)) {
++        return false;
++    }
++    std::string plat_mapping_file("/system/etc/selinux/mapping/" + vend_plat_vers + ".cil");
++
++    std::string plat_compat_cil_file("/system/etc/selinux/mapping/" + vend_plat_vers +
++                                     ".compat.cil");
++    if (access(plat_compat_cil_file.c_str(), F_OK) == -1) {
++        plat_compat_cil_file.clear();
++    }
++
++    std::string system_ext_policy_cil_file("/system_ext/etc/selinux/system_ext_sepolicy.cil");
++    if (access(system_ext_policy_cil_file.c_str(), F_OK) == -1) {
++        system_ext_policy_cil_file.clear();
++    }
++
++    std::string system_ext_mapping_file("/system_ext/etc/selinux/mapping/" + vend_plat_vers +
++                                        ".cil");
++    if (access(system_ext_mapping_file.c_str(), F_OK) == -1) {
++        system_ext_mapping_file.clear();
++    }
++
++    std::string system_ext_compat_cil_file("/system_ext/etc/selinux/mapping/" + vend_plat_vers +
++                                           ".compat.cil");
++    if (access(system_ext_compat_cil_file.c_str(), F_OK) == -1) {
++        system_ext_compat_cil_file.clear();
++    }
++
++    std::string product_policy_cil_file("/product/etc/selinux/product_sepolicy.cil");
++    if (access(product_policy_cil_file.c_str(), F_OK) == -1) {
++        product_policy_cil_file.clear();
++    }
++
++    std::string product_mapping_file("/product/etc/selinux/mapping/" + vend_plat_vers + ".cil");
++    if (access(product_mapping_file.c_str(), F_OK) == -1) {
++        product_mapping_file.clear();
++    }
++
++    std::string vendor_policy_cil_file("/vendor/etc/selinux/vendor_sepolicy.cil");
++    if (access(vendor_policy_cil_file.c_str(), F_OK) == -1) {
++        LOG(ERROR) << "Missing " << vendor_policy_cil_file;
++        return false;
++    }
++
++    std::string plat_pub_versioned_cil_file("/vendor/etc/selinux/plat_pub_versioned.cil");
++    if (access(plat_pub_versioned_cil_file.c_str(), F_OK) == -1) {
++        LOG(ERROR) << "Missing " << plat_pub_versioned_cil_file;
++        return false;
++    }
++
++    // odm_sepolicy.cil is default but optional.
++    std::string odm_policy_cil_file("/odm/etc/selinux/odm_sepolicy.cil");
++    if (access(odm_policy_cil_file.c_str(), F_OK) == -1) {
++        odm_policy_cil_file.clear();
++    }
++    const std::string version_as_string = std::to_string(SEPOLICY_VERSION);
++
++    std::vector<std::string> genfs_cil_files;
++
++    int vendor_genfs_version = get_genfs_labels_version();
++    std::string genfs_cil_file =
++            std::format("/system/etc/selinux/plat_sepolicy_genfs_{}.cil", vendor_genfs_version);
++    if (access(genfs_cil_file.c_str(), F_OK) != 0) {
++        if (vendor_genfs_version >= 202504) {
++            LOG(ERROR) << "Missing " << genfs_cil_file;
++            return false;
++        }
++        LOG(INFO) << "Missing " << genfs_cil_file << "; skipping";
++        genfs_cil_file.clear();
++    } else {
++        LOG(INFO) << "Using " << genfs_cil_file << " for genfs labels";
++    }
++
++    // clang-format off
++    std::vector<const char*> compile_args {
++        "/system/bin/secilc",
++        use_userdebug_policy ? *userdebug_plat_sepolicy : plat_policy_cil_file,
++        "-m", "-M", "true", "-G", "-N", "-v",
++        "-c", version_as_string.c_str(),
++        plat_mapping_file.c_str(),
++        "-o", compiled_sepolicy,
++        // We don't care about file_contexts output by the compiler
++        "-f", "/sys/fs/selinux/null",  // /dev/null is not yet available
++    };
++    // clang-format on
++
++    if (!plat_compat_cil_file.empty()) {
++        compile_args.push_back(plat_compat_cil_file.c_str());
++    }
++    if (!system_ext_policy_cil_file.empty()) {
++        compile_args.push_back(system_ext_policy_cil_file.c_str());
++    }
++    if (!system_ext_mapping_file.empty()) {
++        compile_args.push_back(system_ext_mapping_file.c_str());
++    }
++    if (!system_ext_compat_cil_file.empty()) {
++        compile_args.push_back(system_ext_compat_cil_file.c_str());
++    }
++    if (!product_policy_cil_file.empty()) {
++        compile_args.push_back(product_policy_cil_file.c_str());
++    }
++    if (!product_mapping_file.empty()) {
++        compile_args.push_back(product_mapping_file.c_str());
++    }
++    if (!plat_pub_versioned_cil_file.empty()) {
++        compile_args.push_back(plat_pub_versioned_cil_file.c_str());
++    }
++    if (!vendor_policy_cil_file.empty()) {
++        compile_args.push_back(vendor_policy_cil_file.c_str());
++    }
++    if (!odm_policy_cil_file.empty()) {
++        compile_args.push_back(odm_policy_cil_file.c_str());
++    }
++    if (!genfs_cil_file.empty()) {
++        compile_args.push_back(genfs_cil_file.c_str());
++    }
++    compile_args.push_back(nullptr);
++
++    if (ForkExecveAndWaitForCompletion(compile_args[0], (char**)compile_args.data()) != 0) {
++        unlink(compiled_sepolicy);
++        return false;
++    }
++    unlink(compiled_sepolicy);
++
++    policy_file->fd = std::move(compiled_sepolicy_fd);
++    policy_file->path = compiled_sepolicy;
++    return true;
++}
++
++bool OpenMonolithicPolicy(PolicyFile* policy_file) {
++    static constexpr char kSepolicyFile[] = "/sepolicy";
++
++    LOG(INFO) << "Opening SELinux policy from monolithic file " << kSepolicyFile;
++    policy_file->fd.reset(open(kSepolicyFile, O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
++    if (policy_file->fd < 0) {
++        PLOG(ERROR) << "Failed to open monolithic SELinux policy";
++        return false;
++    }
++    policy_file->path = kSepolicyFile;
++    return true;
++}
++
++void ReadPolicy(std::string* policy) {
++    PolicyFile policy_file;
++
++    bool ok = IsSplitPolicyDevice() ? OpenSplitPolicy(&policy_file)
++                                    : OpenMonolithicPolicy(&policy_file);
++    if (!ok) {
++        LOG(FATAL) << "Unable to open SELinux policy";
++    }
++
++    if (!android::base::ReadFdToString(policy_file.fd, policy)) {
++        PLOG(FATAL) << "Failed to read policy file: " << policy_file.path;
++    }
++}
++
++void SelinuxSetEnforcement() {
++    bool kernel_enforcing = (security_getenforce() == 1);
++    bool is_enforcing = IsEnforcing();
++    if (kernel_enforcing != is_enforcing) {
++        if (security_setenforce(is_enforcing)) {
++            PLOG(FATAL) << "security_setenforce(" << (is_enforcing ? "true" : "false")
++                        << ") failed";
++        }
++    }
++}
++
++constexpr size_t kKlogMessageSize = 1024;
++
++void SelinuxAvcLog(char* buf) {
++    struct NetlinkMessage {
++        nlmsghdr hdr;
++        char buf[kKlogMessageSize];
++    } request = {};
++
++    request.hdr.nlmsg_flags = NLM_F_REQUEST;
++    request.hdr.nlmsg_type = AUDIT_USER_AVC;
++    request.hdr.nlmsg_len = sizeof(request);
++    strlcpy(request.buf, buf, sizeof(request.buf));
++
++    auto fd = unique_fd{socket(PF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_AUDIT)};
++    if (!fd.ok()) {
++        return;
++    }
++
++    TEMP_FAILURE_RETRY(send(fd.get(), &request, sizeof(request), 0));
++}
++
++int RestoreconIfExists(const char* path, unsigned int flags) {
++    if (access(path, F_OK) != 0 && errno == ENOENT) {
++        // Avoid error message for path that is expected to not always exist.
++        return 0;
++    }
++    return selinux_android_restorecon(path, flags);
++}
++
++}  // namespace
++
++void SelinuxRestoreContext() {
++    LOG(INFO) << "Running restorecon...";
++    selinux_android_restorecon("/dev", 0);
++    selinux_android_restorecon("/dev/console", 0);
++    selinux_android_restorecon("/dev/kmsg", 0);
++    if constexpr (WORLD_WRITABLE_KMSG) {
++        selinux_android_restorecon("/dev/kmsg_debug", 0);
++    }
++    selinux_android_restorecon("/dev/null", 0);
++    selinux_android_restorecon("/dev/ptmx", 0);
++    selinux_android_restorecon("/dev/socket", 0);
++    selinux_android_restorecon("/dev/random", 0);
++    selinux_android_restorecon("/dev/urandom", 0);
++    selinux_android_restorecon("/dev/__properties__", 0);
++
++    selinux_android_restorecon("/dev/block", SELINUX_ANDROID_RESTORECON_RECURSE);
++    selinux_android_restorecon("/dev/dm-user", SELINUX_ANDROID_RESTORECON_RECURSE);
++    selinux_android_restorecon("/dev/device-mapper", 0);
++
++    if constexpr (com::android::apex::flags::mount_before_data()) {
++        selinux_android_restorecon("/dev/loop-control", 0);
++    }
++
++    selinux_android_restorecon("/apex", 0);
++    selinux_android_restorecon("/bootstrap-apex", 0);
++    selinux_android_restorecon("/linkerconfig", 0);
++
++    // adb remount, snapshot-based updates, and DSUs all create files during
++    // first-stage init.
++    RestoreconIfExists(SnapshotManager::GetGlobalRollbackIndicatorPath().c_str(), 0);
++    RestoreconIfExists("/metadata/gsi",
++                       SELINUX_ANDROID_RESTORECON_RECURSE | SELINUX_ANDROID_RESTORECON_SKIP_SEHASH);
++}
++
++int SelinuxKlogCallback(int type, const char* fmt, ...) {
++    android::base::LogSeverity severity = android::base::ERROR;
++    if (type == SELINUX_WARNING) {
++        severity = android::base::WARNING;
++    } else if (type == SELINUX_INFO) {
++        severity = android::base::INFO;
++    }
++    char buf[kKlogMessageSize];
++    va_list ap;
++    va_start(ap, fmt);
++    int length_written = vsnprintf(buf, sizeof(buf), fmt, ap);
++    va_end(ap);
++    if (length_written <= 0) {
++        return 0;
++    }
++
++    // libselinux log messages usually contain a new line character, while
++    // Android LOG() does not expect it. Remove it to avoid empty lines in
++    // the log buffers.
++    size_t str_len = strlen(buf);
++    if (buf[str_len - 1] == '\n') {
++        buf[str_len - 1] = '\0';
++    }
++
++    if (type == SELINUX_AVC) {
++        SelinuxAvcLog(buf);
++    } else {
++        android::base::KernelLogger(android::base::MAIN, severity, "selinux", nullptr, 0, buf);
++    }
++    return 0;
++}
++
++void SelinuxSetupKernelLogging() {
++    selinux_callback cb;
++    cb.func_log = SelinuxKlogCallback;
++    selinux_set_callback(SELINUX_CB_LOG, cb);
++}
++
++int SelinuxGetVendorAndroidVersion() {
++    if (IsMicrodroid()) {
++        // As of now Microdroid doesn't have any vendor code.
++        return __ANDROID_API_FUTURE__;
++    }
++    static int vendor_android_version = [] {
++        if (!IsSplitPolicyDevice()) {
++            // If this device does not split sepolicy files, it's not a Treble device and therefore,
++            // we assume it's always on the latest platform.
++            return __ANDROID_API_FUTURE__;
++        }
++
++        std::string version;
++        if (!GetVendorMappingVersion(&version)) {
++            LOG(FATAL) << "Could not read vendor SELinux version";
++        }
++
++        int major_version;
++        std::string major_version_str(version, 0, version.find('.'));
++        if (!ParseInt(major_version_str, &major_version)) {
++            PLOG(FATAL) << "Failed to parse the vendor sepolicy major version "
++                        << major_version_str;
++        }
++
++        return major_version;
++    }();
++    return vendor_android_version;
++}
++
++// This is for R system.img/system_ext.img to work on old vendor.img as system_ext.img
++// is introduced in R. We mount system_ext in second stage init because the first-stage
++// init in boot.img won't be updated in the system-only OTA scenario.
++void MountMissingSystemPartitions() {
++    android::fs_mgr::Fstab fstab;
++    if (!ReadDefaultFstab(&fstab)) {
++        LOG(ERROR) << "Could not read default fstab";
++    }
++
++    android::fs_mgr::Fstab mounts;
++    if (!ReadFstabFromFile("/proc/mounts", &mounts)) {
++        LOG(ERROR) << "Could not read /proc/mounts";
++    }
++
++    [[clang::no_destroy]] static const std::vector<std::string> kPartitionNames = {"system_ext",
++                                                                                   "product"};
++
++    android::fs_mgr::Fstab extra_fstab;
++    for (const auto& name : kPartitionNames) {
++        if (GetEntryForMountPoint(&mounts, "/"s + name)) {
++            // The partition is already mounted.
++            continue;
++        }
++
++        auto system_entries = GetEntriesForMountPoint(&fstab, "/system");
++        for (auto& system_entry : system_entries) {
++            if (!system_entry) {
++                LOG(ERROR) << "Could not find mount entry for /system";
++                break;
++            }
++            if (!system_entry->fs_mgr_flags.logical) {
++                LOG(INFO) << "Skipping mount of " << name << ", system is not dynamic.";
++                break;
++            }
++
++            auto entry = *system_entry;
++            auto partition_name = name + fs_mgr_get_slot_suffix();
++            auto replace_name = "system"s + fs_mgr_get_slot_suffix();
++
++            entry.mount_point = "/"s + name;
++            entry.blk_device =
++                android::base::StringReplace(entry.blk_device, replace_name, partition_name, false);
++            if (!fs_mgr_update_logical_partition(&entry)) {
++                LOG(ERROR) << "Could not update logical partition";
++                continue;
++            }
++
++            extra_fstab.emplace_back(std::move(entry));
++        }
++    }
++
++    SkipMountingPartitions(&extra_fstab, true /* verbose */);
++    if (extra_fstab.empty()) {
++        return;
++    }
++
++    BlockDevInitializer block_dev_init;
++    for (auto& entry : extra_fstab) {
++        if (access(entry.blk_device.c_str(), F_OK) != 0) {
++            auto block_dev = android::base::Basename(entry.blk_device);
++            if (!block_dev_init.InitDmDevice(block_dev)) {
++                LOG(ERROR) << "Failed to find device-mapper node: " << block_dev;
++                continue;
++            }
++        }
++        if (fs_mgr_do_mount_one(entry)) {
++            LOG(ERROR) << "Could not mount " << entry.mount_point;
++        }
++    }
++}
++
++static void LoadSelinuxPolicy(std::string& policy) {
++    LOG(INFO) << "Loading SELinux policy";
++
++    set_selinuxmnt("/sys/fs/selinux");
++    if (security_load_policy(policy.data(), policy.size()) < 0) {
++        PLOG(FATAL) << "SELinux:  Could not load policy";
++    }
++}
++
++// Encapsulates steps to load SELinux policy in Microdroid.
++// So far the process is very straightforward - just load the precompiled policy from /system.
++void LoadSelinuxPolicyMicrodroid() {
++    constexpr const char kMicrodroidPrecompiledSepolicy[] =
++            "/system/etc/selinux/microdroid_precompiled_sepolicy";
++
++    LOG(INFO) << "Opening SELinux policy from " << kMicrodroidPrecompiledSepolicy;
++    unique_fd policy_fd(open(kMicrodroidPrecompiledSepolicy, O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
++    if (policy_fd < 0) {
++        PLOG(FATAL) << "Failed to open " << kMicrodroidPrecompiledSepolicy;
++    }
++
++    std::string policy;
++    if (!android::base::ReadFdToString(policy_fd, &policy)) {
++        PLOG(FATAL) << "Failed to read policy file: " << kMicrodroidPrecompiledSepolicy;
++    }
++
++    LoadSelinuxPolicy(policy);
++}
++
++// The SELinux setup process is carefully orchestrated around snapuserd. Policy
++// must be loaded off dynamic partitions, and during an OTA, those partitions
++// cannot be read without snapuserd. But, with kernel-privileged snapuserd
++// running, loading the policy will immediately trigger audits.
++//
++// We use a five-step process to address this:
++//  (1) Read the policy into a string, with snapuserd running.
++//  (2) Rewrite the snapshot device-mapper tables, to generate new dm-user
++//      devices and to flush I/O.
++//  (3) Kill snapuserd, which no longer has any dm-user devices to attach to.
++//  (4) Load the sepolicy and issue critical restorecons in /dev, carefully
++//      avoiding anything that would read from /system.
++//  (5) Re-launch snapuserd and attach it to the dm-user devices from step (2).
++//
++// After this sequence, it is safe to enable enforcing mode and continue booting.
++void LoadSelinuxPolicyAndroid() {
++    MountMissingSystemPartitions();
++
++    LOG(INFO) << "Opening SELinux policy";
++
++    // Read the policy before potentially killing snapuserd.
++    std::string policy;
++    ReadPolicy(&policy);
++
++    auto snapuserd_helper = SnapuserdSelinuxHelper::CreateIfNeeded();
++    if (snapuserd_helper) {
++        // Kill the old snapused to avoid audit messages. After this we cannot read from /system
++        // (or other dynamic partitions) until we call FinishTransition().
++        snapuserd_helper->StartTransition();
++    }
++
++    LoadSelinuxPolicy(policy);
++
++    if (snapuserd_helper) {
++        // Before enforcing, finish the pending snapuserd transition.
++        snapuserd_helper->FinishTransition();
++        snapuserd_helper = nullptr;
++    }
++}
++
++#ifdef ALLOW_REMOUNT_OVERLAYS
++bool EarlySetupOverlays() {
++    bool has_overlays = false;
++    std::string contents;
++    if (!android::base::ReadFileToString("/proc/mounts", &contents, true)) {
++        PLOG(ERROR) << "Failed to read /proc/mounts";
++        return false;
++    }
++
++    auto lines = android::base::Split(contents, "\n");
++    for (auto const& line : lines)
++        if (android::base::StartsWith(line, "overlay")) {
++            has_overlays = true;
++            break;
++        }
++
++    if (!has_overlays) return false;
++    if (mount("tmpfs", kSecondStageRes, "tmpfs", MS_REMOUNT | MS_NOSUID | MS_NODEV,
++              "mode=0755,uid=0,gid=0") == -1) {
++        PLOG(FATAL) << "Failed to remount tmpfs on " << kSecondStageRes << " to remove NO_EXEC";
++    }
++
++    return true;
++}
++
++void SetupOverlays() {
++    // After adb remount, we mount all r/o volumes with overlayfs to allow writing.
++    // However, since overlayfs performs its file operations in the context of the
++    // mounting process, this will not work as is - init is in the kernel domain in
++    // first stage, which has very limited permissions.
++
++    // In order to fix this, we need to unmount remount all these volumes from a process
++    // with sufficient privileges to be able to perform these operations. The
++    // overlay_remounter domain has those privileges on debuggable devices.
++    // We will call overlay_remounter which will do the unmounts/mounts.
++    // But for that to work, the volumes must not be busy, so we need to copy
++    // overlay_remounter from system to a ramdisk and run it from there.
++    const char* kOverlayRemounter = "overlay_remounter";
++    auto or_src = std::filesystem::path("/system/xbin/") / kOverlayRemounter;
++    auto or_dest = std::filesystem::path(kSecondStageRes) / kOverlayRemounter;
++    std::error_code ec;
++    std::filesystem::copy(or_src, or_dest, ec);
++    if (ec) {
++        LOG(FATAL) << "Failed to copy " << or_src << " to " << or_dest << " " << ec.message();
++    }
++
++    if (selinux_android_restorecon(or_dest.c_str(), 0) == -1) {
++        PLOG(FATAL) << "restorecon of " << or_dest << " failed";
++    }
++    auto dest = unique_fd(open(or_dest.c_str(), O_RDONLY | O_CLOEXEC));
++    if (dest.get() == -1) {
++        PLOG(FATAL) << "Failed to reopen " << or_dest;
++    }
++    if (unlink(or_dest.c_str()) == -1) {
++        PLOG(FATAL) << "Failed to unlink " << or_dest;
++    }
++    const char* args[] = {or_dest.c_str(), nullptr};
++    fexecve(dest.get(), const_cast<char**>(args), environ);
++
++    // execv() only returns if an error happened, in which case we
++    // panic and never return from this function.
++    PLOG(FATAL) << "execv(\"" << or_dest << "\") failed";
++}
++#else
++bool EarlySetupOverlays() {
++    return false;
++}
++void SetupOverlays() {}
++#endif
++
++int SetupSelinux(char** argv) {
++    SetStdioToDevNull(argv);
++    InitKernelLogging(argv);
++
++    if (REBOOT_BOOTLOADER_ON_PANIC && !AttemptingToBootNewSlot()) {
++        InstallRebootSignalHandlers();
++    }
++
++    boot_clock::time_point start_time = boot_clock::now();
++
++    SelinuxSetupKernelLogging();
++
++    // Test to see if we should use overlays, and if so remount tmpfs before selinux will block
++    bool use_overlays = EarlySetupOverlays();
++
++    // TODO(b/287206497): refactor into different headers to only include what we need.
++    if (IsMicrodroid()) {
++        LoadSelinuxPolicyMicrodroid();
++    } else {
++        LoadSelinuxPolicyAndroid();
++    }
++
++    SelinuxSetEnforcement();
++
++    if (IsMicrodroid() && android::virtualization::IsOpenDiceChangesFlagEnabled()) {
++        // We run restorecon of /microdroid_resources while we are still in kernel context to avoid
++        // granting init `tmpfs:file relabelfrom` capability.
++        const int flags = SELINUX_ANDROID_RESTORECON_RECURSE;
++        if (selinux_android_restorecon("/microdroid_resources", flags) == -1) {
++            PLOG(FATAL) << "restorecon of /microdroid_resources failed";
++        }
++    }
++
++    // We're in the kernel domain and want to transition to the init domain.  File systems that
++    // store SELabels in their xattrs, such as ext4 do not need an explicit restorecon here,
++    // but other file systems do.  In particular, this is needed for ramdisks such as the
++    // recovery image for A/B devices.
++    if (selinux_android_restorecon("/system/bin/init", 0) == -1) {
++        PLOG(FATAL) << "restorecon failed of /system/bin/init failed";
++    }
++
++    setenv(kEnvSelinuxStartedAt, std::to_string(start_time.time_since_epoch().count()).c_str(), 1);
++
++    // SetupOverlays does not return if overlays exist, instead it execs overlay_remounter
++    // which then execs second stage init
++    if (use_overlays) SetupOverlays();
++
++    const char* path = "/system/bin/init";
++    const char* args[] = {path, "second_stage", nullptr};
++    execv(path, const_cast<char**>(args));
++
++    // execv() only returns if an error happened, in which case we
++    // panic and never return from this function.
++    PLOG(FATAL) << "execv(\"" << path << "\") failed";
++
++    return 1;
++}
++
++}  // namespace init
++}  // namespace android
+diff --git a/rootdir/init.rc b/rootdir/init.rc
+index 56024b9394607fa40c77c8d0db87649c2c88accf..439b8901c411194f228be84a1fadc93970de79c2 100644
+--- a/rootdir/init.rc
++++ b/rootdir/init.rc
+@@ -764,6 +764,7 @@ on post-fs-data
+     # /data/property should be created before `load_persist_props`
+     mkdir /data/property 0700 root root encryption=Require
+     load_persist_props
++    veliqen_snapshot_gapps
+ 
+     start logd-reinit
+ 
+diff --git a/rootdir/ueventd.rc b/rootdir/ueventd.rc
+index 80ef6a1074ed1b3b9c7205c2ddcc115fa8c7506a..f801afb2254cd70e05728e88e23570633d5eed56 100644
+--- a/rootdir/ueventd.rc
++++ b/rootdir/ueventd.rc
+@@ -100,3 +100,8 @@ subsystem vfio
+ /sys/bus/usb/devices/* authorized_default	0664 root system
+ /sys/devices/*/usb[0-9]/* authorized_default 0664  root system
+ /sys/devices/*/usb[0-9]/* authorized 0664  root system
++
++# VELIQEN: Cubot KINGKONG POWER 5 auxiliary lights
++/sys/devices/platform/camp_major_led major_led 0660 root system
++/sys/devices/platform/camp_major_led camp.led 0660 root system
++/sys/devices/platform/camp_major_led camp_led 0660 root system

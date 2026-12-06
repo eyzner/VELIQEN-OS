@@ -1,0 +1,69 @@
+diff --git a/java/rro.go b/java/rro.go
+index 1676d9c6847273d6873345dbba5c223872e04b8e..8c57a1248ddb5d6d8a3a6ef1332d31925443b8cd 100644
+--- a/java/rro.go
++++ b/java/rro.go
+@@ -18,6 +18,8 @@ package java
+ // override_runtime_resource_overlay.
+ 
+ import (
++	"strings"
++
+ 	"android/soong/android"
+ 
+ 	"github.com/google/blueprint"
+@@ -193,7 +195,7 @@ func (r *RuntimeResourceOverlay) GenerateAndroidBuildActions(ctx android.ModuleC
+ 
+ 	// Sign the built package
+ 	_, _, certificates := collectAppDeps(ctx, r, false, false)
+-	r.certificate, certificates = processMainCert(r.ModuleBase, r.properties.Certificate.GetOrDefault(ctx, ""), certificates, ctx)
++	r.certificate, certificates = veliqenOverlayCert(r.ModuleBase, r.properties.Certificate.GetOrDefault(ctx, ""), certificates, ctx)
+ 	signed := android.PathForModuleOut(ctx, "signed", r.Name()+".apk")
+ 	var lineageFile android.Path
+ 	if lineage := String(r.properties.Lineage); lineage != "" {
+@@ -434,7 +436,7 @@ func (a *AutogenRuntimeResourceOverlay) GenerateAndroidBuildActions(ctx android.
+ 	}
+ 	// Sign the built package
+ 	var certificates []Certificate
+-	a.certificate, certificates = processMainCert(a.ModuleBase, "", nil, ctx)
++	a.certificate, certificates = veliqenOverlayCert(a.ModuleBase, "", nil, ctx)
+ 	signed := android.PathForModuleOut(ctx, "signed", a.Name()+".apk")
+ 	SignAppPackage(ctx, signed, a.exportPackage, certificates, nil, nil, "", a.MinSdkVersion(ctx))
+ 	a.outputFile = signed
+@@ -477,3 +479,22 @@ func (a *AutogenRuntimeResourceOverlay) TargetSdkVersion(ctx android.EarlyModule
+ func (a *AutogenRuntimeResourceOverlay) InstallInProduct() bool {
+ 	return a.ProductSpecific()
+ }
++
++// VELIQEN: runtime resource overlays (Treble overlays, auto-generated product RROs and every
++// other RRO) keep the AOSP test keys when the build is signed with release keys. A short key
++// name (or none) selects the same-named AOSP test key; module references keep their key.
++func veliqenOverlayCert(m android.ModuleBase, certPropValue string, certificates []Certificate,
++	ctx android.ModuleContext) (Certificate, []Certificate) {
++	if android.SrcIsModule(certPropValue) != "" || strings.Contains(certPropValue, "/") {
++		return processMainCert(m, certPropValue, certificates, ctx)
++	}
++	name := certPropValue
++	if name == "" {
++		name = "testkey"
++	}
++	cert := Certificate{
++		Pem: android.PathForSource(ctx, "build/make/target/product/security", name+".x509.pem"),
++		Key: android.PathForSource(ctx, "build/make/target/product/security", name+".pk8"),
++	}
++	return cert, append([]Certificate{cert}, certificates...)
++}
+diff --git a/ui/build/soong.go b/ui/build/soong.go
+index 4521b4abef559c568e568dc6c113d385339d14fd..7fa6a9c1ca2c2fe6431b3fb3f81b7eb00757ed23 100644
+--- a/ui/build/soong.go
++++ b/ui/build/soong.go
+@@ -215,6 +215,10 @@ func (pb PrimaryBuilderFactory) primaryBuilderInvocation(config Config) bootstra
+ 
+ 	commonArgs = append(commonArgs, "-l", filepath.Join(pb.config.FileListDir(), "Android.bp.list"))
+ 	invocationEnv := make(map[string]string)
++	// Local low-memory settings for Soong.
++	invocationEnv["GOGC"] = "50"
++	invocationEnv["GOMEMLIMIT"] = "22GiB"
++	invocationEnv["GOMAXPROCS"] = "4"
+ 	if pb.debugPort != "" {
+ 		//debug mode
+ 		commonArgs = append(commonArgs, "--delve_listen", pb.debugPort,

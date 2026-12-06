@@ -1,0 +1,24 @@
+diff --git a/generic/private/dumpstate.te b/generic/private/dumpstate.te
+index db2ada99f620714e9e3cd96585dac34f84c206d8..14294f1a75b4ac2a2e761430c0d4facc63079a88 100644
+--- a/generic/private/dumpstate.te
++++ b/generic/private/dumpstate.te
+@@ -2,6 +2,7 @@
+ # SPDX-License-Identifier: BSD-3-Clause-Clear
+ 
+ get_prop(dumpstate,vendor_sys_bugreport_cpuinfo_disable)
++binder_call(dumpstate, vendor_qtiaudiohalvendorextn)
+ binder_call(dumpstate, virtualizationservice)
+ 
+ # Allow dumpstate to make binder calls to vold
+diff --git a/generic/private/qtiaudiohalvendorextn.te b/generic/private/qtiaudiohalvendorextn.te
+index 9ea8defc7506a3b2834808a942f44047d7f1d131..ad85afa61e41131c797e687d6c85eadd80819ed5 100644
+--- a/generic/private/qtiaudiohalvendorextn.te
++++ b/generic/private/qtiaudiohalvendorextn.te
+@@ -6,3 +6,7 @@ init_daemon_domain(vendor_qtiaudiohalvendorextn)
+ binder_use(vendor_qtiaudiohalvendorextn)
+ 
+ allow vendor_qtiaudiohalvendorextn vendor_audioserver_service:service_manager { add find };
++
++# Allow dumpstate to collect service diagnostics.
++allow vendor_qtiaudiohalvendorextn dumpstate:fd use;
++allow vendor_qtiaudiohalvendorextn dumpstate:fifo_file write;

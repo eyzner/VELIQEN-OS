@@ -1,0 +1,11 @@
+diff --git a/gsi_product.mk b/gsi_product.mk
+index 1356511f8f5e6dee56f3734e7e64ccd8119b5a01..e9586e4fc1e6e4d34d82c12f48ab34755253846a 100644
+--- a/gsi_product.mk
++++ b/gsi_product.mk
+@@ -37,5 +37,5 @@ PRODUCT_PRODUCT_PROPERTIES += \
+ 
+ ifeq ($(LINEAGE_BUILD),)
+ PRODUCT_COPY_FILES += \
+-    device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml
++    $(if $(filter treble_arm64_bvN treble_arm64_bgN treble_arm64_bmN,$(TARGET_PRODUCT)),,device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml)
+ endif

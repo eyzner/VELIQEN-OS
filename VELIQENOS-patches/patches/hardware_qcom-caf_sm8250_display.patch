@@ -1,0 +1,40 @@
+diff --git a/gralloc/Android.bp b/gralloc/Android.bp
+index 509ec0bbc32de3dfee1e5733770ff20e0c477de1..49f8bb642b5acbb84eaefa0a434f05ae81a3e23d 100644
+--- a/gralloc/Android.bp
++++ b/gralloc/Android.bp
+@@ -31,6 +31,12 @@ cc_library_shared {
+     }) + select(soong_config_variable("qtidisplay", "target_no_raw10_custom_format"), {
+         "true": ["-DNO_RAW10_CUSTOM_FORMAT"],
+         default: [],
++    }) + select(soong_config_variable("qtidisplay", "target_uses_aligned_ycbcr_height"), {
++        "true": ["-DUSE_ALIGNED_YCBCR_HEIGHT"],
++        default: [],
++    }) + select(soong_config_variable("qtidisplay", "target_uses_aligned_ycrcb_height"), {
++        "true": ["-DUSE_ALIGNED_YCRCB_HEIGHT"],
++        default: [],
+     }) + select(soong_config_variable("qtidisplay", "target_uses_legacy_buffer_alignment"), {
+         "true": ["-DUSE_LEGACY_BUFFER_ALIGNMENT"],
+         default: [],
+diff --git a/gralloc/gr_utils.cpp b/gralloc/gr_utils.cpp
+index 38e8188f3eb281a47e0c0dfaed230bcb1ba8965d..41c3aeaf8d61b87eb36ab59a9009e96e4cf75e14 100644
+--- a/gralloc/gr_utils.cpp
++++ b/gralloc/gr_utils.cpp
+@@ -1133,11 +1133,18 @@ void GetAlignedWidthAndHeight(const BufferInfo &info, unsigned int *alignedw,
+   // Below should be only YUV family
+   switch (format) {
+     case HAL_PIXEL_FORMAT_YCrCb_420_SP:
++#ifdef USE_ALIGNED_YCRCB_HEIGHT
++      aligned_h = ALIGN(height, 32);
++      [[fallthrough]];
++#endif
+     case HAL_PIXEL_FORMAT_YCbCr_420_SP:
+       if (AdrenoMemInfo::GetInstance() == nullptr) {
+         return;
+       }
+       alignment = AdrenoMemInfo::GetInstance()->GetGpuPixelAlignment();
++#ifdef USE_ALIGNED_YCBCR_HEIGHT
++      aligned_h = ALIGN(height, 32);
++#endif
+       aligned_w = ALIGN(width, alignment);
+       break;
+     case HAL_PIXEL_FORMAT_YCrCb_420_SP_ADRENO:

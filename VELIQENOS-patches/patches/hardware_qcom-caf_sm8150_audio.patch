@@ -1,0 +1,37 @@
+diff --git a/hal/audio_extn/battery_listener.cpp b/hal/audio_extn/battery_listener.cpp
+index 604f81c26756c711259a70643bf9e33d8e9ea250..14be797d3816a3c1cbb8aeb1fea0a48f0e8a4f96 100644
+--- a/hal/audio_extn/battery_listener.cpp
++++ b/hal/audio_extn/battery_listener.cpp
+@@ -25,6 +25,10 @@
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++*
++* Changes from Qualcomm Technologies, Inc. are provided under the following license:
++* Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
++* SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
+ #define LOG_TAG "audio_hw::BatteryListener"
+ #include <log/log.h>
+@@ -165,7 +169,9 @@ BatteryListenerImpl::BatteryListenerImpl(cb_fn_t cb) :
+ 
+ BatteryListenerImpl::~BatteryListenerImpl()
+ {
+-    mThread->join();
++    if (mThread != NULL) {
++        mThread->join();
++    }
+ }
+ 
+ void BatteryListenerImpl::reset(){
+@@ -190,7 +196,9 @@ void BatteryListenerImpl::serviceDied(uint64_t cookie __unused,
+         ALOGI("health service died, reinit");
+         mDone = true;
+     }
+-    mThread->join();
++    if (mThread != NULL) {
++        mThread->join();
++    }
+     std::lock_guard<std::mutex> _l(mLock);
+     init();
+ }

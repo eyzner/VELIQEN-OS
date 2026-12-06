@@ -1,0 +1,1876 @@
+diff --git a/app/src/main/java/org/lineageos/canvas/ext/ImageAdjustments.kt b/app/src/main/java/org/lineageos/canvas/ext/ImageAdjustments.kt
+index cba84df6452040e94ffdcda92621ae0226bd38e1..5d9c9e21b50954d6592db24beacf3bef1739043f 100644
+--- a/app/src/main/java/org/lineageos/canvas/ext/ImageAdjustments.kt
++++ b/app/src/main/java/org/lineageos/canvas/ext/ImageAdjustments.kt
+@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.ImageBitmap
+ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+ import androidx.compose.ui.unit.Density
+ import androidx.compose.ui.unit.LayoutDirection
++import org.lineageos.canvas.models.FilterPreset
+ 
+ /**
+  * Adjusts brightness.
+@@ -20,15 +21,7 @@ import androidx.compose.ui.unit.LayoutDirection
+  */
+ fun brightnessColorFilter(value: Float): ColorFilter {
+     val offset = value.coerceIn(-1f, 1f) * 255f
+-    val matrix = ColorMatrix(
+-        floatArrayOf(
+-            1f, 0f, 0f, 0f, offset,
+-            0f, 1f, 0f, 0f, offset,
+-            0f, 0f, 1f, 0f, offset,
+-            0f, 0f, 0f, 1f, 0f
+-        )
+-    )
+-    return ColorFilter.colorMatrix(matrix)
++    return channelColorFilter(offset = offset)
+ }
+ 
+ /**
+@@ -38,18 +31,107 @@ fun brightnessColorFilter(value: Float): ColorFilter {
+ fun contrastColorFilter(value: Float): ColorFilter {
+     val scale = value.coerceIn(0f, 2f)
+     val offset = (1f - scale) * 128f
+-    val matrix = ColorMatrix(
+-        floatArrayOf(
+-            scale, 0f, 0f, 0f, offset,
+-            0f, scale, 0f, 0f, offset,
+-            0f, 0f, scale, 0f, offset,
++    return channelColorFilter(red = scale, green = scale, blue = scale, offset = offset)
++}
++
++/**
++ * Adjusts saturation.
++ * @param value Range [0f..2f]. 0f is pure grey, 1f is identity, 2f is full saturation.
++ */
++fun saturationColorFilter(value: Float): ColorFilter {
++    val saturation = value.coerceIn(0f, 2f)
++    return ColorFilter.colorMatrix(ColorMatrix(saturationMatrix(saturation)))
++}
++
++/**
++ * Adjusts warmth.
++ * @param value Range [-1f..1f]. -1f is cool, 0f is identity, 1f is red.
++ */
++fun warmthColorFilter(value: Float): ColorFilter {
++    val shift = value.coerceIn(-1f, 1f) * COLOR_BALANCE_STRENGTH
++    return channelColorFilter(red = 1f + shift, blue = 1f - shift)
++}
++
++/**
++ * Adjusts tint.
++ * @param value Range [-1f..1f]. -1f is green, 0f is identity, 1f is magenta.
++ */
++fun tintColorFilter(value: Float): ColorFilter {
++    val shift = value.coerceIn(-1f, 1f) * COLOR_BALANCE_STRENGTH
++    return channelColorFilter(
++        red = 1f + shift / 2f,
++        green = 1f - shift,
++        blue = 1f + shift / 2f,
++    )
++}
++
++private const val COLOR_BALANCE_STRENGTH = 0.3f
++
++/**
++ * Blends a preset's color matrix with identity.
++ * @param preset The filter preset to apply.
++ * @param amount Range [0f..1f]. 0f is identity, 1f is the full preset.
++ */
++fun presetColorFilter(preset: FilterPreset, amount: Float): ColorFilter {
++    val t = amount.coerceIn(0f, 1f)
++    val target = preset.matrix
++    val identity = ColorMatrix().values
++    return ColorFilter.colorMatrix(
++        ColorMatrix(FloatArray(20) { identity[it] + (target[it] - identity[it]) * t })
++    )
++}
++
++private val FilterPreset.matrix: FloatArray
++    get() = when (this) {
++        FilterPreset.PUNCH -> saturationMatrix(1.4f, contrast = 1.15f)
++        FilterPreset.VINTAGE -> floatArrayOf(
++            0.62f, 0.32f, 0.08f, 0f, 22f,
++            0.18f, 0.66f, 0.07f, 0f, 18f,
++            0.13f, 0.27f, 0.42f, 0f, 14f,
++            0f, 0f, 0f, 1f, 0f
++        )
++
++        FilterPreset.COOL -> floatArrayOf(
++            0.92f, 0.02f, 0.01f, 0f, 0f,
++            0.01f, 0.98f, 0.01f, 0f, 2f,
++            0.01f, 0.02f, 1.04f, 0f, 8f,
++            0f, 0f, 0f, 1f, 0f
++        )
++
++        FilterPreset.NOIR -> saturationMatrix(0f, contrast = 1.45f)
++        FilterPreset.FADE -> saturationMatrix(0.75f, contrast = 0.78f, lift = 24f)
++        FilterPreset.NEGATIVE -> floatArrayOf(
++            -1f, 0f, 0f, 0f, 255f,
++            0f, -1f, 0f, 0f, 255f,
++            0f, 0f, -1f, 0f, 255f,
+             0f, 0f, 0f, 1f, 0f
+         )
++    }
++
++/**
++ * Creates a saturation matrix using BT.601 luma weights, followed by contrast and lift.
++ * @param saturation 0f is greyscale, 1f preserves saturation, values above 1f increase it.
++ * @param contrast Contrast scale around 128f. 1f preserves contrast.
++ * @param lift Offset added equally to RGB channels in the [0f..255f] color space.
++ */
++private fun saturationMatrix(
++    saturation: Float,
++    contrast: Float = 1f,
++    lift: Float = 0f,
++): FloatArray {
++    val r = 0.299f * (1f - saturation) * contrast
++    val g = 0.587f * (1f - saturation) * contrast
++    val b = 0.114f * (1f - saturation) * contrast
++    val s = saturation * contrast
++    val offset = (1f - contrast) * 128f + lift
++    return floatArrayOf(
++        r + s, g, b, 0f, offset,
++        r, g + s, b, 0f, offset,
++        r, g, b + s, 0f, offset,
++        0f, 0f, 0f, 1f, 0f
+     )
+-    return ColorFilter.colorMatrix(matrix)
+ }
+ 
+-
+ /**
+  * Applies a sepia tone.
+  * @param value Range [0f..1f]. 0f is identity, 1f is full sepia tone.
+@@ -74,83 +156,55 @@ fun sepiaColorFilter(value: Float): ColorFilter {
+  * Desaturates colors to greyscale.
+  * @param value Range [0f..1f]. 0f is identity, 1f is full greyscale.
+  */
+-fun greyColorFilter(value: Float): ColorFilter {
+-    val t = value.coerceIn(0f, 1f)
+-    val inv = 1f - t
+-
+-    // ITU-R BT.601 luma weights (0.299 R, 0.587 G, 0.114 B) linearly interpolated with identity
+-    val r = 0.299f * t
+-    val g = 0.587f * t
+-    val b = 0.114f * t
++fun greyColorFilter(value: Float) =
++    saturationColorFilter(1f - value.coerceIn(0f, 1f))
+ 
+-    val matrix = ColorMatrix(
++/**
++ * Scales RGB channels independently, then adds a shared offset.
++ * @param red Red channel scale. 1f is identity.
++ * @param green Green channel scale. 1f is identity.
++ * @param blue Blue channel scale. 1f is identity.
++ * @param offset Offset added to each RGB channel in the [0f..255f] color space.
++ */
++private fun channelColorFilter(
++    red: Float = 1f,
++    green: Float = 1f,
++    blue: Float = 1f,
++    offset: Float = 0f,
++) = ColorFilter.colorMatrix(
++    ColorMatrix(
+         floatArrayOf(
+-            inv + r, g, b, 0f, 0f,
+-            r, inv + g, b, 0f, 0f,
+-            r, g, inv + b, 0f, 0f,
++            red, 0f, 0f, 0f, offset,
++            0f, green, 0f, 0f, offset,
++            0f, 0f, blue, 0f, offset,
+             0f, 0f, 0f, 1f, 0f
+         )
+     )
+-    return ColorFilter.colorMatrix(matrix)
+-}
++)
+ 
+-fun ImageBitmap.adjustBrightness(value: Float): ImageBitmap {
+-    if (value == 0f) return this
+-
+-    val output = ImageBitmap(
+-        width = width,
+-        height = height,
+-        config = config,
+-        hasAlpha = hasAlpha,
+-        colorSpace = colorSpace,
+-    )
++fun ImageBitmap.adjustBrightness(value: Float) =
++    if (value == 0f) this else applyColorFilter(brightnessColorFilter(value))
+ 
+-    CanvasDrawScope().draw(
+-        density = Density(1f),
+-        layoutDirection = LayoutDirection.Ltr,
+-        canvas = Canvas(output),
+-        size = Size(width.toFloat(), height.toFloat()),
+-    ) {
+-        drawImage(
+-            image = this@adjustBrightness,
+-            colorFilter = brightnessColorFilter(value),
+-        )
+-    }
+-
+-    return output
+-}
++fun ImageBitmap.adjustContrast(value: Float) =
++    if (value == 1f) this else applyColorFilter(contrastColorFilter(value))
+ 
+-fun ImageBitmap.adjustContrast(value: Float): ImageBitmap {
+-    if (value == 1f) return this
++fun ImageBitmap.applySepia(amount: Float) =
++    if (amount == 0f) this else applyColorFilter(sepiaColorFilter(amount))
+ 
+-    val output = ImageBitmap(
+-        width = width,
+-        height = height,
+-        config = config,
+-        hasAlpha = hasAlpha,
+-        colorSpace = colorSpace,
+-    )
++fun ImageBitmap.applyGrey(saturation: Float) =
++    if (saturation == 1f) this else applyColorFilter(greyColorFilter(saturation))
+ 
+-    CanvasDrawScope().draw(
+-        density = Density(1f),
+-        layoutDirection = LayoutDirection.Ltr,
+-        canvas = Canvas(output),
+-        size = Size(width.toFloat(), height.toFloat()),
+-    ) {
+-        drawImage(
+-            image = this@adjustContrast,
+-            colorFilter = contrastColorFilter(value),
+-        )
+-    }
++fun ImageBitmap.adjustSaturation(value: Float) =
++    if (value == 1f) this else applyColorFilter(saturationColorFilter(value))
+ 
+-    return output
+-}
++fun ImageBitmap.adjustWarmth(value: Float) =
++    if (value == 0f) this else applyColorFilter(warmthColorFilter(value))
+ 
+-fun ImageBitmap.applySepia(amount: Float): ImageBitmap =
+-    if (amount == 0f) this else applyColorFilter(sepiaColorFilter(amount))
++fun ImageBitmap.adjustTint(value: Float) =
++    if (value == 0f) this else applyColorFilter(tintColorFilter(value))
+ 
+-fun ImageBitmap.applyGrey(saturation: Float): ImageBitmap =
+-    if (saturation == 1f) this else applyColorFilter(greyColorFilter(saturation))
++fun ImageBitmap.applyPreset(preset: FilterPreset, amount: Float) =
++    if (amount == 0f) this else applyColorFilter(presetColorFilter(preset, amount))
+ 
+ private fun ImageBitmap.applyColorFilter(colorFilter: ColorFilter): ImageBitmap {
+     val output = ImageBitmap(
+diff --git a/app/src/main/java/org/lineageos/canvas/ext/ImageBitmap.kt b/app/src/main/java/org/lineageos/canvas/ext/ImageBitmap.kt
+index 6706da86fad4990610ad66295652d768074f0259..a89b0bba0777748f78146f248cf5a2a50442fa25 100644
+--- a/app/src/main/java/org/lineageos/canvas/ext/ImageBitmap.kt
++++ b/app/src/main/java/org/lineageos/canvas/ext/ImageBitmap.kt
+@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Canvas
+ import androidx.compose.ui.graphics.ImageBitmap
+ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+ import androidx.compose.ui.graphics.drawscope.rotate
++import androidx.compose.ui.graphics.drawscope.scale
+ import androidx.compose.ui.unit.Density
+ import androidx.compose.ui.unit.IntSize
+ import androidx.compose.ui.unit.LayoutDirection
+@@ -59,3 +60,32 @@ fun ImageBitmap.rotateBy(rotationStep: RotationStep): ImageBitmap {
+ 
+     return result
+ }
++
++fun ImageBitmap.mirror(horizontal: Boolean, vertical: Boolean): ImageBitmap {
++    if (!horizontal && !vertical) return this
++
++    val result = ImageBitmap(
++        width = width,
++        height = height,
++        config = config,
++        hasAlpha = hasAlpha,
++        colorSpace = colorSpace,
++    )
++
++    CanvasDrawScope().draw(
++        density = Density(1f),
++        layoutDirection = LayoutDirection.Ltr,
++        canvas = Canvas(result),
++        size = Size(width.toFloat(), height.toFloat()),
++    ) {
++        scale(
++            scaleX = if (horizontal) -1f else 1f,
++            scaleY = if (vertical) -1f else 1f,
++            pivot = Offset(width / 2f, height / 2f),
++        ) {
++            drawImage(this@mirror)
++        }
++    }
++
++    return result
++}
+diff --git a/app/src/main/java/org/lineageos/canvas/models/Action.kt b/app/src/main/java/org/lineageos/canvas/models/Action.kt
+index ad7cc38192fb573bc8c3a49c7d1fccf02321911e..6b2dea8be63729afa3a586e5ae95fc00f65577ef 100644
+--- a/app/src/main/java/org/lineageos/canvas/models/Action.kt
++++ b/app/src/main/java/org/lineageos/canvas/models/Action.kt
+@@ -33,6 +33,27 @@ sealed interface Action {
+          */
+         data class Contrast(val value: Float) : Adjustment
+ 
++        /**
++         * Adjust the saturation of the image.
++         *
++         * @param value The saturation value
++         */
++        data class Saturation(val value: Float) : Adjustment
++
++        /**
++         * Adjust the warmth of the image.
++         *
++         * @param value The warmth value
++         */
++        data class Warmth(val value: Float) : Adjustment
++
++        /**
++         * Adjust the tint of the image.
++         *
++         * @param value The tint value
++         */
++        data class Tint(val value: Float) : Adjustment
++
+         /**
+          * Apply the sepia color matrix.
+          *
+@@ -46,6 +67,13 @@ sealed interface Action {
+          * @param saturation 0 is fully grey; 1 keeps the original colors.
+          */
+         data class Grey(val saturation: Float) : Adjustment
++
++        /**
++         * Apply a preset color matrix.
++         *
++         * @param preset The preset to apply.
++         */
++        data class Preset(val preset: FilterPreset, val amount: Float) : Adjustment
+     }
+ 
+     /**
+@@ -61,6 +89,11 @@ sealed interface Action {
+          * Rotate the current image.
+          */
+         data class Rotation(val rotation: RotationStep) : Transformation
++
++        /**
++         * Mirrors the current image horizontally or vertically.
++         */
++        data class Mirror(val horizontal: Boolean, val vertical: Boolean) : Transformation
+     }
+ 
+     sealed interface Drawing : Action {
+@@ -122,18 +155,4 @@ enum class RotationStep(val degrees: Float) {
+     ROT_90(90f),
+     ROT_180(180f),
+     ROT_270(270f);
+-
+-    fun clockwise() = when (this) {
+-        ROT_0 -> ROT_90
+-        ROT_90 -> ROT_180
+-        ROT_180 -> ROT_270
+-        ROT_270 -> ROT_0
+-    }
+-
+-    fun counterClockwise() = when (this) {
+-        ROT_0 -> ROT_270
+-        ROT_90 -> ROT_0
+-        ROT_180 -> ROT_90
+-        ROT_270 -> ROT_180
+-    }
+ }
+diff --git a/app/src/main/java/org/lineageos/canvas/models/EditMode.kt b/app/src/main/java/org/lineageos/canvas/models/EditMode.kt
+index 06f07c4a0de7f27c22089641662d78ff5bddda50..66542c85bc1b0e3ca229cb12efbafe52aab17738 100644
+--- a/app/src/main/java/org/lineageos/canvas/models/EditMode.kt
++++ b/app/src/main/java/org/lineageos/canvas/models/EditMode.kt
+@@ -5,6 +5,21 @@
+ 
+ package org.lineageos.canvas.models
+ 
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.BrightnessMedium
++import androidx.compose.material.icons.filled.Contrast
++import androidx.compose.material.icons.filled.Crop
++import androidx.compose.material.icons.filled.CropRotate
++import androidx.compose.material.icons.filled.Filter
++import androidx.compose.material.icons.filled.InvertColors
++import androidx.compose.material.icons.filled.Palette
++import androidx.compose.material.icons.filled.TextFields
++import androidx.compose.material.icons.filled.Thermostat
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.res.vectorResource
++import org.lineageos.canvas.R
++
+ /**
+  * UI edit mode.
+  */
+@@ -44,11 +59,57 @@ enum class EditMode(val category: Category) {
+      */
+     CONTRAST(Category.ADJUSTMENTS),
+ 
++    /**
++     * Saturation adjustment.
++     */
++    SATURATION(Category.ADJUSTMENTS),
++
++    /**
++     * Warmth adjustment.
++     */
++    WARMTH(Category.ADJUSTMENTS),
++
++    /**
++     * Tint adjustment.
++     */
++    TINT(Category.ADJUSTMENTS),
++
+     /**
+      * Image filters.
+      */
+     FILTERS(Category.ADJUSTMENTS);
+ 
++    val titleResId: Int
++        get() = when (this) {
++            CROP -> R.string.edit_mode_crop
++            ROTATION -> R.string.edit_mode_rotation
++            MARKER -> R.string.edit_mode_marker
++            HIGHLIGHTER -> R.string.edit_mode_highlighter
++            TEXT -> R.string.edit_mode_text
++            BRIGHTNESS -> R.string.edit_mode_brightness
++            CONTRAST -> R.string.edit_mode_contrast
++            SATURATION -> R.string.edit_mode_saturation
++            WARMTH -> R.string.edit_mode_warmth
++            TINT -> R.string.edit_mode_tint
++            FILTERS -> R.string.edit_mode_filters
++        }
++
++    val icon: ImageVector
++        @Composable
++        get() = when (this) {
++            CROP -> Icons.Filled.Crop
++            ROTATION -> Icons.Filled.CropRotate
++            MARKER -> ImageVector.vectorResource(R.drawable.ic_ink_pen)
++            HIGHLIGHTER -> ImageVector.vectorResource(R.drawable.ic_ink_highlighter)
++            TEXT -> Icons.Filled.TextFields
++            BRIGHTNESS -> Icons.Filled.BrightnessMedium
++            CONTRAST -> Icons.Filled.Contrast
++            SATURATION -> Icons.Filled.InvertColors
++            WARMTH -> Icons.Filled.Thermostat
++            TINT -> Icons.Filled.Palette
++            FILTERS -> Icons.Filled.Filter
++        }
++
+     companion object {
+         private val groupedByCategory = entries.groupBy(EditMode::category)
+ 
+diff --git a/app/src/main/java/org/lineageos/canvas/models/FilterPreset.kt b/app/src/main/java/org/lineageos/canvas/models/FilterPreset.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..73d4e4d17ed74660bf1ed5fad9188d15e0f5b018
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/canvas/models/FilterPreset.kt
+@@ -0,0 +1,29 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.canvas.models
++
++import androidx.annotation.StringRes
++import org.lineageos.canvas.R
++
++enum class FilterPreset {
++    PUNCH,
++    VINTAGE,
++    COOL,
++    NOIR,
++    FADE,
++    NEGATIVE;
++
++    @get:StringRes
++    val titleResId: Int
++        get() = when (this) {
++            PUNCH -> R.string.filter_punch
++            VINTAGE -> R.string.filter_vintage
++            COOL -> R.string.filter_cool
++            NOIR -> R.string.filter_noir
++            FADE -> R.string.filter_fade
++            NEGATIVE -> R.string.filter_negative
++        }
++}
+diff --git a/app/src/main/java/org/lineageos/canvas/models/HistoryList.kt b/app/src/main/java/org/lineageos/canvas/models/HistoryList.kt
+index b7f0fb4914fdbf6ee67d85a70d72bbc4c2120551..79427b49e5879088c4b48300cb633ef38fc97c93 100644
+--- a/app/src/main/java/org/lineageos/canvas/models/HistoryList.kt
++++ b/app/src/main/java/org/lineageos/canvas/models/HistoryList.kt
+@@ -111,6 +111,15 @@ class HistoryList<E>(collection: Collection<E>) {
+         canRedo
+     }
+ 
++    fun goTo(index: Int) = transaction {
++        require(index in -1..allElements.lastIndex) { "Invalid history index: $index" }
++
++        val changed = currentIndex.value != index
++        currentIndex.value = index
++
++        changed
++    }
++
+     /**
+      * Remove all elements from the history.
+      */
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/CanvasApp.kt b/app/src/main/java/org/lineageos/canvas/ui/CanvasApp.kt
+index 62c80f46663f62cfff4586ae844853ec2228acac..c10c4d298ac3d589112f8fdb2d0ffc91665c74d8 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/CanvasApp.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/CanvasApp.kt
+@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
+ import org.lineageos.canvas.models.EditMode
+ import org.lineageos.canvas.ui.composables.CanvasTopAppBar
++import org.lineageos.canvas.ui.composables.HistorySheet
+ import org.lineageos.canvas.ui.navigation.CanvasNavDisplay
+ import org.lineageos.canvas.ui.navigation.Screen
+ import org.lineageos.canvas.viewmodels.EditViewModel
+@@ -41,6 +42,9 @@ fun CanvasApp(
+     val canUndo by editViewModel.canUndo.collectAsState()
+     val canRedo by editViewModel.canRedo.collectAsState()
+ 
++    val history by editViewModel.currentSnapshot.collectAsState()
++    var showHistory by remember { mutableStateOf(false) }
++
+     val cropRect by editViewModel.cropRect.collectAsState()
+ 
+     val adjustedBitmapWithActions by editViewModel.adjustedBitmapWithActions.collectAsState()
+@@ -63,6 +67,8 @@ fun CanvasApp(
+                         onSave = onSave,
+                         onSaveAs = onSaveAs,
+                         onShare = onShare,
++                        hasHistory = history.allElements.isNotEmpty(),
++                        onShowHistory = { showHistory = true },
+                     )
+                 },
+             ) { innerPadding ->
+@@ -84,6 +90,14 @@ fun CanvasApp(
+                         .consumeWindowInsets(innerPadding),
+                 )
+             }
++
++            if (showHistory) {
++                HistorySheet(
++                    history = history,
++                    onGoTo = editViewModel::goToHistory,
++                    onDismissRequest = { showHistory = false },
++                )
++            }
+         }
+     }
+ }
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasBottomBar.kt b/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasBottomBar.kt
+index 31e2eb6c677f612d88f2d9efb82e8ef03336c10d..4e4e4913a500150160e317e4999385085b19c2f1 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasBottomBar.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasBottomBar.kt
+@@ -23,16 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.filled.Redo
+ import androidx.compose.material.icons.automirrored.filled.Undo
+-import androidx.compose.material.icons.filled.BrightnessMedium
+ import androidx.compose.material.icons.filled.Check
+ import androidx.compose.material.icons.filled.Close
+-import androidx.compose.material.icons.filled.Contrast
+-import androidx.compose.material.icons.filled.Crop
+-import androidx.compose.material.icons.filled.CropRotate
+ import androidx.compose.material.icons.filled.Draw
+ import androidx.compose.material.icons.filled.Exposure
+-import androidx.compose.material.icons.filled.Filter
+-import androidx.compose.material.icons.filled.TextFields
+ import androidx.compose.material.icons.filled.Transform
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.FloatingActionButton
+@@ -45,7 +39,6 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.res.stringResource
+-import androidx.compose.ui.res.vectorResource
+ import androidx.compose.ui.unit.dp
+ import org.lineageos.canvas.R
+ import org.lineageos.canvas.models.EditMode
+@@ -244,7 +237,7 @@ private fun CategoryToolbar(
+  * Undo/redo button.
+  */
+ @Composable
+-private fun ActionButton(
++internal fun ActionButton(
+     canDo: Boolean,
+     onDo: () -> Unit,
+     imageVector: ImageVector,
+@@ -308,34 +301,14 @@ fun EditModeButton(
+     onEditModeSelected: (EditMode) -> Unit,
+     modifier: Modifier = Modifier,
+ ) {
+-    val description = stringResource(
+-        when (editMode) {
+-            EditMode.CROP -> R.string.edit_mode_crop
+-            EditMode.ROTATION -> R.string.edit_mode_rotation
+-            EditMode.MARKER -> R.string.edit_mode_marker
+-            EditMode.HIGHLIGHTER -> R.string.edit_mode_highlighter
+-            EditMode.TEXT -> R.string.edit_mode_text
+-            EditMode.BRIGHTNESS -> R.string.edit_mode_brightness
+-            EditMode.CONTRAST -> R.string.edit_mode_contrast
+-            EditMode.FILTERS -> R.string.edit_mode_filters
+-        }
+-    )
++    val description = stringResource(editMode.titleResId)
+     ToolbarTooltip(description) {
+         IconButton(
+             onClick = { onEditModeSelected(editMode) },
+             modifier = modifier,
+         ) {
+             Icon(
+-                imageVector = when (editMode) {
+-                    EditMode.CROP -> Icons.Filled.Crop
+-                    EditMode.ROTATION -> Icons.Filled.CropRotate
+-                    EditMode.MARKER -> ImageVector.vectorResource(R.drawable.ic_ink_pen)
+-                    EditMode.HIGHLIGHTER -> ImageVector.vectorResource(R.drawable.ic_ink_highlighter)
+-                    EditMode.TEXT -> Icons.Filled.TextFields
+-                    EditMode.BRIGHTNESS -> Icons.Filled.BrightnessMedium
+-                    EditMode.CONTRAST -> Icons.Filled.Contrast
+-                    EditMode.FILTERS -> Icons.Filled.Filter
+-                },
++                imageVector = editMode.icon,
+                 contentDescription = description,
+             )
+         }
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasTopAppBar.kt b/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasTopAppBar.kt
+index d6f21549fd3c084d36b02a1f2f58c699eaee8358..fc4c1d94b97cce3c13d9959110a43b5c4266a3e1 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasTopAppBar.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/composables/CanvasTopAppBar.kt
+@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.History
+ import androidx.compose.material.icons.filled.KeyboardArrowDown
+ import androidx.compose.material.icons.filled.Save
+ import androidx.compose.material.icons.filled.Share
+@@ -23,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
++import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.SplitButtonDefaults
+ import androidx.compose.material3.SplitButtonLayout
+ import androidx.compose.material3.Text
+@@ -42,7 +44,6 @@ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.semantics.stateDescription
+ import org.lineageos.canvas.R
+-import org.lineageos.canvas.models.EditMode
+ import org.lineageos.canvas.ui.navigation.Screen
+ 
+ @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@@ -55,6 +56,8 @@ fun CanvasTopAppBar(
+     onSave: () -> Unit,
+     onSaveAs: () -> Unit,
+     onShare: () -> Unit,
++    hasHistory: Boolean,
++    onShowHistory: () -> Unit,
+     modifier: Modifier = Modifier,
+ ) {
+     TopAppBar(
+@@ -62,16 +65,7 @@ fun CanvasTopAppBar(
+             when (currentScreen) {
+                 is Screen.Home -> null
+ 
+-                is Screen.Edit -> when (currentScreen.editMode) {
+-                    EditMode.CROP -> R.string.edit_mode_crop
+-                    EditMode.ROTATION -> R.string.edit_mode_rotation
+-                    EditMode.MARKER -> R.string.edit_mode_marker
+-                    EditMode.HIGHLIGHTER -> R.string.edit_mode_highlighter
+-                    EditMode.TEXT -> R.string.edit_mode_text
+-                    EditMode.BRIGHTNESS -> R.string.edit_mode_brightness
+-                    EditMode.CONTRAST -> R.string.edit_mode_contrast
+-                    EditMode.FILTERS -> R.string.edit_mode_filters
+-                }
++                is Screen.Edit -> currentScreen.editMode.titleResId
+             }?.let {
+                 Text(text = stringResource(it))
+             }
+@@ -93,6 +87,19 @@ fun CanvasTopAppBar(
+         actions = {
+             when (currentScreen) {
+                 is Screen.Home -> {
++                    val historyDescription = stringResource(R.string.history)
++                    ToolbarTooltip(historyDescription, TooltipAnchorPosition.Below) {
++                        IconButton(
++                            onClick = onShowHistory,
++                            enabled = hasHistory,
++                        ) {
++                            Icon(
++                                imageVector = Icons.Filled.History,
++                                contentDescription = historyDescription,
++                            )
++                        }
++                    }
++
+                     Box {
+                         var checked by remember { mutableStateOf(false) }
+ 
+@@ -198,11 +205,11 @@ fun CanvasTopAppBar(
+                 else -> {}
+             }
+         },
+-        colors = TopAppBarDefaults.topAppBarColors().copy(
++        colors = TopAppBarDefaults.topAppBarColors(
+             containerColor = Color.Transparent,
+-            navigationIconContentColor = Color.White,
+-            titleContentColor = Color.White,
+-            actionIconContentColor = Color.White,
++            navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
++            titleContentColor = MaterialTheme.colorScheme.onBackground,
++            actionIconContentColor = MaterialTheme.colorScheme.onBackground,
+         ),
+     )
+ }
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/composables/HistorySheet.kt b/app/src/main/java/org/lineageos/canvas/ui/composables/HistorySheet.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..52655d43b12f3d1ea8cd1563a12bd5fc19bdbef9
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/canvas/ui/composables/HistorySheet.kt
+@@ -0,0 +1,187 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.canvas.ui.composables
++
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.itemsIndexed
++import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.AutoFixNormal
++import androidx.compose.material.icons.filled.Image
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
++import androidx.compose.material3.Icon
++import androidx.compose.material3.ListItemDefaults
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.ModalBottomSheet
++import androidx.compose.material3.SegmentedListItem
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.dp
++import org.lineageos.canvas.R
++import org.lineageos.canvas.models.Action
++import org.lineageos.canvas.models.EditMode
++import org.lineageos.canvas.models.HistoryList
++
++@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
++@Composable
++fun HistorySheet(
++    history: HistoryList.Snapshot<Action>,
++    onGoTo: (Int) -> Unit,
++    onDismissRequest: () -> Unit,
++) {
++    val count = history.allElements.size + 1
++    val listState = rememberLazyListState(
++        initialFirstVisibleItemIndex = history.currentIndex + 1,
++    )
++
++    ModalBottomSheet(onDismissRequest = onDismissRequest) {
++        Text(
++            text = stringResource(R.string.history),
++            style = MaterialTheme.typography.titleLarge,
++            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
++        )
++
++        LazyColumn(
++            state = listState,
++            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
++            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
++        ) {
++            item {
++                HistoryItem(
++                    index = 0,
++                    count = count,
++                    icon = Icons.Filled.Image,
++                    title = stringResource(R.string.history_original),
++                    detail = null,
++                    isCurrent = history.currentIndex == -1,
++                    isReverted = false,
++                    onClick = { onGoTo(-1) },
++                )
++            }
++
++            itemsIndexed(history.allElements) { index, action ->
++                HistoryItem(
++                    index = index + 1,
++                    count = count,
++                    icon = action.icon,
++                    title = stringResource(action.titleResId),
++                    detail = action.detail(),
++                    isCurrent = index == history.currentIndex,
++                    isReverted = index > history.currentIndex,
++                    onClick = { onGoTo(index) },
++                )
++            }
++        }
++    }
++}
++
++@OptIn(ExperimentalMaterial3ExpressiveApi::class)
++@Composable
++private fun HistoryItem(
++    index: Int,
++    count: Int,
++    icon: ImageVector,
++    title: String,
++    detail: String?,
++    isCurrent: Boolean,
++    isReverted: Boolean,
++    onClick: () -> Unit,
++) {
++    SegmentedListItem(
++        selected = isCurrent,
++        onClick = onClick,
++        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
++        leadingContent = { Icon(imageVector = icon, contentDescription = null) },
++        supportingContent = detail?.let { { Text(it) } },
++        colors = if (isReverted) {
++            val variant = MaterialTheme.colorScheme.onSurfaceVariant
++            ListItemDefaults.segmentedColors(
++                contentColor = variant,
++                leadingContentColor = variant,
++                supportingContentColor = variant,
++            )
++        } else {
++            ListItemDefaults.segmentedColors()
++        },
++    ) {
++        Text(title)
++    }
++}
++
++private val Action.editMode: EditMode?
++    get() = when (this) {
++        is Action.Adjustment.Brightness -> EditMode.BRIGHTNESS
++        is Action.Adjustment.Contrast -> EditMode.CONTRAST
++        is Action.Adjustment.Saturation -> EditMode.SATURATION
++        is Action.Adjustment.Warmth -> EditMode.WARMTH
++        is Action.Adjustment.Tint -> EditMode.TINT
++        is Action.Adjustment.Grey -> EditMode.FILTERS
++        is Action.Adjustment.Sepia -> EditMode.FILTERS
++        is Action.Adjustment.Preset -> EditMode.FILTERS
++        is Action.Transformation.Crop -> EditMode.CROP
++        is Action.Transformation.Rotation -> EditMode.ROTATION
++        is Action.Transformation.Mirror -> EditMode.ROTATION
++        is Action.Drawing.Marker -> EditMode.MARKER
++        is Action.Drawing.Highlighter -> EditMode.HIGHLIGHTER
++        is Action.Drawing.Text -> EditMode.TEXT
++        is Action.Drawing.Eraser -> null
++    }
++
++private val Action.icon: ImageVector
++    @Composable
++    get() = editMode?.icon ?: Icons.Filled.AutoFixNormal
++
++private val Action.titleResId: Int
++    get() = when (this) {
++        is Action.Adjustment.Grey -> R.string.filter_grey
++        is Action.Adjustment.Sepia -> R.string.filter_sepia
++        is Action.Adjustment.Preset -> preset.titleResId
++        is Action.Drawing.Eraser -> R.string.history_eraser
++        else -> editMode?.titleResId ?: error("No title for $this")
++    }
++
++@Composable
++private fun Action.detail(): String? = when (this) {
++    is Action.Adjustment.Brightness -> stringResource(R.string.adjustment_percent, value * 100)
++    is Action.Adjustment.Contrast -> stringResource(R.string.adjustment_percent, value * 100)
++    is Action.Adjustment.Saturation -> stringResource(R.string.adjustment_percent, value * 100)
++    is Action.Adjustment.Warmth -> stringResource(R.string.adjustment_percent, value * 100)
++    is Action.Adjustment.Tint -> stringResource(R.string.adjustment_percent, value * 100)
++    is Action.Adjustment.Grey -> stringResource(
++        R.string.adjustment_percent, (1f - saturation) * 100
++    )
++
++    is Action.Adjustment.Sepia -> stringResource(R.string.adjustment_percent, amount * 100)
++    is Action.Adjustment.Preset -> stringResource(R.string.adjustment_percent, amount * 100)
++    is Action.Transformation.Crop -> stringResource(
++        R.string.history_crop_size, rect.width, rect.height
++    )
++
++    is Action.Transformation.Rotation -> stringResource(
++        R.string.history_rotation_degrees, rotation.degrees.toInt()
++    )
++
++    is Action.Transformation.Mirror -> stringResource(
++        when {
++            horizontal && vertical -> R.string.history_mirror_both
++            horizontal -> R.string.history_mirror_horizontal
++            vertical -> R.string.history_mirror_vertical
++            else -> R.string.history_mirror
++        }
++    )
++
++    is Action.Drawing.Text -> text
++    is Action.Drawing.Marker,
++    is Action.Drawing.Highlighter,
++    is Action.Drawing.Eraser -> null
++}
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/navigation/CanvasNavDisplay.kt b/app/src/main/java/org/lineageos/canvas/ui/navigation/CanvasNavDisplay.kt
+index 29e2b98532b810327edc23b6cb22a58ffbdf5ebb..93c91c3f4f97577d6e3a7a54cf601cf660a13614 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/navigation/CanvasNavDisplay.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/navigation/CanvasNavDisplay.kt
+@@ -15,13 +15,18 @@ import androidx.compose.ui.graphics.ImageBitmap
+ import androidx.compose.ui.unit.IntRect
+ import androidx.navigation3.runtime.entryProvider
+ import androidx.navigation3.ui.NavDisplay
++import org.lineageos.canvas.R
++import org.lineageos.canvas.ext.brightnessColorFilter
++import org.lineageos.canvas.ext.contrastColorFilter
++import org.lineageos.canvas.ext.saturationColorFilter
++import org.lineageos.canvas.ext.tintColorFilter
++import org.lineageos.canvas.ext.warmthColorFilter
+ import org.lineageos.canvas.models.Action
+ import org.lineageos.canvas.models.EditMode
+ import org.lineageos.canvas.ui.LocalSharedTransitionScope
+ import org.lineageos.canvas.ui.screens.HomeScreen
+ import org.lineageos.canvas.ui.screens.CropScreen
+-import org.lineageos.canvas.ui.screens.BrightnessScreen
+-import org.lineageos.canvas.ui.screens.ContrastScreen
++import org.lineageos.canvas.ui.screens.ImageAdjustmentScreen
+ import org.lineageos.canvas.ui.screens.FiltersScreen
+ import org.lineageos.canvas.ui.screens.HighlighterScreen
+ import org.lineageos.canvas.ui.screens.MarkerScreen
+@@ -75,8 +80,8 @@ fun CanvasNavDisplay(
+                 EditMode.ROTATION -> RotationScreen(
+                     imageBitmap = bitmapWithOverlayActions,
+                     cropRect = cropRect,
+-                    onConfirm = { action ->
+-                        action?.let(onAddAction)
++                    onConfirm = { actions ->
++                        actions.forEach(onAddAction)
+                         navigationBackStack.removeLastOrNull()
+                     },
+                     onCancel = navigationBackStack::removeLastOrNull,
+@@ -101,9 +106,59 @@ fun CanvasNavDisplay(
+                     onCancel = navigationBackStack::removeLastOrNull,
+                 )
+ 
+-                EditMode.BRIGHTNESS -> BrightnessScreen(
++                EditMode.BRIGHTNESS -> ImageAdjustmentScreen(
++                    imageBitmap = bitmapWithOverlayActions,
++                    cropRect = cropRect,
++                    label = R.string.edit_mode_brightness,
++                    valueRange = -1f..1f,
++                    neutralValue = 0f,
++                    colorFilter = ::brightnessColorFilter,
++                    toAction = Action.Adjustment::Brightness,
++                    onConfirm = { action ->
++                        action?.let(onAddAction)
++                        navigationBackStack.removeLastOrNull()
++                    },
++                    onCancel = navigationBackStack::removeLastOrNull,
++                )
++
++                EditMode.CONTRAST -> ImageAdjustmentScreen(
++                    imageBitmap = bitmapWithOverlayActions,
++                    cropRect = cropRect,
++                    label = R.string.edit_mode_contrast,
++                    valueRange = 0f..2f,
++                    neutralValue = 1f,
++                    colorFilter = ::contrastColorFilter,
++                    toAction = Action.Adjustment::Contrast,
++                    onConfirm = { action ->
++                        action?.let(onAddAction)
++                        navigationBackStack.removeLastOrNull()
++                    },
++                    onCancel = navigationBackStack::removeLastOrNull,
++                )
++
++                EditMode.SATURATION -> ImageAdjustmentScreen(
++                    imageBitmap = bitmapWithOverlayActions,
++                    cropRect = cropRect,
++                    label = R.string.edit_mode_saturation,
++                    valueRange = 0f..2f,
++                    neutralValue = 1f,
++                    colorFilter = ::saturationColorFilter,
++                    toAction = Action.Adjustment::Saturation,
++                    onConfirm = { action ->
++                        action?.let(onAddAction)
++                        navigationBackStack.removeLastOrNull()
++                    },
++                    onCancel = navigationBackStack::removeLastOrNull,
++                )
++
++                EditMode.WARMTH -> ImageAdjustmentScreen(
+                     imageBitmap = bitmapWithOverlayActions,
+                     cropRect = cropRect,
++                    label = R.string.edit_mode_warmth,
++                    valueRange = -1f..1f,
++                    neutralValue = 0f,
++                    colorFilter = ::warmthColorFilter,
++                    toAction = Action.Adjustment::Warmth,
+                     onConfirm = { action ->
+                         action?.let(onAddAction)
+                         navigationBackStack.removeLastOrNull()
+@@ -111,9 +166,14 @@ fun CanvasNavDisplay(
+                     onCancel = navigationBackStack::removeLastOrNull,
+                 )
+ 
+-                EditMode.CONTRAST -> ContrastScreen(
++                EditMode.TINT -> ImageAdjustmentScreen(
+                     imageBitmap = bitmapWithOverlayActions,
+                     cropRect = cropRect,
++                    label = R.string.edit_mode_tint,
++                    valueRange = -1f..1f,
++                    neutralValue = 0f,
++                    colorFilter = ::tintColorFilter,
++                    toAction = Action.Adjustment::Tint,
+                     onConfirm = { action ->
+                         action?.let(onAddAction)
+                         navigationBackStack.removeLastOrNull()
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/screens/ContrastScreen.kt b/app/src/main/java/org/lineageos/canvas/ui/screens/ContrastScreen.kt
+deleted file mode 100644
+index c01cef6afb61da39fc706b0339e558d7325a6617..0000000000000000000000000000000000000000
+--- a/app/src/main/java/org/lineageos/canvas/ui/screens/ContrastScreen.kt
++++ /dev/null
+@@ -1,65 +0,0 @@
+-/*
+- * SPDX-FileCopyrightText: The LineageOS Project
+- * SPDX-License-Identifier: Apache-2.0
+- */
+-
+-package org.lineageos.canvas.ui.screens
+-
+-import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.fillMaxSize
+-import androidx.compose.foundation.layout.fillMaxWidth
+-import androidx.compose.foundation.layout.padding
+-import androidx.compose.runtime.Composable
+-import androidx.compose.runtime.getValue
+-import androidx.compose.runtime.mutableFloatStateOf
+-import androidx.compose.runtime.remember
+-import androidx.compose.runtime.setValue
+-import androidx.compose.ui.Modifier
+-import androidx.compose.ui.graphics.ImageBitmap
+-import androidx.compose.ui.unit.IntRect
+-import androidx.compose.ui.unit.dp
+-import org.lineageos.canvas.R
+-import org.lineageos.canvas.ext.contrastColorFilter
+-import org.lineageos.canvas.models.Action
+-import org.lineageos.canvas.ui.composables.AdjustmentControls
+-import org.lineageos.canvas.ui.composables.CanvasImage
+-import org.lineageos.canvas.ui.composables.CanvasBottomBar
+-
+-@Composable
+-fun ContrastScreen(
+-    imageBitmap: ImageBitmap,
+-    cropRect: IntRect?,
+-    onConfirm: (Action.Adjustment.Contrast?) -> Unit,
+-    onCancel: () -> Unit,
+-) {
+-    var contrast by remember { mutableFloatStateOf(1f) }
+-
+-    Column(modifier = Modifier.fillMaxSize()) {
+-        CanvasImage(
+-            imageBitmap = imageBitmap,
+-            cropRect = cropRect,
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .weight(1f)
+-                .padding(16.dp),
+-            colorFilter = remember(contrast) { contrastColorFilter(contrast) },
+-        )
+-
+-        AdjustmentControls(
+-            label = R.string.edit_mode_contrast,
+-            value = contrast,
+-            onValueChange = { contrast = it },
+-            valueRange = 0f..2f,
+-            modifier = Modifier
+-                .fillMaxWidth()
+-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+-        )
+-
+-        CanvasBottomBar(
+-            onConfirm = {
+-                onConfirm(contrast.takeIf { it != 1f }?.let(Action.Adjustment::Contrast))
+-            },
+-            onCancel = onCancel,
+-        )
+-    }
+-}
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/screens/FiltersScreen.kt b/app/src/main/java/org/lineageos/canvas/ui/screens/FiltersScreen.kt
+index ed2c669dd73fe3657d84a20ca7cdd14bfac66e0a..947711409ddff822486ed5dde3ce86426a51f2fa 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/screens/FiltersScreen.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/screens/FiltersScreen.kt
+@@ -5,28 +5,32 @@
+ 
+ package org.lineageos.canvas.ui.screens
+ 
+-import androidx.annotation.StringRes
+ import androidx.activity.compose.BackHandler
++import androidx.annotation.StringRes
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+-import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyRow
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
++import androidx.compose.material.icons.filled.AcUnit
++import androidx.compose.material.icons.filled.Bolt
++import androidx.compose.material.icons.filled.CameraRoll
++import androidx.compose.material.icons.filled.Exposure
+ import androidx.compose.material.icons.filled.FilterBAndW
+ import androidx.compose.material.icons.filled.FilterVintage
+ import androidx.compose.material.icons.filled.Image
++import androidx.compose.material.icons.filled.Tonality
++import androidx.compose.material.icons.filled.WbCloudy
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
+@@ -56,8 +60,10 @@ import androidx.compose.ui.unit.IntRect
+ import androidx.compose.ui.unit.dp
+ import org.lineageos.canvas.R
+ import org.lineageos.canvas.ext.greyColorFilter
++import org.lineageos.canvas.ext.presetColorFilter
+ import org.lineageos.canvas.ext.sepiaColorFilter
+ import org.lineageos.canvas.models.Action
++import org.lineageos.canvas.models.FilterPreset
+ import org.lineageos.canvas.ui.composables.CanvasBottomBar
+ import org.lineageos.canvas.ui.composables.CanvasImage
+ import org.lineageos.canvas.ui.composables.ToolbarTooltip
+@@ -66,6 +72,7 @@ private enum class FilterChoice(
+     @param:StringRes val label: Int,
+     val icon: ImageVector,
+     val defaultAmount: Float? = null,
++    val preset: FilterPreset? = null,
+ ) {
+     ORIGINAL(R.string.filter_none, Icons.Filled.Image) {
+         override fun colorFilter(amount: Float): ColorFilter? = null
+@@ -80,12 +87,23 @@ private enum class FilterChoice(
+         override fun colorFilter(amount: Float) = sepiaColorFilter(amount)
+         override fun action(amount: Float) =
+             amount.takeIf { it != 0f }?.let(Action.Adjustment::Sepia)
+-    };
++    },
++    PUNCH(FilterPreset.PUNCH, Icons.Filled.Bolt),
++    VINTAGE(FilterPreset.VINTAGE, Icons.Filled.CameraRoll),
++    COOL(FilterPreset.COOL, Icons.Filled.AcUnit),
++    NOIR(FilterPreset.NOIR, Icons.Filled.Tonality),
++    FADE(FilterPreset.FADE, Icons.Filled.WbCloudy),
++    NEGATIVE(FilterPreset.NEGATIVE, Icons.Filled.Exposure);
++
++    constructor(preset: FilterPreset, icon: ImageVector) : this(preset.titleResId, icon, 1f, preset)
+ 
+     val adjustable get() = defaultAmount != null
+ 
+-    abstract fun colorFilter(amount: Float): ColorFilter?
+-    abstract fun action(amount: Float): Action.Adjustment?
++    open fun colorFilter(amount: Float): ColorFilter? =
++        preset?.let { presetColorFilter(it, amount) }
++
++    open fun action(amount: Float): Action.Adjustment? =
++        preset?.let { preset -> amount.takeIf { it != 0f }?.let { Action.Adjustment.Preset(preset, it) } }
+ }
+ 
+ private data class FilterSelection(
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/screens/BrightnessScreen.kt b/app/src/main/java/org/lineageos/canvas/ui/screens/ImageAdjustmentScreen.kt
+similarity index 70%
+rename from app/src/main/java/org/lineageos/canvas/ui/screens/BrightnessScreen.kt
+rename to app/src/main/java/org/lineageos/canvas/ui/screens/ImageAdjustmentScreen.kt
+index 91036d87c4ccadd03d0b5f267ec5374c68f27bfe..4aab0949998bd9963b6b9ad329ffa51c7349b8ea 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/screens/BrightnessScreen.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/screens/ImageAdjustmentScreen.kt
+@@ -5,6 +5,7 @@
+ 
+ package org.lineageos.canvas.ui.screens
+ 
++import androidx.annotation.StringRes
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -15,24 +16,28 @@ import androidx.compose.runtime.mutableFloatStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.ColorFilter
+ import androidx.compose.ui.graphics.ImageBitmap
+ import androidx.compose.ui.unit.IntRect
+ import androidx.compose.ui.unit.dp
+-import org.lineageos.canvas.R
+-import org.lineageos.canvas.ext.brightnessColorFilter
+ import org.lineageos.canvas.models.Action
+ import org.lineageos.canvas.ui.composables.AdjustmentControls
+-import org.lineageos.canvas.ui.composables.CanvasImage
+ import org.lineageos.canvas.ui.composables.CanvasBottomBar
++import org.lineageos.canvas.ui.composables.CanvasImage
+ 
+ @Composable
+-fun BrightnessScreen(
++fun ImageAdjustmentScreen(
+     imageBitmap: ImageBitmap,
+     cropRect: IntRect?,
+-    onConfirm: (Action.Adjustment.Brightness?) -> Unit,
++    @StringRes label: Int,
++    valueRange: ClosedFloatingPointRange<Float>,
++    neutralValue: Float,
++    colorFilter: (Float) -> ColorFilter,
++    toAction: (Float) -> Action.Adjustment,
++    onConfirm: (Action.Adjustment?) -> Unit,
+     onCancel: () -> Unit,
+ ) {
+-    var brightness by remember { mutableFloatStateOf(0f) }
++    var value by remember { mutableFloatStateOf(neutralValue) }
+ 
+     Column(modifier = Modifier.fillMaxSize()) {
+         CanvasImage(
+@@ -42,14 +47,14 @@ fun BrightnessScreen(
+                 .fillMaxWidth()
+                 .weight(1f)
+                 .padding(16.dp),
+-            colorFilter = remember(brightness) { brightnessColorFilter(brightness) },
++            colorFilter = remember(value) { colorFilter(value) },
+         )
+ 
+         AdjustmentControls(
+-            label = R.string.edit_mode_brightness,
+-            value = brightness,
+-            onValueChange = { brightness = it },
+-            valueRange = -1f..1f,
++            label = label,
++            value = value,
++            onValueChange = { value = it },
++            valueRange = valueRange,
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+@@ -57,7 +62,7 @@ fun BrightnessScreen(
+ 
+         CanvasBottomBar(
+             onConfirm = {
+-                onConfirm(brightness.takeIf { it != 0f }?.let(Action.Adjustment::Brightness))
++                onConfirm(value.takeIf { it != neutralValue }?.let(toAction))
+             },
+             onCancel = onCancel,
+         )
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/screens/MarkerScreen.kt b/app/src/main/java/org/lineageos/canvas/ui/screens/MarkerScreen.kt
+index 7c0da2977ffc0c7e381f17001e07430317f494e9..3e5a7d00ae81bad7228e5a5100372dd036156e37 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/screens/MarkerScreen.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/screens/MarkerScreen.kt
+@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.padding
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.filled.Redo
++import androidx.compose.material.icons.automirrored.filled.Undo
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.graphics.Color
+@@ -29,10 +34,12 @@ import androidx.compose.ui.graphics.drawscope.clipRect
+ import androidx.compose.ui.input.pointer.pointerInput
+ import androidx.compose.ui.unit.IntOffset
+ import androidx.compose.ui.unit.dp
++import org.lineageos.canvas.R
+ import org.lineageos.canvas.models.Action
++import org.lineageos.canvas.ui.composables.ActionButton
++import org.lineageos.canvas.ui.composables.CanvasBottomBar
+ import org.lineageos.canvas.ui.composables.CanvasImage
+ import org.lineageos.canvas.ui.composables.ImageInformation
+-import org.lineageos.canvas.ui.composables.CanvasBottomBar
+ import org.lineageos.canvas.ui.composables.StrokeColorPalette
+ 
+ private const val MARKER_STROKE_WIDTH = 24f
+@@ -101,10 +108,8 @@ private fun StrokeScreen(
+     var imagePoints by remember { mutableStateOf(emptyList<IntOffset>()) }
+     var color by remember { mutableStateOf(initialColor) }
+     var activeStrokeColor by remember { mutableStateOf(initialColor) }
+-    var pendingActions by remember { mutableStateOf(emptyList<Action>()) }
+-    var completedPreviewStrokes by remember {
+-        mutableStateOf(emptyList<Pair<List<Offset>, Color>>())
+-    }
++    var strokes by remember { mutableStateOf(emptyList<PendingStroke>()) }
++    var undoneStrokes by remember { mutableStateOf(emptyList<PendingStroke>()) }
+ 
+     Column(modifier = Modifier.fillMaxSize()) {
+         Box(
+@@ -136,12 +141,15 @@ private fun StrokeScreen(
+                             },
+                             onDragEnd = {
+                                 if (isDrawing && imagePoints.isNotEmpty()) {
+-                                    pendingActions = pendingActions + createAction(
+-                                        imagePoints.toList(),
+-                                        activeStrokeColor,
++                                    strokes += PendingStroke(
++                                        action = createAction(
++                                            imagePoints.toList(),
++                                            activeStrokeColor,
++                                        ),
++                                        previewPoints = previewPoints,
++                                        color = activeStrokeColor,
+                                     )
+-                                    completedPreviewStrokes = completedPreviewStrokes +
+-                                        listOf(previewPoints to activeStrokeColor)
++                                    undoneStrokes = emptyList()
+                                 }
+                                 isDrawing = false
+                                 previewPoints = emptyList()
+@@ -202,8 +210,8 @@ private fun StrokeScreen(
+                     imageInformation?.imageViewRect?.right ?: size.width,
+                     imageInformation?.imageViewRect?.bottom ?: size.height,
+                 ) {
+-                    completedPreviewStrokes.forEach { (points, strokeColor) ->
+-                        drawStroke(points, strokeColor)
++                    strokes.forEach {
++                        drawStroke(it.previewPoints, it.color)
+                     }
+                     drawStroke(previewPoints, activeStrokeColor)
+                 }
+@@ -220,10 +228,40 @@ private fun StrokeScreen(
+ 
+         CanvasBottomBar(
+             onConfirm = {
+-                pendingActions.forEach(onAddAction)
++                strokes.forEach { onAddAction(it.action) }
+                 onCancel()
+             },
+             onCancel = onCancel,
+-        )
++        ) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                ActionButton(
++                    canDo = strokes.isNotEmpty(),
++                    onDo = {
++                        undoneStrokes += strokes.last()
++                        strokes = strokes.dropLast(1)
++                    },
++                    imageVector = Icons.AutoMirrored.Filled.Undo,
++                    contentDescription = R.string.undo,
++                )
++                ActionButton(
++                    canDo = undoneStrokes.isNotEmpty(),
++                    onDo = {
++                        strokes += undoneStrokes.last()
++                        undoneStrokes = undoneStrokes.dropLast(1)
++                    },
++                    imageVector = Icons.AutoMirrored.Filled.Redo,
++                    contentDescription = R.string.redo,
++                )
++            }
++        }
+     }
+ }
++
++/**
++ * A stroke drawn in this screen that hasn't been committed yet.
++ */
++private data class PendingStroke(
++    val action: Action,
++    val previewPoints: List<Offset>,
++    val color: Color,
++)
+diff --git a/app/src/main/java/org/lineageos/canvas/ui/screens/RotationScreen.kt b/app/src/main/java/org/lineageos/canvas/ui/screens/RotationScreen.kt
+index 90942d07f93c6d79ac40d6f2d0ea8ccbbf2e3b55..6494acb3a6412d2775f907c8235fbc7f538dc1ee 100644
+--- a/app/src/main/java/org/lineageos/canvas/ui/screens/RotationScreen.kt
++++ b/app/src/main/java/org/lineageos/canvas/ui/screens/RotationScreen.kt
+@@ -15,17 +15,21 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.filled.RotateLeft
+ import androidx.compose.material.icons.automirrored.filled.RotateRight
++import androidx.compose.material.icons.filled.Flip
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.HorizontalFloatingToolbar
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
++import androidx.compose.material3.IconToggleButton
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.rotate
+ import androidx.compose.ui.graphics.ImageBitmap
+ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.res.stringResource
+@@ -47,11 +51,15 @@ import kotlin.math.sin
+ fun RotationScreen(
+     imageBitmap: ImageBitmap,
+     cropRect: IntRect?,
+-    onConfirm: (Action?) -> Unit,
++    onConfirm: (List<Action>) -> Unit,
+     onCancel: () -> Unit,
+ ) {
+     var quarterTurns by remember { mutableIntStateOf(0) }
+     val degrees by animateFloatAsState(quarterTurns * 90f)
++    var mirrorHorizontally by remember { mutableStateOf(false) }
++    var mirrorVertically by remember { mutableStateOf(false) }
++    val mirrorScaleX by animateFloatAsState(if (mirrorHorizontally) -1f else 1f)
++    val mirrorScaleY by animateFloatAsState(if (mirrorVertically) -1f else 1f)
+ 
+     Column(modifier = Modifier.fillMaxSize()) {
+         BoxWithConstraints(
+@@ -76,6 +84,10 @@ fun RotationScreen(
+                     cropRect = cropRect,
+                     modifier = Modifier
+                         .size(fittedWidth, fittedHeight)
++                        .graphicsLayer {
++                            scaleX = mirrorScaleX
++                            scaleY = mirrorScaleY
++                        }
+                         .graphicsLayer {
+                             val radians = degrees * PI.toFloat() / 180f
+                             val cosine = abs(cos(radians))
+@@ -101,14 +113,25 @@ fun RotationScreen(
+                 val rotation = RotationStep.entries[
+                     quarterTurns.mod(RotationStep.entries.size)
+                 ]
+-                onConfirm(rotation.takeIf { it != RotationStep.ROT_0 }?.let {
+-                    Action.Transformation.Rotation(it)
+-                })
++                onConfirm(
++                    listOfNotNull(
++                        Action.Transformation.Rotation(rotation)
++                            .takeIf { rotation != RotationStep.ROT_0 },
++                        Action.Transformation.Mirror(
++                            horizontal = mirrorHorizontally,
++                            vertical = mirrorVertically,
++                        ).takeIf { mirrorHorizontally || mirrorVertically },
++                    )
++                )
+             },
+         ) {
+             RotationBottomBarContent(
+                 onRotateCounterclockwise = { quarterTurns-- },
+                 onRotateClockwise = { quarterTurns++ },
++                mirrorHorizontally = mirrorHorizontally,
++                onMirrorHorizontallyChange = { mirrorHorizontally = it },
++                mirrorVertically = mirrorVertically,
++                onMirrorVerticallyChange = { mirrorVertically = it },
+             )
+         }
+     }
+@@ -119,6 +142,10 @@ fun RotationScreen(
+ private fun RotationBottomBarContent(
+     onRotateCounterclockwise: () -> Unit,
+     onRotateClockwise: () -> Unit,
++    mirrorHorizontally: Boolean,
++    onMirrorHorizontallyChange: (Boolean) -> Unit,
++    mirrorVertically: Boolean,
++    onMirrorVerticallyChange: (Boolean) -> Unit,
+ ) {
+     HorizontalFloatingToolbar(expanded = true) {
+         val counterclockwiseDescription = stringResource(R.string.rotate_counterclockwise)
+@@ -140,5 +167,32 @@ private fun RotationBottomBarContent(
+                 )
+             }
+         }
++
++        val mirrorHorizontallyDescription = stringResource(R.string.mirror_horizontally)
++        ToolbarTooltip(mirrorHorizontallyDescription) {
++            IconToggleButton(
++                checked = mirrorHorizontally,
++                onCheckedChange = onMirrorHorizontallyChange,
++            ) {
++                Icon(
++                    imageVector = Icons.Filled.Flip,
++                    contentDescription = mirrorHorizontallyDescription,
++                )
++            }
++        }
++
++        val mirrorVerticallyDescription = stringResource(R.string.mirror_vertically)
++        ToolbarTooltip(mirrorVerticallyDescription) {
++            IconToggleButton(
++                checked = mirrorVertically,
++                onCheckedChange = onMirrorVerticallyChange,
++            ) {
++                Icon(
++                    imageVector = Icons.Filled.Flip,
++                    contentDescription = mirrorVerticallyDescription,
++                    modifier = Modifier.rotate(90f),
++                )
++            }
++        }
+     }
+ }
+diff --git a/app/src/main/java/org/lineageos/canvas/viewmodels/EditViewModel.kt b/app/src/main/java/org/lineageos/canvas/viewmodels/EditViewModel.kt
+index 643189fae36c8101e09375858187ff62cfde5b52..a9b6a93caa35ba3c95bfe9d86c452dcba6ec3c8e 100644
+--- a/app/src/main/java/org/lineageos/canvas/viewmodels/EditViewModel.kt
++++ b/app/src/main/java/org/lineageos/canvas/viewmodels/EditViewModel.kt
+@@ -47,9 +47,14 @@ import kotlinx.coroutines.flow.filterNotNull
+ import kotlinx.coroutines.flow.flowOn
+ import kotlinx.coroutines.flow.mapLatest
+ import kotlinx.coroutines.flow.stateIn
++import org.lineageos.canvas.ext.mirror
+ import org.lineageos.canvas.ext.rotateBy
+ import org.lineageos.canvas.ext.adjustBrightness
+ import org.lineageos.canvas.ext.adjustContrast
++import org.lineageos.canvas.ext.adjustSaturation
++import org.lineageos.canvas.ext.adjustTint
++import org.lineageos.canvas.ext.adjustWarmth
++import org.lineageos.canvas.ext.applyPreset
+ import org.lineageos.canvas.ext.applyGrey
+ import org.lineageos.canvas.ext.applySepia
+ import org.lineageos.canvas.ext.size
+@@ -143,10 +148,15 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+     }
+ 
++    /**
++     * The current snapshot of the history list.
++     */
++    val currentSnapshot = historyList.snapshot
++
+     /**
+      * The currently active actions applied to the image.
+      */
+-    private val actions = historyList.snapshot
++    private val actions = currentSnapshot
+         .mapLatest { it.currentElements }
+         .flowOn(Dispatchers.IO)
+         .stateIn(
+@@ -155,10 +165,11 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+             initialValue = emptyList(),
+         )
+ 
++
+     /**
+      * Whether there is an action that can be undone.
+      */
+-    val canUndo = historyList.snapshot
++    val canUndo = currentSnapshot
+         .mapLatest { it.canUndo }
+         .flowOn(Dispatchers.IO)
+         .stateIn(
+@@ -170,7 +181,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+     /**
+      * Whether there is an action that can be redone.
+      */
+-    val canRedo = historyList.snapshot
++    val canRedo = currentSnapshot
+         .mapLatest { it.canRedo }
+         .stateIn(
+             scope = viewModelScope,
+@@ -261,13 +272,22 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+         historyList.redo()
+     }
+ 
++    fun goToHistory(index: Int) {
++        historyList.goTo(index)
++    }
++
+     private fun ImageBitmap.applyAction(action: Action): ImageBitmap = when (action) {
+         is Action.Adjustment.Brightness -> adjustBrightness(action.value)
+         is Action.Adjustment.Contrast -> adjustContrast(action.value)
++        is Action.Adjustment.Saturation -> adjustSaturation(action.value)
++        is Action.Adjustment.Warmth -> adjustWarmth(action.value)
++        is Action.Adjustment.Tint -> adjustTint(action.value)
+         is Action.Adjustment.Grey -> applyGrey(action.saturation)
+         is Action.Adjustment.Sepia -> applySepia(action.amount)
++        is Action.Adjustment.Preset -> applyPreset(action.preset, action.amount)
+         is Action.Transformation.Crop -> crop(action.rect)
+         is Action.Transformation.Rotation -> rotateBy(action.rotation)
++        is Action.Transformation.Mirror -> mirror(action.horizontal, action.vertical)
+         is Action.Drawing -> createEmptyBitmap(hasAlpha = true).draw {
+             drawImage(this@applyAction)
+             drawAction(action)
+@@ -281,7 +301,10 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+                     // Handled by the action replay pipeline
+                 }
+ 
+-                is Action.Adjustment.Contrast -> {
++                is Action.Adjustment.Contrast,
++                is Action.Adjustment.Saturation,
++                is Action.Adjustment.Warmth,
++                is Action.Adjustment.Tint -> {
+                     // Handled by the action replay pipeline
+                 }
+ 
+@@ -289,7 +312,8 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+                     // Handled by the action replay pipeline
+                 }
+ 
+-                is Action.Adjustment.Sepia -> {
++                is Action.Adjustment.Sepia,
++                is Action.Adjustment.Preset -> {
+                     // Handled by the action replay pipeline
+                 }
+             }
+@@ -302,6 +326,10 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
+                 is Action.Transformation.Rotation -> {
+                     // Handled by the action replay pipeline
+                 }
++
++                is Action.Transformation.Mirror -> {
++                    // Handled by the action replay pipeline
++                }
+             }
+ 
+             is Action.Drawing -> when (action) {
+diff --git a/app/src/main/res/values-es/strings.xml b/app/src/main/res/values-es/strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..74bb9c4bcc2fbdd3123c24a1c0c1dcf1c38f265c
+--- /dev/null
++++ b/app/src/main/res/values-es/strings.xml
+@@ -0,0 +1,59 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="close">Cerrar</string>
++    <string name="back">Atrás</string>
++    <string name="cancel_action">Cancelar acción</string>
++    <string name="confirm_action">Confirmar acción</string>
++    <string name="undo">Deshacer</string>
++    <string name="redo">Rehacer</string>
++    <string name="save">Guardar</string>
++    <string name="save_as">Guardar como…</string>
++    <string name="share">Compartir</string>
++    <string name="more">Más…</string>
++    <string name="category_transformation">Transformar imagen</string>
++    <string name="category_drawing">Herramientas de dibujo</string>
++    <string name="category_adjustments">Ajustes de imagen</string>
++    <string name="edit_mode_crop">Recortar</string>
++    <string name="edit_mode_rotation">Rotación</string>
++    <string name="edit_mode_marker">Marcador</string>
++    <string name="edit_mode_highlighter">Resaltador</string>
++    <string name="edit_mode_text">Texto</string>
++    <string name="edit_mode_brightness">Brillo</string>
++    <string name="edit_mode_contrast">Contraste</string>
++    <string name="edit_mode_filters">Filtros</string>
++    <string name="rotate_counterclockwise">Rotar en sentido antihorario</string>
++    <string name="rotate_clockwise">Rotar en sentido horario</string>
++    <string name="filter_none">Original</string>
++    <string name="filter_grey">Gris</string>
++    <string name="filter_sepia">Sepia</string>
++    <string name="filter_select_hint">Selecciona un filtro para previsualizar</string>
++    <string name="filter_tap_again_to_adjust">Toca de nuevo el filtro seleccionado para ajustarlo</string>
++    <string name="color_white">Blanco</string>
++    <string name="color_black">Negro</string>
++    <string name="color_red">Rojo</string>
++    <string name="color_green">Verde</string>
++    <string name="color_blue">Azul</string>
++    <string name="color_yellow">Amarillo</string>
++    <string name="color_cyan">Cian</string>
++    <string name="color_magenta">Magenta</string>
++    <string name="enter_text">Introduce texto…</string>
++    <string name="text_decoration_bold">Negrita</string>
++    <string name="text_decoration_italic">Cursiva</string>
++    <string name="text_decoration_underlined">Subrayado</string>
++    <string name="text_decoration_strikethrough">Tachado</string>
++    <string name="text_alignment_left">Izquierda</string>
++    <string name="text_alignment_center">Centrado</string>
++    <string name="text_alignment_right">Derecha</string>
++    <string name="text_color_white">Blanco</string>
++    <string name="text_color_black">Negro</string>
++    <string name="text_color_red">Rojo</string>
++    <string name="text_color_green">Verde</string>
++    <string name="text_color_blue">Azul</string>
++    <string name="text_color_yellow">Amarillo</string>
++    <string name="text_color_cyan">Cian</string>
++    <string name="text_color_magenta">Magenta</string>
++</resources>
+diff --git a/app/src/main/res/values-fr/strings.xml b/app/src/main/res/values-fr/strings.xml
+index a63724f0637ae84284b189c8989d070522bc5d0a..e18c367a07bd45fa8d5b1095626395b403364107 100644
+--- a/app/src/main/res/values-fr/strings.xml
++++ b/app/src/main/res/values-fr/strings.xml
+@@ -4,8 +4,11 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <resources>
++    <string name="close">Fermer</string>
++    <string name="save">Enregistrer</string>
+     <string name="save_as">Enregistrer sous...</string>
+     <string name="share">Partager</string>
++    <string name="more">Plus...</string>
+     <string name="edit_mode_text">Texte</string>
+     <string name="filter_grey">Gris</string>
+     <string name="filter_sepia">Sépia</string>
+@@ -17,6 +20,13 @@
+     <string name="color_yellow">Jaune</string>
+     <string name="color_cyan">Cyan</string>
+     <string name="color_magenta">Magenta</string>
++    <string name="text_decoration_bold">Gras</string>
++    <string name="text_decoration_italic">Italique</string>
++    <string name="text_decoration_underlined">Souligné</string>
++    <string name="text_decoration_strikethrough">Barré</string>
++    <string name="text_alignment_left">Gauche</string>
++    <string name="text_alignment_center">Centre</string>
++    <string name="text_alignment_right">Droite</string>
+     <string name="text_color_white">Blanc</string>
+     <string name="text_color_black">Noir</string>
+     <string name="text_color_red">Rouge</string>
+diff --git a/app/src/main/res/values-in/strings.xml b/app/src/main/res/values-in/strings.xml
+index 99741bd79fea37e8009d5d77fd488caf91742f36..807ae70a4940f4edaa92c952dba29ec30a6080fe 100644
+--- a/app/src/main/res/values-in/strings.xml
++++ b/app/src/main/res/values-in/strings.xml
+@@ -10,6 +10,7 @@
+     <string name="save_as">Simpan sebagai…</string>
+     <string name="share">Bagikan</string>
+     <string name="more">Lainnya...</string>
++    <string name="category_adjustments">Penyesuaian gambar</string>
+     <string name="edit_mode_crop">Potong</string>
+     <string name="edit_mode_rotation">Rotasi</string>
+     <string name="edit_mode_text">Teks</string>
+@@ -17,6 +18,7 @@
+     <string name="edit_mode_contrast">Kontras</string>
+     <string name="edit_mode_filters">Filter</string>
+     <string name="filter_grey">Abu-abu</string>
++    <string name="filter_sepia">Sepia</string>
+     <string name="color_white">Putih</string>
+     <string name="color_black">Hitam</string>
+     <string name="color_red">Merah</string>
+diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..62801fd40381431471200434b7c61bcde818d2a3
+--- /dev/null
++++ b/app/src/main/res/values-ru/strings.xml
+@@ -0,0 +1,59 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <string name="close">Закрыть</string>
++    <string name="back">Назад</string>
++    <string name="cancel_action">Отменить действие</string>
++    <string name="confirm_action">Подтвердить действие</string>
++    <string name="undo">Отменить</string>
++    <string name="redo">Повторить</string>
++    <string name="save">Сохранить</string>
++    <string name="save_as">Сохранить как…</string>
++    <string name="share">Поделиться</string>
++    <string name="more">Еще…</string>
++    <string name="category_transformation">Преобразовать изображение</string>
++    <string name="category_drawing">Инструменты рисования</string>
++    <string name="category_adjustments">Корректировка изображения</string>
++    <string name="edit_mode_crop">Обрезать</string>
++    <string name="edit_mode_rotation">Повернуть</string>
++    <string name="edit_mode_marker">Метка</string>
++    <string name="edit_mode_highlighter">Выделение</string>
++    <string name="edit_mode_text">Текст</string>
++    <string name="edit_mode_brightness">Яркость</string>
++    <string name="edit_mode_contrast">Контраст</string>
++    <string name="edit_mode_filters">Фильтры</string>
++    <string name="rotate_counterclockwise">Повернуть против часовой стрелки</string>
++    <string name="rotate_clockwise">Повернуть по часовой стрелке</string>
++    <string name="filter_none">Оригинал</string>
++    <string name="filter_grey">Серый</string>
++    <string name="filter_sepia">Сепия</string>
++    <string name="filter_select_hint">Выберите фильтр для просмотра</string>
++    <string name="filter_tap_again_to_adjust">Нажмите на выбранный фильтр еще раз для настройки</string>
++    <string name="color_white">Белый</string>
++    <string name="color_black">Черный</string>
++    <string name="color_red">Красный</string>
++    <string name="color_green">Зеленый</string>
++    <string name="color_blue">Синий</string>
++    <string name="color_yellow">Желтый</string>
++    <string name="color_cyan">Голубой</string>
++    <string name="color_magenta">Пурпурный</string>
++    <string name="enter_text">Введите текст…</string>
++    <string name="text_decoration_bold">Жирный</string>
++    <string name="text_decoration_italic">Курсив</string>
++    <string name="text_decoration_underlined">Подчеркнутый</string>
++    <string name="text_decoration_strikethrough">Зачеркнутый</string>
++    <string name="text_alignment_left">Слева</string>
++    <string name="text_alignment_center">По центру</string>
++    <string name="text_alignment_right">Справа</string>
++    <string name="text_color_white">Белый</string>
++    <string name="text_color_black">Черный</string>
++    <string name="text_color_red">Красный</string>
++    <string name="text_color_green">Зеленый</string>
++    <string name="text_color_blue">Синий</string>
++    <string name="text_color_yellow">Желтый</string>
++    <string name="text_color_cyan">Голубой</string>
++    <string name="text_color_magenta">Пурпурный</string>
++</resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index f79d317c373fd482c42e43e5b68120640325d029..8448cdfa403ffb87320d07226664e9af7b40f605 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -18,6 +18,17 @@
+     <string name="save_as">Save as…</string>
+     <string name="share">Share</string>
+     <string name="more">More…</string>
++    <string name="history">History</string>
++
++    <!-- History -->
++    <string name="history_original">Original image</string>
++    <string name="history_eraser">Eraser</string>
++    <string name="history_rotation_degrees" translatable="false">%1$d°</string>
++    <string name="history_crop_size" translatable="false">%1$d × %2$d</string>
++    <string name="history_mirror">Mirror</string>
++    <string name="history_mirror_horizontal">Mirror horizontally</string>
++    <string name="history_mirror_vertical">Mirror vertically</string>
++    <string name="history_mirror_both">Mirror horizontally and vertically</string>
+ 
+     <!-- Edit categories -->
+     <string name="category_transformation">Transform image</string>
+@@ -32,11 +43,16 @@
+     <string name="edit_mode_text">Text</string>
+     <string name="edit_mode_brightness">Brightness</string>
+     <string name="edit_mode_contrast">Contrast</string>
++    <string name="edit_mode_saturation">Saturation</string>
++    <string name="edit_mode_warmth">Warmth</string>
++    <string name="edit_mode_tint">Tint</string>
+     <string name="edit_mode_filters">Filters</string>
+ 
+     <!-- Rotation -->
+     <string name="rotate_counterclockwise">Rotate counterclockwise</string>
+     <string name="rotate_clockwise">Rotate clockwise</string>
++    <string name="mirror_horizontally">Mirror horizontally</string>
++    <string name="mirror_vertically">Mirror vertically</string>
+ 
+     <!-- Adjustments -->
+     <string name="adjustment_percent" translatable="false">%1$.0f%%</string>
+@@ -45,6 +61,12 @@
+     <string name="filter_none">Original</string>
+     <string name="filter_grey">Grey</string>
+     <string name="filter_sepia">Sepia</string>
++    <string name="filter_punch">Punch</string>
++    <string name="filter_vintage">Vintage</string>
++    <string name="filter_cool">Cool</string>
++    <string name="filter_noir">Noir</string>
++    <string name="filter_fade">Fade</string>
++    <string name="filter_negative">Negative</string>
+     <string name="filter_select_hint">Select a filter to preview</string>
+     <string name="filter_tap_again_to_adjust">Tap selected filter again to adjust</string>
+ 

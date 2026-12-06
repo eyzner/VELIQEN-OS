@@ -1,0 +1,147 @@
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/ProfileManagerService.java b/lineage/lib/main/java/org/lineageos/platform/internal/ProfileManagerService.java
+index e9dfc30fb194da74dada6174474a508eebadd6f6..3b71eb8a3344fefa49eb89bd28f4355b024d0681 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/ProfileManagerService.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/ProfileManagerService.java
+@@ -316,8 +316,8 @@ public class ProfileManagerService extends LineageSystemService {
+ 
+         @Override
+         public void resetAll() {
+-            long token = clearCallingIdentity();
+             enforceChangePermissions();
++            long token = clearCallingIdentity();
+             initialize(true);
+             restoreCallingIdentity(token);
+         }
+@@ -325,6 +325,7 @@ public class ProfileManagerService extends LineageSystemService {
+         @Override
+         @Deprecated
+         public boolean setActiveProfileByName(String profileName) {
++            enforceChangePermissions();
+             if (!isEnabled()) {
+                 Log.w(TAG, "Unable to set active profile because profiles are disabled.");
+                 return false;
+@@ -352,6 +353,7 @@ public class ProfileManagerService extends LineageSystemService {
+ 
+         @Override
+         public boolean setActiveProfile(ParcelUuid profileParcelUuid) {
++            enforceChangePermissions();
+             if (!isEnabled()) {
+                 Log.w(TAG, "Unable to set active profile because profiles are disabled.");
+                 return false;
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/display/LiveDisplayService.java b/lineage/lib/main/java/org/lineageos/platform/internal/display/LiveDisplayService.java
+index 0ea811c6714c8aacf9bb86921ab199b428e12150..c19eaf8095e3147f42c07577ba27a968f39f2280 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/display/LiveDisplayService.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/display/LiveDisplayService.java
+@@ -338,7 +338,11 @@ public class LiveDisplayService extends LineageSystemService {
+         public HSIC getPictureAdjustment() { return mPAC.getPictureAdjustment(); }
+ 
+         @Override
+-        public boolean setPictureAdjustment(final HSIC hsic) { return mPAC.setPictureAdjustment(hsic); }
++        public boolean setPictureAdjustment(final HSIC hsic) {
++            mContext.enforceCallingOrSelfPermission(
++                    lineageos.platform.Manifest.permission.MANAGE_LIVEDISPLAY, null);
++            return mPAC.setPictureAdjustment(hsic);
++        }
+ 
+         @Override
+         public HSIC getDefaultPictureAdjustment() { return mPAC.getDefaultPictureAdjustment(); }
+diff --git a/lineage/res/AndroidManifest.xml b/lineage/res/AndroidManifest.xml
+index 11f826110b3daea7455e3927149445cd95e472cb..d9f89d57120825c198b10eb3abedd9e360061fd1 100644
+--- a/lineage/res/AndroidManifest.xml
++++ b/lineage/res/AndroidManifest.xml
+@@ -43,7 +43,7 @@
+     <permission android:name="lineageos.permission.MODIFY_PROFILES"
+                 android:label="@string/permlab_modifyProfiles"
+                 android:description="@string/permdesc_modifyProfiles"
+-                android:protectionLevel="normal" />
++                android:protectionLevel="signature|privileged" />
+ 
+     <!-- Allows an application to write to secure Lineage system settings.
+         <p>Not for use by third-party applications. -->
+diff --git a/packages/LineageSettingsProvider/res/values/defaults.xml b/packages/LineageSettingsProvider/res/values/defaults.xml
+index 1d59bacdfb3488a84eb17f2125f5dce3ec36f336..0ae15277ec18d864c7638d5619dece45c1a3d644 100644
+--- a/packages/LineageSettingsProvider/res/values/defaults.xml
++++ b/packages/LineageSettingsProvider/res/values/defaults.xml
+@@ -71,6 +71,9 @@
+     -->
+     <integer name="def_clock_position">2</integer>
+ 
++    <!-- VELIQEN: the power menu offers recovery, bootloader and the other restarts by default -->
++    <bool name="def_advanced_reboot">true</bool>
++
+     <!-- Defaults for AOSP Global -->
+ 
+     <!-- Default for Settings.Global.DISABLE_WINDOW_BLURS -->
+diff --git a/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java b/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
+index 2057bee07991a65ece70519af583a57ff626da20..3a91e01a821337e820344575b30f57f135eaf60a 100644
+--- a/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
++++ b/packages/LineageSettingsProvider/src/org/lineageos/lineagesettings/LineageDatabaseHelper.java
+@@ -37,7 +37,7 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
+     private static final boolean LOCAL_LOGV = false;
+ 
+     private static final String DATABASE_NAME = "lineagesettings.db";
+-    private static final int DATABASE_VERSION = 24;
++    private static final int DATABASE_VERSION = 25;
+ 
+     public static class LineageTableNames {
+         public static final String TABLE_SYSTEM = "system";
+@@ -353,6 +353,19 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
+             upgradeVersion = 24;
+         }
+ 
++        if (upgradeVersion < 25) {
++            // VELIQEN: turn advanced reboot on for installs that never chose a value
++            SQLiteStatement stmt = null;
++            try {
++                stmt = db.compileStatement("INSERT OR IGNORE INTO secure(name,value) VALUES(?,?);");
++                loadBooleanSetting(stmt, LineageSettings.Secure.ADVANCED_REBOOT,
++                        R.bool.def_advanced_reboot);
++            } finally {
++                if (stmt != null) stmt.close();
++            }
++            upgradeVersion = 25;
++        }
++
+         // *** Remember to update DATABASE_VERSION above!
+         if (upgradeVersion != newVersion) {
+             Log.wtf(TAG, "warning: upgrading settings database to version "
+@@ -444,6 +457,9 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
+ 
+             loadBooleanSetting(stmt, LineageSettings.Secure.QS_SHOW_BRIGHTNESS_SLIDER,
+                     R.bool.def_qs_show_brightness_slider);
++
++            loadBooleanSetting(stmt, LineageSettings.Secure.ADVANCED_REBOOT,
++                    R.bool.def_advanced_reboot);
+         } finally {
+             if (stmt != null) stmt.close();
+         }
+diff --git a/sdk/src/java/lineageos/app/Profile.java b/sdk/src/java/lineageos/app/Profile.java
+index 55e95ccdbb84833a36a81ff4ceae38b5292e2bb6..9a59d82e4f020bd56a6125a8912e71df877ceeb9 100644
+--- a/sdk/src/java/lineageos/app/Profile.java
++++ b/sdk/src/java/lineageos/app/Profile.java
+@@ -594,8 +594,8 @@ public final class Profile implements Parcelable, Comparable {
+             mUuid = ParcelUuid.CREATOR.createFromParcel(in).getUuid();
+         }
+         if (in.readInt() != 0) {
+-            for (Parcelable parcel : in.readParcelableArray(null)) {
+-                ParcelUuid u = (ParcelUuid) parcel;
++            for (ParcelUuid u : in.readParcelableArray(
++                    ParcelUuid.class.getClassLoader(), ParcelUuid.class)) {
+                 mSecondaryUuids.add(u.getUuid());
+             }
+         }
+diff --git a/sdk/src/java/lineageos/app/ProfileGroup.java b/sdk/src/java/lineageos/app/ProfileGroup.java
+index a903dc54c87936cdd30b49c382c77ab970b9a507..92c279bf539b9c6b8ea2c72987a9253329ddcb89 100644
+--- a/sdk/src/java/lineageos/app/ProfileGroup.java
++++ b/sdk/src/java/lineageos/app/ProfileGroup.java
+@@ -270,8 +270,8 @@ public final class ProfileGroup implements Parcelable {
+         mUuid = ParcelUuid.CREATOR.createFromParcel(in).getUuid();
+         mDefaultGroup = in.readInt() != 0;
+         mDirty = in.readInt() != 0;
+-        mSoundOverride = in.readParcelable(null);
+-        mRingerOverride = in.readParcelable(null);
++        mSoundOverride = in.readParcelable(Uri.class.getClassLoader(), Uri.class);
++        mRingerOverride = in.readParcelable(Uri.class.getClassLoader(), Uri.class);
+ 
+         mSoundMode = Mode.valueOf(Mode.class, in.readString());
+         mRingerMode = Mode.valueOf(Mode.class, in.readString());

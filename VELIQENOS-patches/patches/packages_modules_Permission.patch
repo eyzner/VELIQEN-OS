@@ -1,0 +1,13 @@
+diff --git a/PermissionController/res/xml/roles.xml b/PermissionController/res/xml/roles.xml
+index dadfd1bf3a8f237b85d1ce10644b49ee26543fd4..135d496d32fab8a52b798cb04f68c515349ae629 100644
+--- a/PermissionController/res/xml/roles.xml
++++ b/PermissionController/res/xml/roles.xml
+@@ -452,7 +452,7 @@
+       ~ @see com.android.server.pm.PackageManagerService#setHomeActivity(ComponentName, int)
+       -->
+     <role
+-        name="android.app.role.HOME"
++        name="android.app.role.HOME" defaultHolders="config_veliqenDefaultHome"
+         behavior="HomeRoleBehavior"
+         description="@string/role_home_description"
+         exclusive="true"

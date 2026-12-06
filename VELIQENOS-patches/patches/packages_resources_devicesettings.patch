@@ -1,0 +1,57 @@
+diff --git a/res/values-az/strings.xml b/res/values-az/strings.xml
+index 66b7a01cc282308bb0059c150d254df4fb56e00b..a35f87777c49fb9594799938f6bea75f2972cefd 100644
+--- a/res/values-az/strings.xml
++++ b/res/values-az/strings.xml
+@@ -49,7 +49,7 @@
+     <string name="ambient_display_summary_on">Bildiriş gələndə ekran oyanacaq</string>
+     <string name="ambient_display_summary_off">Bildiriş gələndə ekran oyanmayacaq</string>
+     <string name="ambient_display_always_on_title">Həmişə açıq</string>
+-    <string name="ambient_display_always_on_summary">Saatı, bildiriş ikonlarını və digər məlumatları göstərir. Batareya istifadəsini artırır.</string>
++    <string name="ambient_display_always_on_summary">Saatı, bildiriş simgələrini və digər məlumatları göstərir. Batareya istifadəsini artırır.</string>
+     <string name="tilt_sensor_title">Meyl sensoru</string>
+     <string name="pickup_sensor_title">Əlinə götürmə sensoru</string>
+     <string name="proximity_sensor_title">Yaxınlıq sensoru</string>
+@@ -95,8 +95,8 @@
+     <string name="button_swap_title">Düymələri dəyişdir</string>
+     <string name="button_swap_summary">Ən son tətbiqlər və geri düymələrinin yerini dəyişdir</string>
+     <string name="fingerprint_title">Barmaq izi</string>
+-    <string name="fingerprint_as_home_title">Əsas ekran üçün barmaq izi</string>
+-    <string name="fingerprint_as_home_summary">Barmaq izi sensorunu əsas ekran düyməsi kimi istifadə edin</string>
++    <string name="fingerprint_as_home_title">Ana ekran üçün barmaq izi</string>
++    <string name="fingerprint_as_home_summary">Barmaq izi sensorunu ana ekran düyməsi kimi istifadə edin</string>
+     <string name="fingerprint_wakeup_title">Barmaq izi ilə oyandır</string>
+     <string name="fingerprint_wakeup_summary">Ekran sönülü olarkən barmaq izi sensorunun cihazı oyandırmağına icazə ver</string>
+     <string name="fingerprint_pocketmode_title">Təsadüfi oyandırmaların qarşısını al</string>
+diff --git a/res/values-ckb/strings.xml b/res/values-ckb/strings.xml
+index e3fb2ec0d8499d58a5dd7cf9d998d4db51ce62eb..de36f51f945484125131cd48284c77c5e9485217 100644
+--- a/res/values-ckb/strings.xml
++++ b/res/values-ckb/strings.xml
+@@ -71,7 +71,7 @@
+     <string name="chop_chop_gesture_summary">هەڵکردنی لایت بە جوڵەی هێنان و بردنی مۆبایل (Chop-chop)</string>
+     <string name="hand_wave_silencer_title">بێدەنگکردن بە دەست</string>
+     <string name="hand_wave_silencer_summary">بێدەنگکردنی پەیوەندییە هاتووەکان بە ڕاوەشاندنی دەست بەسەر ڕوونماکەدا</string>
+-    <string name="flip_to_mute_title">قڵپکردنەوە بۆ بێدەنگکردن</string>
++    <string name="flip_to_mute_title">هەڵیگەڕێنەوە بۆ دۆخی بێزارم مەبە</string>
+     <string name="flip_to_mute_summary">مۆبایلەکە قڵپ بکەرەوە بۆ بێدەنگکردنی ئاگانامەکان و پەیوەندییەکان</string>
+     <string name="dnd_access">تکایە دەسەڵاتی (بێزارم مەکە) بدە بە CMActions بۆ بەکارهێنانی ئەم تایبەتمەندییە.</string>
+     <string name="lift_to_silence_title">هەڵگرتن بۆ بێدەنگکردن</string>
+diff --git a/res/values-es/strings.xml b/res/values-es/strings.xml
+index 42371c841080df5a677c34718c71fcde5892fa7c..0d34dbf0eca5f63a30dd7622e12ef8be7f72250b 100644
+--- a/res/values-es/strings.xml
++++ b/res/values-es/strings.xml
+@@ -116,6 +116,7 @@
+     <string name="stylus_removed_category_title">Lápiz óptico retirado</string>
+     <string name="stylus_inserted_category_title">Lápiz óptico insertado</string>
+     <string name="stylus_screen_on_when_removed_title">Encender la pantalla</string>
++    <string name="stylus_screen_on_when_removed_summary">Encender la pantalla al retirar el lápiz óptico</string>
+     <string name="stylus_screen_off_when_inserted_title">Apagar la pantalla</string>
+     <string name="stylus_screen_off_when_inserted_summary">Apagar la pantalla cuando se inserte el lápiz óptico</string>
+     <string name="stylus_vibrate_title">Vibrar</string>
+@@ -139,6 +140,7 @@
+     <string name="popup_sound_title">Efectos de sonido</string>
+     <string name="popup_sound_muqin">Xilófono</string>
+     <string name="popup_sound_yingyan">Cóndor</string>
++    <string name="popup_sound_mofa">Mágico</string>
+     <string name="popup_sound_jijia">Mecánico</string>
+     <string name="popup_sound_chilun">Engranaje</string>
+     <string name="popup_sound_cangmen">Puerta de cabina</string>

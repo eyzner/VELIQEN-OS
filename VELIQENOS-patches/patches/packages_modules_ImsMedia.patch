@@ -1,0 +1,62 @@
+diff --git a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp
+index a9539d5d40bc74b548248013427d55379874c838..a9b782c8790258958ab8a9c0591aa4738b9b2852 100644
+--- a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp
++++ b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp
+@@ -29,11 +29,23 @@
+ #include <ImsMediaAudioUtil.h>
+ #include <ImsMediaAudioPlayer.h>
+ #include <utils/Errors.h>
++#include <sys/system_properties.h>
+ 
+ #define AAUDIO_STATE_TIMEOUT_NANO (100 * 1000000L)
++#define AAUDIO_START_TIMEOUT_NANO (1000 * 1000000L)
+ #define DEFAULT_SAMPLING_RATE     (8000)
+ #define CODEC_TIMEOUT_NANO        (100000)
+ 
++static bool useMixerAudio()
++{
++    char value[PROP_VALUE_MAX] = "";
++    if (__system_property_get("persist.sys.phh.ims.aosp_mixer", value) > 0)
++    {
++        return strcmp(value, "true") == 0 || strcmp(value, "1") == 0;
++    }
++    return false;
++}
++
+ using namespace android;
+ 
+ ImsMediaAudioPlayer::ImsMediaAudioPlayer()
+@@ -195,7 +207,8 @@ bool ImsMediaAudioPlayer::Start()
+     }
+ 
+     result = AAudioStream_waitForStateChange(
+-            mAudioStream, inputState, &nextState, AAUDIO_STATE_TIMEOUT_NANO);
++            mAudioStream, inputState, &nextState,
++            useMixerAudio() ? AAUDIO_START_TIMEOUT_NANO : AAUDIO_STATE_TIMEOUT_NANO);
+ 
+     if (result != AAUDIO_OK)
+     {
+@@ -434,8 +447,11 @@ void ImsMediaAudioPlayer::openAudioStream()
+     AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+     AAudioStreamBuilder_setChannelCount(builder, 1);
+     AAudioStreamBuilder_setSampleRate(builder, mSamplingRate);
+-    AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_EXCLUSIVE);
+-    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
++    bool mixer = useMixerAudio();
++    AAudioStreamBuilder_setSharingMode(builder,
++            mixer ? AAUDIO_SHARING_MODE_SHARED : AAUDIO_SHARING_MODE_EXCLUSIVE);
++    AAudioStreamBuilder_setPerformanceMode(builder,
++            mixer ? AAUDIO_PERFORMANCE_MODE_NONE : AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+     AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_VOICE_COMMUNICATION);
+     AAudioStreamBuilder_setErrorCallback(builder, audioErrorCallback, this);
+ 
+@@ -485,7 +501,8 @@ void ImsMediaAudioPlayer::restartAudioStream()
+     }
+ 
+     result = AAudioStream_waitForStateChange(
+-            mAudioStream, inputState, &nextState, 3 * AAUDIO_STATE_TIMEOUT_NANO);
++            mAudioStream, inputState, &nextState,
++            useMixerAudio() ? AAUDIO_START_TIMEOUT_NANO : (3 * AAUDIO_STATE_TIMEOUT_NANO));
+ 
+     if (result != AAUDIO_OK)
+     {

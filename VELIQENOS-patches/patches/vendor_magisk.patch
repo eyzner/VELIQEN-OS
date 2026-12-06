@@ -1,0 +1,169 @@
+diff --git a/Magisk/native/jni/systemproperties/prop_area.cpp b/Magisk/native/jni/systemproperties/prop_area.cpp
+index b834935694ea6bb0b13e817f989dee4ff5102316..d6173438ab7b3ffe288f57219706c4ed3652db8b 100644
+--- a/Magisk/native/jni/systemproperties/prop_area.cpp
++++ b/Magisk/native/jni/systemproperties/prop_area.cpp
+@@ -147,7 +147,7 @@ prop_area* prop_area::map_prop_area(const char* filename) {
+ }
+ 
+ void* prop_area::allocate_obj(const size_t size, uint_least32_t* const off) {
+-  const size_t aligned = __BIONIC_ALIGN(size, sizeof(uint_least32_t));
++  const size_t aligned = ((size + sizeof(uint_least32_t) - 1) & ~(sizeof(uint_least32_t) - 1));
+   if (bytes_used_ + aligned > pa_data_size_) {
+     return nullptr;
+   }
+diff --git a/Magisk/native/jni/utils/file.cpp b/Magisk/native/jni/utils/file.cpp
+index 42f8463b533e35e0665398ff9f131da476a554df..1fa06e0e22e95ec3416df761f4f4d0e0bcc2f029 100644
+--- a/Magisk/native/jni/utils/file.cpp
++++ b/Magisk/native/jni/utils/file.cpp
+@@ -104,7 +104,7 @@ void mv_f(const char *source, const char *destination) {
+ 	struct stat st;
+ 	xlstat(source, &st);
+ 	int src, dest;
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 
+ 	if (S_ISDIR(st.st_mode)) {
+ 		xmkdirs(destination, st.st_mode & 0777);
+@@ -127,7 +127,7 @@ void mv_dir(int src, int dest) {
+ 	struct dirent *entry;
+ 	DIR *dir;
+ 	int newsrc, newdest;
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 
+ 	dir = xfdopendir(src);
+ 	while ((entry = xreaddir(dir))) {
+@@ -156,7 +156,7 @@ void mv_dir(int src, int dest) {
+ 
+ void cp_afc(const char *source, const char *destination) {
+ 	int src, dest;
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 	getattr(source, &a);
+ 
+ 	if (S_ISDIR(a.st.st_mode)) {
+@@ -188,7 +188,7 @@ void clone_dir(int src, int dest, bool overwrite) {
+ 	DIR *dir;
+ 	int srcfd, destfd, newsrc, newdest;
+ 	char buf[PATH_MAX];
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 
+ 	dir = xfdopendir(src);
+ 	while ((entry = xreaddir(dir))) {
+@@ -229,7 +229,7 @@ void link_dir(int src, int dest) {
+ 	struct dirent *entry;
+ 	DIR *dir;
+ 	int newsrc, newdest;
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 
+ 	dir = xfdopendir(src);
+ 	while ((entry = xreaddir(dir))) {
+@@ -250,7 +250,7 @@ void link_dir(int src, int dest) {
+ 	}
+ }
+ 
+-int getattr(const char *path, struct file_attr *a) {
++int getattr(const char *path, struct magisk_file_attr *a) {
+ 	if (xlstat(path, &a->st) == -1)
+ 		return -1;
+ 	char *con;
+@@ -261,13 +261,13 @@ int getattr(const char *path, struct file_attr *a) {
+ 	return 0;
+ }
+ 
+-int getattrat(int dirfd, const char *name, struct file_attr *a) {
++int getattrat(int dirfd, const char *name, struct magisk_file_attr *a) {
+ 	char path[4096];
+ 	fd_pathat(dirfd, name, path, sizeof(path));
+ 	return getattr(path, a);
+ }
+ 
+-int fgetattr(int fd, struct file_attr *a) {
++int fgetattr(int fd, struct magisk_file_attr *a) {
+ 	if (xfstat(fd, &a->st) < 0)
+ 		return -1;
+ 	char *con;
+@@ -278,7 +278,7 @@ int fgetattr(int fd, struct file_attr *a) {
+ 	return 0;
+ }
+ 
+-int setattr(const char *path, struct file_attr *a) {
++int setattr(const char *path, struct magisk_file_attr *a) {
+ 	if (chmod(path, a->st.st_mode & 0777) < 0)
+ 		return -1;
+ 	if (chown(path, a->st.st_uid, a->st.st_gid) < 0)
+@@ -288,13 +288,13 @@ int setattr(const char *path, struct file_attr *a) {
+ 	return 0;
+ }
+ 
+-int setattrat(int dirfd, const char *name, struct file_attr *a) {
++int setattrat(int dirfd, const char *name, struct magisk_file_attr *a) {
+ 	char path[4096];
+ 	fd_pathat(dirfd, name, path, sizeof(path));
+ 	return setattr(path, a);
+ }
+ 
+-int fsetattr(int fd, struct file_attr *a) {
++int fsetattr(int fd, struct magisk_file_attr *a) {
+ 	if (fchmod(fd, a->st.st_mode & 0777) < 0)
+ 		return -1;
+ 	if (fchown(fd, a->st.st_uid, a->st.st_gid) < 0)
+@@ -305,13 +305,13 @@ int fsetattr(int fd, struct file_attr *a) {
+ }
+ 
+ void clone_attr(const char *source, const char *target) {
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 	getattr(source, &a);
+ 	setattr(target, &a);
+ }
+ 
+ void fclone_attr(int sourcefd, int targetfd) {
+-	struct file_attr a;
++	struct magisk_file_attr a;
+ 	fgetattr(sourcefd, &a);
+ 	fsetattr(targetfd, &a);
+ }
+diff --git a/Magisk/native/jni/utils/files.h b/Magisk/native/jni/utils/files.h
+index e38a5e8af1332ed4b73d35b3ddaf680cfe81d7c9..c0b4d5b30543b8f36e048ea992f0c10beb14cdee 100644
+--- a/Magisk/native/jni/utils/files.h
++++ b/Magisk/native/jni/utils/files.h
+@@ -3,7 +3,7 @@
+ #define do_align(p, a)  (((p) + (a) - 1) / (a) * (a))
+ #define align_off(p, a) (do_align(p, a) - (p))
+ 
+-struct file_attr {
++struct magisk_file_attr {
+ 	struct stat st;
+ 	char con[128];
+ };
+@@ -20,12 +20,12 @@ void mv_f(const char *source, const char *destination);
+ void mv_dir(int src, int dest);
+ void cp_afc(const char *source, const char *destination);
+ void link_dir(int src, int dest);
+-int getattr(const char *path, struct file_attr *a);
+-int getattrat(int dirfd, const char *name, struct file_attr *a);
+-int fgetattr(int fd, struct file_attr *a);
+-int setattr(const char *path, struct file_attr *a);
+-int setattrat(int dirfd, const char *name, struct file_attr *a);
+-int fsetattr(int fd, struct file_attr *a);
++int getattr(const char *path, struct magisk_file_attr *a);
++int getattrat(int dirfd, const char *name, struct magisk_file_attr *a);
++int fgetattr(int fd, struct magisk_file_attr *a);
++int setattr(const char *path, struct magisk_file_attr *a);
++int setattrat(int dirfd, const char *name, struct magisk_file_attr *a);
++int fsetattr(int fd, struct magisk_file_attr *a);
+ void fclone_attr(int sourcefd, int targetfd);
+ void clone_attr(const char *source, const char *target);
+ void fd_full_read(int fd, void **buf, size_t *size);
+diff --git a/Magisk/native/jni/utils/selinux.cpp b/Magisk/native/jni/utils/selinux.cpp
+index ed36961914967c7da803a82e84f1612807a854a4..7c53b3b1a061efc52bf9302c495dce579ac7e3e1 100644
+--- a/Magisk/native/jni/utils/selinux.cpp
++++ b/Magisk/native/jni/utils/selinux.cpp
+@@ -1,3 +1,4 @@
++#include <stdlib.h>
+ #include <sys/xattr.h>
+ #include <dlfcn.h>
+ #include <unistd.h>

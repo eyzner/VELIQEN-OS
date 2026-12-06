@@ -1,0 +1,12 @@
+diff --git a/model/PublicVolume.cpp b/model/PublicVolume.cpp
+index bf7aaa6b8bf3222e593c58a7437e328770056ed3..ad432fd025b7ecccf1ca52dc578b4126c100a0ea 100644
+--- a/model/PublicVolume.cpp
++++ b/model/PublicVolume.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <algorithm>
+ #include "PublicVolume.h"
+ 
+ #include "AppFuseUtil.h"

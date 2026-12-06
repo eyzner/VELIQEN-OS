@@ -1,0 +1,411 @@
+diff --git a/.github/workflows/build/action.yml b/.github/workflows/build/action.yml
+index 7e7fe88e445f654dd887195078667a63f0e06468..01760752bf5463f459ffa71a6734d839ce9675eb 100644
+--- a/.github/workflows/build/action.yml
++++ b/.github/workflows/build/action.yml
+@@ -6,7 +6,9 @@ runs:
+     steps:
+     - name: Install dependencies
+       shell: bash
+-      run: pip install pre-commit xmlschema
++      run: |
++        sudo apt -U install libxml2-utils
++        pip install pre-commit PyYAML xmlschema
+ 
+     - name: Lint
+       shell: bash
+diff --git a/.pre-commit-config.yaml b/.pre-commit-config.yaml
+index 5372b6025d6d62b86cb18f8a87699a7cd93829cf..19562c9221dbba90a539914d99352bbd49b23c31 100644
+--- a/.pre-commit-config.yaml
++++ b/.pre-commit-config.yaml
+@@ -28,3 +28,8 @@ repos:
+         entry: ./format.py
+         language: system
+         files: ^.*\.xml$
++      - id: make-apns
++        name: make apns
++        entry: ./make-apns.py --source upstream/apns-conf.xml --config merge-apns-conf.yaml --schema apns-conf.xsd
++        language: system
++        files: ^.*\.xml$
+diff --git a/CN.xml b/CN.xml
+index 97e09d690c271f8fb007a0c74bd5af229e9869fc..589ce86830e5a3f09a6deb8ad5f95fa26d958ae3 100644
+--- a/CN.xml
++++ b/CN.xml
+@@ -4,6 +4,75 @@
+     SPDX-License-Identifier: Apache-2.0
+ -->
+ <apns version="8">
++    <apn
++        mcc="460"
++        mnc="01"
++        carrier="中国联通 (China Unicom) NET IMS"
++        apn="ims"
++        carrier_id="1436"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="ims"
++    />
++    <apn
++        mcc="460"
++        mnc="03"
++        carrier="中国电信 (China Telecom) NET IMS"
++        apn="ims"
++        carrier_id="2237"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="ims"
++    />
++    <apn
++        mcc="460"
++        mnc="09"
++        carrier="中国联通 (China Unicom) NET IMS"
++        apn="ims"
++        carrier_id="1436"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="ims"
++    />
++    <apn
++        mcc="460"
++        mnc="11"
++        carrier="中国电信 (China Telecom) NET"
++        apn="ctnet"
++        authtype="3"
++        carrier_id="2237"
++        mtu="1400"
++        password="vnet.mobi"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="default,ia,supl,xcap"
++        user="ctnet@mycdma.cn"
++    />
++    <apn
++        mcc="460"
++        mnc="11"
++        carrier="中国电信 (China Telecom) NET IMS"
++        apn="ims"
++        carrier_id="2237"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="ims"
++    />
++    <apn
++        mcc="460"
++        mnc="11"
++        carrier="中国电信 (China Telecom) WAP&amp;MMS"
++        apn="ctwap"
++        authtype="3"
++        mmsc="http://mmsc.vnet.mobi"
++        mmsport="80"
++        mmsproxy="10.0.0.200"
++        password="vnet.mobi"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="mms"
++        user="ctwap@mycdma.cn"
++    />
+     <apn
+         mcc="460"
+         mnc="12"
+@@ -75,6 +144,38 @@
+         roaming_protocol="IPV4V6"
+         type="mms"
+     />
++    <apn
++        mcc="460"
++        mnc="15"
++        carrier="中国广电 (CBN) NET"
++        apn="cbnet"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="default,ia,supl,xcap"
++    />
++    <apn
++        mcc="460"
++        mnc="15"
++        carrier="中国广电 (CBN) NET IMS"
++        apn="ims"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="ims"
++    />
++    <apn
++        mcc="460"
++        mnc="15"
++        carrier="中国广电 (CBN) NET MMS"
++        apn="cmwap"
++        mmsc="http://mmsc.monternet.com"
++        mmsport="80"
++        mmsproxy="10.0.0.172"
++        port="80"
++        protocol="IPV4V6"
++        proxy="10.0.0.172"
++        roaming_protocol="IPV4V6"
++        type="mms"
++    />
+     <apn
+         mcc="460"
+         mnc="20"
+@@ -118,4 +219,36 @@
+         roaming_protocol="IPV4V6"
+         type="ims"
+     />
++    <apn
++        mcc="460"
++        mnc="60"
++        carrier="中国广电 (CBN) NET"
++        apn="cmnet"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="default,ia,supl,xcap"
++    />
++    <apn
++        mcc="460"
++        mnc="60"
++        carrier="中国广电 (CBN) NET IMS"
++        apn="ims"
++        protocol="IPV4V6"
++        roaming_protocol="IPV4V6"
++        type="ims"
++    />
++    <apn
++        mcc="460"
++        mnc="60"
++        carrier="中国广电 (CBN) NET MMS"
++        apn="cmwap"
++        mmsc="http://mmsc.monternet.com"
++        mmsport="80"
++        mmsproxy="10.0.0.172"
++        port="80"
++        protocol="IPV4V6"
++        proxy="10.0.0.172"
++        roaming_protocol="IPV4V6"
++        type="mms"
++    />
+ </apns>
+diff --git a/make-apns.py b/make-apns.py
+old mode 100644
+new mode 100755
+index 058848d6f31639e4ba13b158046229e5e48d6f2d..68bf8523f75ecfb0aae069ccd593841fffb458d5
+--- a/make-apns.py
++++ b/make-apns.py
+@@ -112,32 +112,38 @@ def load_config(path, known_attributes):
+         config = yaml.load(path.read_bytes(), Loader=StrictLoader)
+     except yaml.YAMLError as error:
+         raise BuildError(f'{path.name}: invalid YAML') from error
+-    if not isinstance(config, dict) or set(config) != {'overrides'}:
+-        raise BuildError('Expected build-time override rules')
+-    if not isinstance(config['overrides'], list):
+-        raise BuildError('overrides: expected a list')
+-    for number, rule in enumerate(config['overrides'], 1):
+-        label = f'overrides[{number}]'
+-        if not isinstance(rule, dict) or set(rule) != {'match', 'set'}:
+-            raise BuildError(f'{label}: unexpected rule fields')
+-        for field, attributes in rule.items():
+-            if not isinstance(attributes, dict) or not attributes:
+-                raise BuildError(
+-                    f'{label}.{field}: expected nonempty attributes'
+-                )
+-            if set(attributes) - known_attributes:
+-                raise BuildError(f'{label}.{field}: unknown APN attribute')
+-            for key, value in attributes.items():
+-                if key == 'type' and isinstance(value, list):
+-                    if not value or not all(
+-                        isinstance(item, str) for item in value
+-                    ):
+-                        raise BuildError(f'{label}.{field}: invalid type list')
+-                    attributes[key] = ','.join(value)
+-                elif value is not None and not isinstance(value, str):
++    if not isinstance(config, dict) or set(config) != {'excludes', 'overrides'}:
++        raise BuildError('Expected build-time exclude/override rules')
++    for group, fields in (
++        ('excludes', {'match'}),
++        ('overrides', {'match', 'set'}),
++    ):
++        if not isinstance(config[group], list):
++            raise BuildError(f'{group}: expected a list')
++        for number, rule in enumerate(config[group], 1):
++            label = f'{group}[{number}]'
++            if not isinstance(rule, dict) or set(rule) != fields:
++                raise BuildError(f'{label}: unexpected rule fields')
++            for field, attributes in rule.items():
++                if not isinstance(attributes, dict) or not attributes:
+                     raise BuildError(
+-                        f'{label}.{field}: values must be strings or null'
++                        f'{label}.{field}: expected nonempty attributes'
+                     )
++                if set(attributes) - known_attributes:
++                    raise BuildError(f'{label}.{field}: unknown APN attribute')
++                for key, value in attributes.items():
++                    if key == 'type' and isinstance(value, list):
++                        if not value or not all(
++                            isinstance(item, str) for item in value
++                        ):
++                            raise BuildError(
++                                f'{label}.{field}: invalid type list'
++                            )
++                        attributes[key] = ','.join(value)
++                    elif value is not None and not isinstance(value, str):
++                        raise BuildError(
++                            f'{label}.{field}: values must be strings or null'
++                        )
+     return config
+ 
+ 
+@@ -156,28 +162,31 @@ def matches(attributes, conditions):
+ 
+ def apply_rules(source, config):
+     targets = {}
+-    for number, rule in enumerate(config['overrides'], 1):
+-        label = f'overrides[{number}]'
+-        found = [
+-            identity
+-            for identity, attrs in enumerate(source)
+-            if matches(attrs, rule['match'])
+-        ]
+-        if len(found) != 1:
+-            raise BuildError(
+-                f'{label}: matched {len(found)} upstream APNs; expected one'
+-            )
+-        identity = found[0]
+-        if identity in targets:
+-            raise BuildError(
+-                f'{label}: target already used by {targets[identity][0]}'
+-            )
+-        targets[identity] = (label, rule['set'])
++    for group in ('excludes', 'overrides'):
++        for number, rule in enumerate(config[group], 1):
++            label = f'{group}[{number}]'
++            found = [
++                identity
++                for identity, attrs in enumerate(source)
++                if matches(attrs, rule['match'])
++            ]
++            if len(found) != 1:
++                raise BuildError(
++                    f'{label}: matched {len(found)} upstream APNs; expected one'
++                )
++            identity = found[0]
++            if identity in targets:
++                raise BuildError(
++                    f'{label}: target already used by {targets[identity][0]}'
++                )
++            targets[identity] = (label, rule.get('set'))
+     result = []
+     for identity, attrs in enumerate(source):
+         attributes = dict(attrs)
+         if identity in targets:
+             changes = targets[identity][1]
++            if changes is None:
++                continue
+             for key, value in changes.items():
+                 if value is None:
+                     attributes.pop(key, None)
+diff --git a/merge-apns-conf.yaml b/merge-apns-conf.yaml
+index 56d3fa20db6e2e865c500ab59a6cf6c13a5d810b..5400b47e522cdbd9f421a088cd382d2dd3cd1881 100644
+--- a/merge-apns-conf.yaml
++++ b/merge-apns-conf.yaml
+@@ -1,3 +1,22 @@
++excludes:
++- match:
++    carrier: 沃3G手机上网 (China Unicom)
++    mcc: '460'
++    mnc: '01'
++    apn: 3gwap
++    type: default,supl
++- match:
++    carrier: 'ctlte'
++    mcc: '460'
++    mnc: '11'
++    apn: ctlte
++    type: 'cbs,default,supl,hipri,fota'
++- match:
++    carrier: CTWAP
++    mcc: '460'
++    mnc: '11'
++    apn: ctwap
++    type: mms
+ overrides:
+ - match:
+     carrier: Orange MG MMS
+@@ -100,6 +119,81 @@ overrides:
+   set:
+     protocol: IPV4V6
+     roaming_protocol: IPV4V6
++- match:
++    carrier: 沃3G连接互联网 (China Unicom)
++    carrier_id: '1436'
++    mcc: '460'
++    mnc: '01'
++    apn: 3gnet
++    type: default,supl
++    mvno_type: null
++    mvno_match_data: null
++  set:
++    type: default,ia,supl,xcap
++    roaming_protocol: IPV4V6
++    protocol: IPV4V6
++- match:
++    carrier: 联通彩信 (China Unicom)
++    carrier_id: '1436'
++    mcc: '460'
++    mnc: '01'
++    apn: 3gwap
++    type: mms
++    mvno_type: null
++    mvno_match_data: null
++  set:
++    protocol: IPV4V6
++    roaming_protocol: IPV4V6
++- match:
++    carrier: CTNET
++    carrier_id: '2237'
++    mcc: '460'
++    mnc: '03'
++    apn: ctnet
++    type: cbs,default,hipri,fota
++    mvno_type: null
++    mvno_match_data: null
++  set:
++    protocol: IPV4V6
++    roaming_protocol: IPV4V6
++- match:
++    carrier: CTWAP
++    carrier_id: '2237'
++    mcc: '460'
++    mnc: '03'
++    apn: ctwap
++    type: default,mms,supl,hipri,fota,cbs
++    mvno_type: null
++    mvno_match_data: null
++  set:
++    protocol: IPV4V6
++    roaming_protocol: IPV4V6
++- match:
++    carrier: China Unicom 3G
++    carrier_id: '1436'
++    mcc: '460'
++    mnc: '09'
++    apn: 3gnet
++    type: default,supl
++    mvno_type: null
++    mvno_match_data: null
++  set:
++    type: default,ia,supl,xcap
++    roaming_protocol: IPV4V6
++    protocol: IPV4V6
++- match:
++    carrier: China Unicom wap
++    carrier_id: '1436'
++    mcc: '460'
++    mnc: '09'
++    apn: 3gwap
++    type: default,mms
++    mvno_type: null
++    mvno_match_data: null
++  set:
++    type: mms
++    protocol: IPV4V6
++    roaming_protocol: IPV4V6
+ - match:
+     carrier: 台灣大哥大TS (Internet)
+     carrier_id: '1886'

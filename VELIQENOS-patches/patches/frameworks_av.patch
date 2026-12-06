@@ -1,0 +1,644 @@
+diff --git a/media/codec2/components/apv/C2SoftApvDec.cpp b/media/codec2/components/apv/C2SoftApvDec.cpp
+index e32766ee1cb4151e3bb5ea1e9e6530b84c96b2b2..9b2c126b2af09ab2a32bf1ae35b8bc5d77d122b7 100644
+--- a/media/codec2/components/apv/C2SoftApvDec.cpp
++++ b/media/codec2/components/apv/C2SoftApvDec.cpp
+@@ -972,18 +972,21 @@ void C2SoftApvDec::process(const std::unique_ptr<C2Work>& work,
+             oapv_frm_info_t* finfo = &aui.frm_info[i];
+             oapv_frm_t* frm = &mOutFrames.frm[i];
+ 
+-            if (mWidth != finfo->w || mHeight != finfo->h) {
+-                mWidth = finfo->w;
+-                mHeight = finfo->h;
+-                reportResolutionChange = true;
+-            }
+-
+-            if (mWidth > MAX_SUPPORTED_WIDTH || mHeight > MAX_SUPPORTED_HEIGHT) {
+-                ALOGE("Stream resolution of %dx%d is not supported.", mWidth, mHeight);
++            if (finfo->w > MAX_SUPPORTED_WIDTH || finfo->h > MAX_SUPPORTED_HEIGHT) {
++                ALOGE("Stream resolution of %dx%d is not supported.", finfo->w, finfo->h);
+                 work->result = C2_CORRUPTED;
+                 return;
+             }
+ 
++            if (finfo->pbu_type == OAPV_PBU_TYPE_PRIMARY_FRAME && !reportResolutionChange) {
++                if (mWidth != finfo->w || mHeight != finfo->h) {
++                    mWidth = finfo->w;
++                    mHeight = finfo->h;
++                    reportResolutionChange = true;
++                }
++            }
++
++
+             if (frm->imgb != NULL && (frm->imgb->w[0] != finfo->w || frm->imgb->h[0] != finfo->h)) {
+                 frm->imgb->release(frm->imgb);
+                 frm->imgb = NULL;
+@@ -1333,6 +1336,22 @@ status_t C2SoftApvDec::outputBuffer(const std::shared_ptr<C2BlockPool>& pool,
+ 
+     C2MemoryUsage usage = {C2MemoryUsage::CPU_READ, C2MemoryUsage::CPU_WRITE};
+ 
++    uint32_t outWidth = imgbOutput->w[0];
++    uint32_t outHeight = imgbOutput->h[0];
++    if (outWidth == 0 || outHeight == 0 || outWidth > MAX_SUPPORTED_WIDTH ||
++        outHeight > MAX_SUPPORTED_HEIGHT) {
++        ALOGE("Primary-frame imgb dimensions invalid: %ux%u", outWidth, outHeight);
++        work->result = C2_CORRUPTED;
++        return UNKNOWN_ERROR;
++    }
++
++    if (outWidth != mWidth || outHeight != mHeight) {
++        ALOGW("Output dimensions mismatch: imgb(%ux%u) vs mWidth/mHeight(%ux%u)", outWidth,
++              outHeight, mWidth, mHeight);
++        mWidth = outWidth;
++        mHeight = outHeight;
++    }
++
+     // check. align height to 2 times does not work.
+     c2_status_t err =
+             pool->fetchGraphicBlock(align(mWidth, 16), align(mHeight, 16), format, usage, &block);
+diff --git a/media/libaudiohal/impl/DevicesFactoryHalAidl.cpp b/media/libaudiohal/impl/DevicesFactoryHalAidl.cpp
+index a14a1fce56188b5e656edf7979b4d0103f61c797..b4c2d362e7c851c116a75ce1ccca0408e6904917 100644
+--- a/media/libaudiohal/impl/DevicesFactoryHalAidl.cpp
++++ b/media/libaudiohal/impl/DevicesFactoryHalAidl.cpp
+@@ -156,6 +156,13 @@ status_t DevicesFactoryHalAidl::getDeviceNames(std::vector<std::string> *names)
+                 if (strcmp(instance, "default") == 0) instance = "primary";
+                 static_cast<decltype(names)>(context)->push_back(instance);
+             });
++    // sysbta replaces the vendor bluetooth modules when enabled
++    const bool useSysbta = property_get_bool("persist.bluetooth.system_audio_hal.enabled", false);
++    std::erase_if(*names, [useSysbta](const std::string& name) {
++        if (!useSysbta) return name == "sysbta";
++        return name == "a2dp" || name == "a2dpsink" || name == "bluetooth" ||
++                name == "bluetooth_qti";
++    });
+     std::sort(names->begin(), names->end(), [](const std::string& lhs,
+                     const std::string& rhs) {
+         // This order corresponds to the canonical order of modules as specified in
+diff --git a/media/libmedia/omx/1.0/WOmxNode.cpp b/media/libmedia/omx/1.0/WOmxNode.cpp
+index 2cd8b760d1a14c0e7569f5dbb5c00b8ce9607368..ee40444b0297061edc4dae4ace356cf0f5b112bf 100644
+--- a/media/libmedia/omx/1.0/WOmxNode.cpp
++++ b/media/libmedia/omx/1.0/WOmxNode.cpp
+@@ -47,12 +47,12 @@ status_t LWOmxNode::getParameter(
+     status_t transStatus = toStatusT(mBase->getParameter(
+             toRawIndexType(index),
+             tParams,
+-            [&fnStatus, params](
++            [&fnStatus, params, size](
+                     Status status, hidl_vec<uint8_t> const& outParams) {
+                 fnStatus = toStatusT(status);
+                 std::copy(
+                         outParams.data(),
+-                        outParams.data() + outParams.size(),
++                        outParams.data() + std::min(outParams.size(), size),
+                         static_cast<uint8_t*>(params));
+             }));
+     return transStatus == NO_ERROR ? fnStatus : transStatus;
+@@ -77,7 +77,7 @@ status_t LWOmxNode::getConfig(
+                 fnStatus = toStatusT(status);
+                 std::copy(
+                         outParams.data(),
+-                        outParams.data() + size,
++                        outParams.data() + std::min(outParams.size(), size),
+                         static_cast<uint8_t*>(params));
+             }));
+     return transStatus == NO_ERROR ? fnStatus : transStatus;
+diff --git a/media/libmediaplayerservice/StagefrightMetadataRetriever.cpp b/media/libmediaplayerservice/StagefrightMetadataRetriever.cpp
+index 86791419dbc823eecadd7827bb676f422a10b09e..03332d85e9ab06813c6312f501ee4444eaa4e3fe 100644
+--- a/media/libmediaplayerservice/StagefrightMetadataRetriever.cpp
++++ b/media/libmediaplayerservice/StagefrightMetadataRetriever.cpp
+@@ -614,7 +614,7 @@ void StagefrightMetadataRetriever::parseMetaData() {
+ 
+     float captureFps;
+     if (meta->findFloat(kKeyCaptureFramerate, &captureFps)) {
+-        sprintf(tmp, "%f", captureFps);
++        snprintf(tmp, sizeof(tmp), "%f", captureFps);
+         mMetaData.add(METADATA_KEY_CAPTURE_FRAMERATE, String8(tmp));
+     }
+ 
+diff --git a/media/libstagefright/FrameDecoder.cpp b/media/libstagefright/FrameDecoder.cpp
+index 7613ed2906017c83f9df80facf90086fee265db2..4bcb96136dabffea04f25925eade308e19150e08 100644
+--- a/media/libstagefright/FrameDecoder.cpp
++++ b/media/libstagefright/FrameDecoder.cpp
+@@ -1356,6 +1356,22 @@ status_t MediaImageDecoder::onOutputReceived(
+         height = slice_height;
+     }
+ 
++    if (crop_left < 0 || crop_top < 0 || crop_right < crop_left || crop_bottom < crop_top
++            || width <= 0 || height <= 0 || crop_bottom >= height || crop_right >= width
++            || stride < 0) {
++        ALOGE("Invalid crop, width and height in outputFormat. crop_left: %d, crop_right: %d,"
++                " crop_top: %d, crop_bottom: %d, width: %d, height: %d", crop_left, crop_right,
++                crop_top, crop_bottom, width, height);
++        return ERROR_MALFORMED;
++    }
++    if (stride < 0 || (stride & 1) != 0) {
++        // stride could be zero and must be even.
++        // If the client set the stride to zero,
++        // the BitmapParams constructor calculates it based on width and bpp.
++        ALOGE("Invalid stride in outputFormat: %d", stride);
++        return ERROR_MALFORMED;
++    }
++
+     int32_t crop_width, crop_height;
+     crop_width = crop_right - crop_left + 1;
+     crop_height = crop_bottom - crop_top + 1;
+diff --git a/media/libstagefright/omx/1.0/WOmxNode.cpp b/media/libstagefright/omx/1.0/WOmxNode.cpp
+index 1dc7c7b6f0c125b961c897e80047f811ffa7e7ff..05e0045b35e413452dd3d329aefeaf718ce6e585 100644
+--- a/media/libstagefright/omx/1.0/WOmxNode.cpp
++++ b/media/libstagefright/omx/1.0/WOmxNode.cpp
+@@ -50,12 +50,12 @@ status_t LWOmxNode::getParameter(
+     status_t transStatus = toStatusT(mBase->getParameter(
+             toRawIndexType(index),
+             tParams,
+-            [&fnStatus, params](
++            [&fnStatus, params, size](
+                     Status status, hidl_vec<uint8_t> const& outParams) {
+                 fnStatus = toStatusT(status);
+                 std::copy(
+                         outParams.data(),
+-                        outParams.data() + outParams.size(),
++                        outParams.data() + std::min(outParams.size(), size),
+                         static_cast<uint8_t*>(params));
+             }));
+     return transStatus == NO_ERROR ? fnStatus : transStatus;
+@@ -80,7 +80,7 @@ status_t LWOmxNode::getConfig(
+                 fnStatus = toStatusT(status);
+                 std::copy(
+                         outParams.data(),
+-                        outParams.data() + size,
++                        outParams.data() + std::min(outParams.size(), size),
+                         static_cast<uint8_t*>(params));
+             }));
+     return transStatus == NO_ERROR ? fnStatus : transStatus;
+diff --git a/media/module/extractors/mp4/MPEG4Extractor.cpp b/media/module/extractors/mp4/MPEG4Extractor.cpp
+index 0396fe797a1c7d9a2269fc07b529dd0b47ae7db4..b9e29207a5f6c4bb53817e0021ff7a3d684fc22b 100644
+--- a/media/module/extractors/mp4/MPEG4Extractor.cpp
++++ b/media/module/extractors/mp4/MPEG4Extractor.cpp
+@@ -201,7 +201,7 @@ private:
+     uint64_t mElstInitialEmptyEditTicks;
+ 
+     size_t parseNALSize(const uint8_t *data) const;
+-    status_t parseChunk(off64_t *offset);
++    status_t parseChunk(off64_t *offset, int depth = 0);
+     status_t parseTrackFragmentHeader(off64_t offset, off64_t size);
+     status_t parseTrackFragmentRun(off64_t offset, off64_t size);
+     status_t parseSampleAuxiliaryInformationSizes(off64_t offset, off64_t size);
+@@ -5903,7 +5903,10 @@ media_status_t MPEG4Source::stop() {
+     return AMEDIA_OK;
+ }
+ 
+-status_t MPEG4Source::parseChunk(off64_t *offset) {
++status_t MPEG4Source::parseChunk(off64_t *offset, int depth) {
++    if (depth > 100) {
++        return ERROR_MALFORMED;
++    }
+     uint32_t hdr[2];
+     if (mDataSource->readAt(*offset, hdr, 8) < 8) {
+         return ERROR_IO;
+@@ -5944,7 +5947,7 @@ status_t MPEG4Source::parseChunk(off64_t *offset) {
+                 mCurrentMoofSize = chunk_data_size;
+             }
+             while (*offset < stop_offset) {
+-                status_t err = parseChunk(offset);
++                status_t err = parseChunk(offset, depth + 1);
+                 if (err != OK) {
+                     return err;
+                 }
+@@ -5982,7 +5985,7 @@ status_t MPEG4Source::parseChunk(off64_t *offset) {
+                         mNextMoofOffset = *offset;
+                         break;
+                     } else if (chunk_type == FOURCC("mdat") && chunk_size > 0) {
+-                        status_t err = parseChunk(offset);
++                        status_t err = parseChunk(offset, depth + 1);
+                         if (err != OK) {
+                             return err;
+                         }
+diff --git a/services/audiopolicy/common/managerdefinitions/include/HwModule.h b/services/audiopolicy/common/managerdefinitions/include/HwModule.h
+index 0c695fd7cdd9222df74445944b29c3de9fd0dfaa..f3b75771eac5cc0eda60ed7e7152d39b8027a95b 100644
+--- a/services/audiopolicy/common/managerdefinitions/include/HwModule.h
++++ b/services/audiopolicy/common/managerdefinitions/include/HwModule.h
+@@ -43,6 +43,14 @@ public:
+     HwModule(const char *name, uint32_t halVersion = 0);
+     ~HwModule();
+ 
++    // Select the system Bluetooth HAL before this module is opened.
++    // Keep the original profile and device graph alive.
++    bool renameToSysbtaBeforeLoad() {
++        if (getHandle() != AUDIO_MODULE_HANDLE_NONE) return false;
++        mName = "sysbta";
++        return true;
++    }
++
+     const char *getName() const { return mName.c_str(); }
+ 
+     const DeviceVector &getDeclaredDevices() const { return mDeclaredDevices; }
+@@ -130,7 +138,7 @@ public:
+ private:
+     void refreshSupportedDevices();
+ 
+-    const String8 mName; // base name of the audio HW module (primary, a2dp ...)
++    String8 mName; // base name of the audio HW module (primary, a2dp ...)
+     audio_module_handle_t mHandle;
+     OutputProfileCollection mOutputProfiles; // output profiles exposed by this module
+     InputProfileCollection mInputProfiles;  // input profiles exposed by this module
+diff --git a/services/audiopolicy/common/managerdefinitions/src/AudioPolicyConfig.cpp b/services/audiopolicy/common/managerdefinitions/src/AudioPolicyConfig.cpp
+index 10973417e84083039a86fbf24b40f254b4e00799..99e5876d2c01d5c2bf33f40f285f365ad4219523 100644
+--- a/services/audiopolicy/common/managerdefinitions/src/AudioPolicyConfig.cpp
++++ b/services/audiopolicy/common/managerdefinitions/src/AudioPolicyConfig.cpp
+@@ -79,10 +79,18 @@ status_t aidl2legacy_AudioHwModule_HwModule(const media::AudioHwModule& aidl,
+     DeviceVector devicePorts;
+     const int defaultDeviceFlag = 1 << AudioPortDeviceExt::FLAG_INDEX_DEFAULT_DEVICE;
+     std::unordered_map<int32_t, sp<PolicyAudioPort>> ports;
++    // A2DP ports of the primary module interfere with sysbta
++    const bool eraseA2dp = aidl.name == AUDIO_HARDWARE_MODULE_ID_PRIMARY &&
++            property_get_bool("persist.bluetooth.system_audio_hal.enabled", false);
+     for (const auto& aidlPort : aidl.ports) {
+         const bool isInput = aidlPort.flags.getTag() == AudioIoFlags::input;
+         audio_port_v7 legacyPort = VALUE_OR_RETURN_STATUS(
+                 aidl2legacy_AudioPort_audio_port_v7(aidlPort, isInput));
++        if (eraseA2dp && legacyPort.type == AUDIO_PORT_TYPE_DEVICE &&
++                audio_is_a2dp_out_device(legacyPort.ext.device.type)) {
++            ALOGI("Erasing A2DP device port %s", aidlPort.name.c_str());
++            continue;
++        }
+         // This conversion fills out both 'hal' and 'sys' parts.
+         media::AudioPortFw fwPort = VALUE_OR_RETURN_STATUS(
+                 legacy2aidl_audio_port_v7_AudioPortFw(legacyPort));
+@@ -139,6 +147,7 @@ status_t aidl2legacy_AudioHwModule_HwModule(const media::AudioHwModule& aidl,
+     (*legacy)->setDeclaredDevices(devicePorts);
+     AudioRouteVector routes;
+     for (const auto& aidlRoute : aidl.routes) {
++        if (eraseA2dp && ports.count(aidlRoute.sinkPortId) == 0) continue;
+         sp<AudioRoute> legacy = VALUE_OR_RETURN_STATUS(aidl2legacy_AudioRoute(aidlRoute, ports));
+         routes.add(legacy);
+     }
+@@ -296,6 +305,38 @@ status_t AudioPolicyConfig::loadFromXml(const std::string& xmlFilePath, bool for
+     status_t status = forVts ? deserializeAudioPolicyFileForVts(xmlFilePath.c_str(), this)
+             : deserializeAudioPolicyFile(xmlFilePath.c_str(), this);
+     if (status == NO_ERROR) {
++        // Legacy MediaTek vendors use the XML/HIDL path. In software Bluetooth mode,
++        // route a dedicated A2DP module to the matching system HAL instance.
++        const std::string board = android::base::GetProperty("ro.board.platform", "");
++        if (!forVts && board.rfind("mt", 0) == 0 &&
++                property_get_bool("persist.bluetooth.system_audio_hal.enabled", false) &&
++                mHwModules.getModuleFromName("sysbta") == nullptr) {
++            const auto bluetooth = mHwModules.getModuleFromName("bluetooth");
++            if (bluetooth != nullptr && bluetooth->getInputProfiles().size() == 0) {
++                const auto& devices = bluetooth->getDeclaredDevices();
++                bool hasA2dp = false;
++                bool dedicated = devices.size() != 0;
++                for (const auto& device : devices) {
++                    const auto type = device->type();
++                    hasA2dp |= audio_is_a2dp_out_device(type);
++                    dedicated &= audio_is_a2dp_out_device(type) ||
++                            type == AUDIO_DEVICE_OUT_HEARING_AID;
++                }
++                // A mixed module or duplicate A2DP in the primary HAL needs separate
++                // device-specific handling. Never replace a module carrying SCO.
++                for (const auto& module : mHwModules) {
++                    if (module == bluetooth) continue;
++                    for (const auto& device : module->getDeclaredDevices()) {
++                        if (audio_is_a2dp_out_device(device->type())) dedicated = false;
++                    }
++                }
++                if (dedicated && hasA2dp) {
++                    if (bluetooth->renameToSysbtaBeforeLoad()) {
++                        ALOGI("VELIQEN MTK: HIDL sysbta with original routes");
++                    }
++                }
++            }
++        }
+         mSource = xmlFilePath;
+         augmentData();
+     } else {
+diff --git a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
+index 6f19a7a145963238fa90d69746963d44becb916d..9d4490b746f59df3539fa3830d4bc785a9e89847 100644
+--- a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
++++ b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
+@@ -22,6 +22,7 @@
+ #include <utility>
+ #include <variant>
+ 
++#include <android-base/properties.h>
+ #include <libxml/parser.h>
+ #include <libxml/xinclude.h>
+ #include <media/convert.h>
+@@ -32,6 +33,7 @@
+ #include "IOProfile.h"
+ #include "Serializer.h"
+ #include "TypeConverter.h"
++#include "VeliqenMtkA2dpXml.h"
+ 
+ namespace android {
+ 
+@@ -888,6 +890,20 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
+                 __func__, version.c_str());
+         return BAD_VALUE;
+     }
++    // VELIQEN: the vendor can combine A2DP, hearing aids and LE Audio in
++    // one HIDL module or duplicate the A2DP sinks in primary. Split the
++    // classic playback graph before a single HwModule has been constructed.
++    // Leave the VTS loader and the simple G100-style path unchanged.
++    if (!ignoreVendorExtensions && (version == "7.0" || version == "7.1") &&
++            android::base::GetProperty("ro.board.platform", "").rfind("mt", 0) == 0 &&
++            android::base::GetBoolProperty("persist.bluetooth.system_audio_hal.enabled", false)) {
++        auto candidate = make_xmlUnique(xmlCopyDoc(doc.get(), 1));
++        if (candidate && android::veliqen::mtk_audio::rewrite(candidate.get())) {
++            doc.swap(candidate);
++            root = xmlDocGetRootElement(doc.get());
++            ALOGI("VELIQEN MTK: HIDL sysbta split A2DP routes");
++        }
++    }
+     // Let's deserialize children
+     // Modules
+     ModuleTraits::Collection modules;
+diff --git a/services/audiopolicy/common/managerdefinitions/src/VeliqenMtkA2dpXml.h b/services/audiopolicy/common/managerdefinitions/src/VeliqenMtkA2dpXml.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..3407b411a1cc5528580ccb7ba6cc2c37d831984c
+--- /dev/null
++++ b/services/audiopolicy/common/managerdefinitions/src/VeliqenMtkA2dpXml.h
+@@ -0,0 +1,285 @@
++// VELIQEN OS: separate classic Bluetooth media ports before XML deserialization.
++#pragma once
++
++#include <libxml/tree.h>
++
++#include <algorithm>
++#include <map>
++#include <set>
++#include <sstream>
++#include <string>
++#include <vector>
++
++namespace android::veliqen::mtk_audio {
++
++using Nodes = std::vector<xmlNodePtr>;
++using Names = std::set<std::string>;
++
++inline std::string attribute(xmlNodePtr node, const char* key) {
++    xmlChar* value = xmlGetProp(node, BAD_CAST key);
++    if (!value) return {};
++    std::string result(reinterpret_cast<const char*>(value));
++    xmlFree(value);
++    return result;
++}
++
++inline Nodes children(xmlNodePtr parent, const char* name) {
++    Nodes result;
++    if (parent) {
++        for (auto* child = parent->children; child; child = child->next) {
++            if (child->type == XML_ELEMENT_NODE && xmlStrEqual(child->name, BAD_CAST name)) {
++                result.push_back(child);
++            }
++        }
++    }
++    return result;
++}
++
++inline xmlNodePtr section(xmlNodePtr parent, const char* name) {
++    const auto found = children(parent, name);
++    return found.size() == 1 ? found.front() : nullptr;
++}
++
++inline Names sources(xmlNodePtr route) {
++    Names result;
++    std::istringstream input(attribute(route, "sources"));
++    std::string name;
++    while (std::getline(input, name, ',')) {
++        const auto first = name.find_first_not_of(" \t\r\n");
++        if (first != std::string::npos) {
++            result.insert(name.substr(first, name.find_last_not_of(" \t\r\n") - first + 1));
++        }
++    }
++    return result;
++}
++
++inline bool intersects(const Names& left, const Names& right) {
++    for (const auto& name : left) {
++        if (right.count(name)) return true;
++    }
++    return false;
++}
++
++inline bool isA2dp(const std::string& type) {
++    return type == "AUDIO_DEVICE_OUT_BLUETOOTH_A2DP" ||
++           type == "AUDIO_DEVICE_OUT_BLUETOOTH_A2DP_HEADPHONES" ||
++           type == "AUDIO_DEVICE_OUT_BLUETOOTH_A2DP_SPEAKER";
++}
++
++inline bool isHearingAid(const std::string& type) {
++    return type == "AUDIO_DEVICE_OUT_HEARING_AID";
++}
++
++inline void erase(xmlNodePtr node) {
++    xmlUnlinkNode(node);
++    xmlFreeNode(node);
++}
++
++inline bool referencesAttachedDevice(xmlNodePtr module, const Names& names) {
++    Nodes entries = children(section(module, "attachedDevices"), "item");
++    const auto defaults = children(module, "defaultOutputDevice");
++    entries.insert(entries.end(), defaults.begin(), defaults.end());
++    for (auto* node : entries) {
++        xmlChar* value = xmlNodeGetContent(node);
++        if (!value) return true;
++        std::string name(reinterpret_cast<const char*>(value));
++        xmlFree(value);
++        const auto first = name.find_first_not_of(" \t\r\n");
++        if (first != std::string::npos &&
++                names.count(name.substr(first, name.find_last_not_of(" \t\r\n") - first + 1))) {
++            return true;
++        }
++    }
++    return false;
++}
++
++// All three classic media destinations must exist, as on the supplied vendor.
++// Only the named, dedicated playback profiles may be moved to the system HAL.
++struct PlaybackPorts {
++    Nodes devices;
++    Nodes mixPorts;
++    Nodes routes;
++    Names deviceNames;
++    Names mixNames;
++    bool valid = false;
++};
++
++inline PlaybackPorts playbackPorts(xmlNodePtr module) {
++    PlaybackPorts result;
++    Names types;
++    std::map<std::string, std::string> expectedSource;
++    unsigned a2dpCount = 0;
++    for (auto* port : children(section(module, "devicePorts"), "devicePort")) {
++        const auto type = attribute(port, "type");
++        if (!isA2dp(type) && !isHearingAid(type)) continue;
++        const auto name = attribute(port, "tagName");
++        if (attribute(port, "role") != "sink" || name.empty() ||
++                !types.insert(type).second || !result.deviceNames.insert(name).second) {
++            return result;
++        }
++        if (isA2dp(type)) ++a2dpCount;
++        const std::string mix = isA2dp(type) ? "a2dp output" : "hearing aid output";
++        expectedSource.emplace(name, mix);
++        result.mixNames.insert(mix);
++        result.devices.push_back(port);
++    }
++    if (a2dpCount != 3 || referencesAttachedDevice(module, result.deviceNames)) return result;
++
++    Names mixFound;
++    for (auto* port : children(section(module, "mixPorts"), "mixPort")) {
++        const auto name = attribute(port, "name");
++        if (!result.mixNames.count(name)) continue;
++        // System playback does not accept vendor compressed-offload stream flags.
++        if (attribute(port, "role") != "source" || !attribute(port, "flags").empty() ||
++                !mixFound.insert(name).second) return result;
++        result.mixPorts.push_back(port);
++    }
++    if (mixFound != result.mixNames) return result;
++
++    Names sinksFound;
++    for (auto* route : children(section(module, "routes"), "route")) {
++        const auto sink = attribute(route, "sink");
++        const auto from = sources(route);
++        if (result.deviceNames.count(sink)) {
++            if (attribute(route, "type") != "mix" ||
++                    from != Names{expectedSource.at(sink)} || !sinksFound.insert(sink).second) {
++                return result;
++            }
++            result.routes.push_back(route);
++        } else if (result.mixNames.count(sink) || intersects(from, result.mixNames) ||
++                   intersects(from, result.deviceNames)) {
++            return result;
++        }
++    }
++    result.valid = sinksFound == result.deviceNames;
++    return result;
++}
++
++inline bool copyPorts(xmlDocPtr doc, xmlNodePtr module, const char* name,
++                      const Nodes& ports, bool softwareDevices = false) {
++    auto* collection = xmlNewChild(module, nullptr, BAD_CAST name, nullptr);
++    if (!collection) return false;
++    for (auto* source : ports) {
++        auto* copy = xmlDocCopyNode(source, doc, 1);
++        if (!copy) return false;
++        if (softwareDevices) xmlUnsetProp(copy, BAD_CAST "encodedFormats");
++        if (!xmlAddChild(collection, copy)) {
++            xmlFreeNode(copy);
++            return false;
++        }
++    }
++    return true;
++}
++
++// Caller provides a disposable copy of the parsed document. On any failed
++// topology check the original document remains the input to the serializer.
++inline bool rewrite(xmlDocPtr doc) {
++    auto* root = xmlDocGetRootElement(doc);
++    auto* modules = section(root, "modules");
++    if (!modules) return false;
++    const auto all = children(modules, "module");
++    xmlNodePtr primary = nullptr;
++    xmlNodePtr bluetooth = nullptr;
++    Names moduleNames;
++    for (auto* module : all) {
++        const auto name = attribute(module, "name");
++        if (name.empty() || name == "sysbta" || !moduleNames.insert(name).second) return false;
++        if (name == "primary") primary = module;
++        if (name == "bluetooth" || name == "a2dp") {
++            const auto devices = children(section(module, "devicePorts"), "devicePort");
++            if (std::any_of(devices.begin(), devices.end(), [](auto* port) {
++                        return isA2dp(attribute(port, "type"));
++                    })) {
++                if (bluetooth) return false;
++                bluetooth = module;
++            }
++        }
++    }
++    if (!primary || !bluetooth) return false;
++
++    auto ports = playbackPorts(bluetooth);
++    if (!ports.valid) return false;
++    Nodes duplicates;
++    Names duplicateNames;
++    Names duplicateTypes;
++    for (auto* module : all) {
++        if (module == bluetooth) continue;
++        for (auto* port : children(section(module, "devicePorts"), "devicePort")) {
++            const auto type = attribute(port, "type");
++            if (isHearingAid(type)) return false;
++            if (!isA2dp(type)) continue;
++            const auto name = attribute(port, "tagName");
++            if (module != primary || name.empty() || attribute(port, "role") != "sink" ||
++                    !duplicateTypes.insert(type).second || !duplicateNames.insert(name).second) {
++                return false;
++            }
++            duplicates.push_back(port);
++        }
++    }
++    if ((!duplicates.empty() && duplicates.size() != 3) ||
++            referencesAttachedDevice(primary, duplicateNames)) return false;
++
++    // Keep primary PCM/compressed profiles only when every source of a removed
++    // duplicate route also belongs to another retained route.
++    Nodes duplicateRoutes;
++    Names duplicateSinks;
++    Names removedSources;
++    Names retainedSources;
++    for (auto* route : children(section(primary, "routes"), "route")) {
++        const auto sink = attribute(route, "sink");
++        const auto from = sources(route);
++        if (intersects(from, duplicateNames)) return false;
++        if (duplicateNames.count(sink)) {
++            if (from.empty() || !duplicateSinks.insert(sink).second) return false;
++            duplicateRoutes.push_back(route);
++            removedSources.insert(from.begin(), from.end());
++        } else {
++            retainedSources.insert(from.begin(), from.end());
++        }
++    }
++    if (duplicateSinks != duplicateNames ||
++            !std::includes(retainedSources.begin(), retainedSources.end(),
++                           removedSources.begin(), removedSources.end())) return false;
++
++    const auto btDevices = children(section(bluetooth, "devicePorts"), "devicePort");
++    const auto btMixes = children(section(bluetooth, "mixPorts"), "mixPort");
++    const auto btRoutes = children(section(bluetooth, "routes"), "route");
++    const bool dedicated = btDevices.size() == ports.devices.size() &&
++            btMixes.size() == ports.mixPorts.size() && btRoutes.size() == ports.routes.size();
++    // Preserve the proven G100 path in AudioPolicyConfig.cpp for simple modules.
++    if (dedicated && duplicates.empty() && attribute(bluetooth, "name") == "bluetooth") {
++        return false;
++    }
++
++    // The remaining vendor module must retain both ports and routes, or be fully
++    // replaced. This keeps LE Audio and A2DP input in their original module.
++    if (!dedicated && (btDevices.size() == ports.devices.size() ||
++            btMixes.size() == ports.mixPorts.size() || btRoutes.size() == ports.routes.size())) {
++        return false;
++    }
++
++    auto* system = xmlNewNode(nullptr, BAD_CAST "module");
++    if (!system) return false;
++    if (!xmlNewProp(system, BAD_CAST "name", BAD_CAST "sysbta") ||
++            !xmlNewProp(system, BAD_CAST "halVersion", BAD_CAST "2.0") ||
++            !copyPorts(doc, system, "mixPorts", ports.mixPorts) ||
++            !copyPorts(doc, system, "devicePorts", ports.devices, true) ||
++            !copyPorts(doc, system, "routes", ports.routes) ||
++            !xmlAddNextSibling(bluetooth, system)) {
++        xmlFreeNode(system);
++        return false;
++    }
++
++    for (auto* route : duplicateRoutes) erase(route);
++    for (auto* port : duplicates) erase(port);
++    if (dedicated) {
++        erase(bluetooth);
++    } else {
++        for (auto* route : ports.routes) erase(route);
++        for (auto* port : ports.mixPorts) erase(port);
++        for (auto* port : ports.devices) erase(port);
++    }
++    return true;
++}
++
++}  // namespace android::veliqen::mtk_audio

@@ -1,0 +1,867 @@
+diff --git a/audio/aidl/default/Android.bp b/audio/aidl/default/Android.bp
+index f46c2ee30df6fd5859960e1251d8e9ea3212317a..4f82c10f040eabb3fd38242dd0850d60a52eefd7 100644
+--- a/audio/aidl/default/Android.bp
++++ b/audio/aidl/default/Android.bp
+@@ -469,3 +469,110 @@ prebuilt_etc {
+         default: false,
+     }),
+ }
++
++// System side copy for sysbta, linked against the system bluetooth audio session
++cc_library_static {
++    name: "libaudioserviceexampleimpl_system",
++    defaults: [
++        "latest_android_media_audio_common_types_ndk_shared",
++        "latest_android_hardware_audio_core_ndk_shared",
++        "latest_android_hardware_audio_core_sounddose_ndk_shared",
++        "latest_android_hardware_bluetooth_audio_ndk_shared",
++    ],
++    export_include_dirs: ["include"],
++    srcs: [
++        "AidlConversionXsdc.cpp",
++        "AudioPolicyConfigXmlConverter.cpp",
++        "Bluetooth.cpp",
++        "CapEngineConfigXmlConverter.cpp",
++        "Config.cpp",
++        "Configuration.cpp",
++        "EngineConfigXmlConverter.cpp",
++        "Module.cpp",
++        "ModulePrimary.cpp",
++        "SoundDose.cpp",
++        "Stream.cpp",
++        "Telephony.cpp",
++        "XsdcConversion.cpp",
++        "alsa/Mixer.cpp",
++        "alsa/ModuleAlsa.cpp",
++        "alsa/StreamAlsa.cpp",
++        "alsa/StreamAlsaBase.cpp",
++        "alsa/StreamAlsaMonoPipe.cpp",
++        "alsa/UtilsAlsa.cpp",
++        "bluetooth/DevicePortProxy.cpp",
++        "bluetooth/ModuleBluetoothBase.cpp",
++        "bluetooth/ModuleBluetooth.cpp",
++        "bluetooth/StreamBluetooth.cpp",
++        "deprecated/StreamSwitcher.cpp",
++        "primary/PrimaryMixer.cpp",
++        "primary/StreamPrimary.cpp",
++        "r_submix/ModuleRemoteSubmix.cpp",
++        "r_submix/SubmixRoute.cpp",
++        "r_submix/StreamRemoteSubmix.cpp",
++        "stub/ApeHeader.cpp",
++        "stub/DriverStubImpl.cpp",
++        "stub/ModuleStub.cpp",
++        "stub/MpegAudioHeader.cpp",
++        "stub/StreamMmapStub.cpp",
++        "stub/StreamOffloadStub.cpp",
++        "stub/StreamStub.cpp",
++        "usb/ModuleUsb.cpp",
++        "usb/StreamUsb.cpp",
++        "usb/UsbAlsaMixerControl.cpp",
++    ],
++    generated_sources: [
++        "audio_policy_capengine_configuration_aidl_default",
++        "audio_policy_configuration_aidl_default",
++        "audio_policy_engine_configuration_aidl_default",
++    ],
++    generated_headers: [
++        "audio_policy_capengine_configuration_aidl_default",
++        "audio_policy_configuration_aidl_default",
++        "audio_policy_engine_configuration_aidl_default",
++    ],
++    export_generated_headers: [
++        "audio_policy_capengine_configuration_aidl_default",
++        "audio_policy_configuration_aidl_default",
++        "audio_policy_engine_configuration_aidl_default",
++    ],
++    shared_libs: [
++        "libalsautilsv2",
++        "libaudio_aidl_conversion_common_ndk",
++        "libaudioaidlcommon",
++        "libaudioutils",
++        "libbase",
++        "libbinder_ndk",
++        "libbluetooth_audio_session_aidl_system",
++        "libcutils",
++        "libfmq",
++        "liblog",
++        "libmedia_helper",
++        "libmediautils_vendor",
++        "libnbaio",
++        "libstagefright_foundation",
++        "libtinyalsav2",
++        "libutils",
++        "libxml2",
++        "android.hardware.common-V2-ndk",
++        "android.hardware.common.fmq-V1-ndk",
++    ],
++    export_shared_lib_headers: [
++        "libaudio_aidl_conversion_common_ndk",
++    ],
++    header_libs: [
++        "libaudio_system_headers",
++        "libaudioaidl_headers",
++        "libxsdc-utils",
++    ],
++    cflags: [
++        "-Wall",
++        "-Wextra",
++        "-Werror",
++        "-Wthread-safety",
++        "-DBACKEND_NDK",
++    ] + select(release_flag("RELEASE_HARDWARE_AUDIO_USE_CAP_AIDL"), {
++        true: [],
++        default: ["-DDISABLE_CAP_AIDL"],
++    }),
++}
+diff --git a/cas/1.0/default/DescramblerImpl.cpp b/cas/1.0/default/DescramblerImpl.cpp
+index 6d7c304fc0d327cc3852c31bd67e9a5f726e8909..28dc47b86f46fd7bc59ea1417cbecd9c936206ac 100644
+--- a/cas/1.0/default/DescramblerImpl.cpp
++++ b/cas/1.0/default/DescramblerImpl.cpp
+@@ -97,6 +97,15 @@ Return<void> DescramblerImpl::descramble(
+         descramble_cb _hidl_cb) {
+     ALOGV("%s", __FUNCTION__);
+ 
++    if (srcOffset > INT32_MAX || dstOffset > INT32_MAX || srcBuffer.offset > INT32_MAX) {
++        ALOGE("Invalid offsets: srcOffset %" PRIu64 ", dstOffset %" PRIu64
++              ", srcBuffer.offset %" PRIu64,
++              srcOffset, dstOffset, srcBuffer.offset);
++        android_errorWriteLog(0x534e4554, "517593332");
++        _hidl_cb(toStatus(BAD_VALUE), 0, NULL);
++        return Void();
++    }
++
+     // hidl_memory's size is stored in uint64_t, but mapMemory's mmap will map
+     // size in size_t. If size is over SIZE_MAX, mapMemory mapMemory could succeed
+     // but the mapped memory's actual size will be smaller than the reported size.
+diff --git a/cas/1.1/default/DescramblerImpl.cpp b/cas/1.1/default/DescramblerImpl.cpp
+index 237d56be1626ae79da314d5d0718681230ab49d4..23dad04ae5d55ac87bf8f94c86c6458041966db7 100644
+--- a/cas/1.1/default/DescramblerImpl.cpp
++++ b/cas/1.1/default/DescramblerImpl.cpp
+@@ -89,6 +89,15 @@ Return<void> DescramblerImpl::descramble(ScramblingControl scramblingControl,
+                                          descramble_cb _hidl_cb) {
+     ALOGV("%s", __FUNCTION__);
+ 
++    if (srcOffset > INT32_MAX || dstOffset > INT32_MAX || srcBuffer.offset > INT32_MAX) {
++        ALOGE("Invalid offsets: srcOffset %" PRIu64 ", dstOffset %" PRIu64
++              ", srcBuffer.offset %" PRIu64,
++              srcOffset, dstOffset, srcBuffer.offset);
++        android_errorWriteLog(0x534e4554, "517593332");
++        _hidl_cb(toStatus(BAD_VALUE), 0, NULL);
++        return Void();
++    }
++
+     // hidl_memory's size is stored in uint64_t, but mapMemory's mmap will map
+     // size in size_t. If size is over SIZE_MAX, mapMemory mapMemory could succeed
+     // but the mapped memory's actual size will be smaller than the reported size.
+diff --git a/cas/1.2/default/DescramblerImpl.cpp b/cas/1.2/default/DescramblerImpl.cpp
+index 237d56be1626ae79da314d5d0718681230ab49d4..23dad04ae5d55ac87bf8f94c86c6458041966db7 100644
+--- a/cas/1.2/default/DescramblerImpl.cpp
++++ b/cas/1.2/default/DescramblerImpl.cpp
+@@ -89,6 +89,15 @@ Return<void> DescramblerImpl::descramble(ScramblingControl scramblingControl,
+                                          descramble_cb _hidl_cb) {
+     ALOGV("%s", __FUNCTION__);
+ 
++    if (srcOffset > INT32_MAX || dstOffset > INT32_MAX || srcBuffer.offset > INT32_MAX) {
++        ALOGE("Invalid offsets: srcOffset %" PRIu64 ", dstOffset %" PRIu64
++              ", srcBuffer.offset %" PRIu64,
++              srcOffset, dstOffset, srcBuffer.offset);
++        android_errorWriteLog(0x534e4554, "517593332");
++        _hidl_cb(toStatus(BAD_VALUE), 0, NULL);
++        return Void();
++    }
++
+     // hidl_memory's size is stored in uint64_t, but mapMemory's mmap will map
+     // size in size_t. If size is over SIZE_MAX, mapMemory mapMemory could succeed
+     // but the mapped memory's actual size will be smaller than the reported size.
+diff --git a/cas/aidl/default/DescramblerImpl.cpp b/cas/aidl/default/DescramblerImpl.cpp
+index f1d3e5ee0e5d289f1e04b307a040dd4fe2787cc4..732450f035695b376b3d637e1b890d4532ace657 100644
+--- a/cas/aidl/default/DescramblerImpl.cpp
++++ b/cas/aidl/default/DescramblerImpl.cpp
+@@ -88,6 +88,15 @@ ScopedAStatus DescramblerImpl::descramble(ScramblingControl scramblingControl,
+                                           int32_t* _aidl_return) {
+     ALOGV("%s", __FUNCTION__);
+ 
++    if (srcOffset < 0 || srcOffset > INT32_MAX || dstOffset < 0 || dstOffset > INT32_MAX ||
++        srcBuffer.offset < 0 || srcBuffer.offset > INT32_MAX) {
++        ALOGE("Invalid offsets: srcOffset %" PRId64 ", dstOffset %" PRId64
++              ", srcBuffer.offset %" PRId64,
++              srcOffset, dstOffset, (int64_t)srcBuffer.offset);
++        android_errorWriteLog(0x534e4554, "517593332");
++        return toStatus(BAD_VALUE);
++    }
++
+     // heapbase's size is stored in int64_t, but mapMemory's mmap will map size in
+     // size_t. If size is over SIZE_MAX, mapMemory mapMemory could succeed but the
+     // mapped memory's actual size will be smaller than the reported size.
+diff --git a/compatibility_matrices/exclude/fcm_exclude.cpp b/compatibility_matrices/exclude/fcm_exclude.cpp
+index b24bae5aeaeaad29a3965fd03024ef1a00bee0c6..63f271fcae121d532cd91f645844c721505368f9 100644
+--- a/compatibility_matrices/exclude/fcm_exclude.cpp
++++ b/compatibility_matrices/exclude/fcm_exclude.cpp
+@@ -43,6 +43,10 @@ bool ShouldCheckMissingHidlHalsInFcm(const std::string& packageAndVersion) {
+     };
+ 
+     static std::vector<std::string> excluded_exact{
++        "android.hardware.vibrator@1.0",
++        "android.hardware.vibrator@1.1",
++        "android.hardware.vibrator@1.2",
++        "android.hardware.vibrator@1.3",
+             // Packages without top level interfaces (including types-only packages) are exempted.
+             // HIDL
+             "android.hardware.cas.native@1.0",
+diff --git a/compatibility_matrices/exclude/fcm_exclude.cpp.bak b/compatibility_matrices/exclude/fcm_exclude.cpp.bak
+new file mode 100644
+index 0000000000000000000000000000000000000000..b24bae5aeaeaad29a3965fd03024ef1a00bee0c6
+--- /dev/null
++++ b/compatibility_matrices/exclude/fcm_exclude.cpp.bak
+@@ -0,0 +1,236 @@
++/*
++ * Copyright (C) 2020 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include <algorithm>
++#include <functional>
++#include <string>
++#include <vector>
++
++#include <android-base/strings.h>
++#include <vintf/fcm_exclude.h>
++
++namespace android::vintf::details {
++
++// The predicate to VintfObject::checkMissingHalsInMatrices.
++bool ShouldCheckMissingHidlHalsInFcm(const std::string& packageAndVersion) {
++    static std::vector<std::string> included_prefixes{
++            // Other AOSP HALs (e.g. android.frameworks.*) are not added because only framework
++            // matrix is checked.
++            "android.hardware.",
++    };
++
++    static std::vector<std::string> excluded_prefixes{
++            // Packages without top level interfaces (including types-only packages) are exempted.
++            "android.hardware.camera.device@",
++            "android.hardware.gnss.measurement_corrections@1.",
++            "android.hardware.graphics.bufferqueue@",
++
++            // Test packages are exempted.
++            "android.hardware.tests.",
++    };
++
++    static std::vector<std::string> excluded_exact{
++            // Packages without top level interfaces (including types-only packages) are exempted.
++            // HIDL
++            "android.hardware.cas.native@1.0",
++            "android.hardware.gnss.visibility_control@1.0",
++            "android.hardware.media.bufferpool@1.0",
++            "android.hardware.media.bufferpool@2.0",
++            "android.hardware.radio.config@1.2",
++
++            // Fastboot HAL is only used by recovery. Recovery is owned by OEM. Framework
++            // does not depend on this HAL, hence it is not declared in any manifests or matrices.
++            "android.hardware.fastboot@1.0",
++            "android.hardware.fastboot@1.1",
++
++            // Deprecated HALs.
++            // HIDL
++            // TODO(b/171260360) Remove when HAL definition is removed
++            "android.hardware.audio.effect@2.0",
++            "android.hardware.audio@2.0",
++            // Health 1.0 HAL is deprecated. The top level interface are deleted.
++            "android.hardware.health@1.0",
++            // TODO(b/171260670) Remove when HAL definition is removed
++            "android.hardware.nfc@1.0",
++            // TODO(b/171260715) Remove when HAL definition is removed
++            "android.hardware.radio.deprecated@1.0",
++
++            // TODO(b/205175891): File individual bugs for these HALs deprecated in P
++            "android.hardware.audio.effect@4.0",
++            "android.hardware.audio@4.0",
++            "android.hardware.bluetooth.a2dp@1.0",
++            "android.hardware.cas@1.0",
++            "android.hardware.gnss@1.0",
++            "android.hardware.gnss@1.1",
++            "android.hardware.graphics.mapper@2.0",
++            "android.hardware.nfc@1.1",
++            "android.hardware.radio.config@1.0",
++            "android.hardware.radio@1.0",
++            "android.hardware.radio@1.1",
++            "android.hardware.radio@1.3",
++            "android.hardware.thermal@1.0",
++            "android.hardware.thermal@1.1",
++            "android.hardware.wifi.offload@1.0",
++
++            // b/279809679 for HALS deprecated in Q
++            "android.hardware.audio.effect@5.0",
++            "android.hardware.audio@5.0",
++            "android.hardware.boot@1.0",
++            "android.hardware.drm@1.0",
++            "android.hardware.drm@1.1",
++            "android.hardware.drm@1.2",
++            "android.hardware.dumpstate@1.0",
++            "android.hardware.health@2.0",
++            "android.hardware.light@2.0",
++            "android.hardware.power@1.0",
++            "android.hardware.power@1.1",
++            "android.hardware.power@1.2",
++            "android.hardware.power@1.3",
++
++            // b/392700935 for HALs deprecated in R
++            "android.hardware.boot@1.1",
++            "android.hardware.contexthub@1.0",
++            "android.hardware.contexthub@1.1",
++            "android.hardware.health.storage@1.0",
++            "android.hardware.power.stats@1.0",
++            "android.hardware.radio@1.4",
++            "android.hardware.radio@1.5",
++            "android.hardware.soundtrigger@2.0",
++            "android.hardware.soundtrigger@2.1",
++            "android.hardware.soundtrigger@2.2",
++            "android.hardware.tetheroffload.control@1.0",
++            "android.hardware.wifi.supplicant@1.0",
++            "android.hardware.wifi.supplicant@1.1",
++            "android.hardware.wifi@1.0",
++            "android.hardware.wifi@1.1",
++            "android.hardware.wifi@1.2",
++
++            // b/400531264 for HIDL HALs deprecated in S
++            "android.hardware.bluetooth.audio@2.0",
++            "android.hardware.bluetooth.audio@2.1",
++            "android.hardware.contexthub@1.2",
++            "android.hardware.dumpstate@1.1",
++            "android.hardware.health@2.1",
++            "android.hardware.radio.config@1.1",
++            "android.hardware.radio.config@1.3",
++            "android.hardware.radio@1.6",
++            "android.hardware.wifi.hostapd@1.0",
++            "android.hardware.wifi.hostapd@1.1",
++            "android.hardware.wifi.hostapd@1.2",
++            "android.hardware.wifi.hostapd@1.3",
++            "android.hardware.wifi.supplicant@1.2",
++            "android.hardware.wifi.supplicant@1.3",
++            "android.hardware.wifi.supplicant@1.4",
++    };
++
++    auto package_has_prefix = [&](const std::string& prefix) {
++        return android::base::StartsWith(packageAndVersion, prefix);
++    };
++
++    // Only check packageAndVersions that are in the include list and not in the exclude list.
++    if (!std::any_of(included_prefixes.begin(), included_prefixes.end(), package_has_prefix)) {
++        return false;
++    }
++
++    if (std::find(excluded_exact.begin(), excluded_exact.end(), packageAndVersion) !=
++        excluded_exact.end()) {
++        return false;
++    }
++
++    return !std::any_of(excluded_prefixes.begin(), excluded_prefixes.end(), package_has_prefix);
++}
++
++// The predicate to VintfObject::checkMissingHalsInMatrices.
++bool ShouldCheckMissingAidlHalsInFcm(const std::string& packageAndVersion) {
++    static std::vector<std::string> included_prefixes{
++            // Other AOSP HALs (e.g. android.frameworks.*) are not added because only framework
++            // matrix is checked.
++            "android.hardware.",
++    };
++
++    static std::vector<std::string> excluded_prefixes{
++            // Packages without top level interfaces (including types-only packages) are exempted.
++            "android.hardware.audio.common@",
++            "android.hardware.biometrics.common@",
++            "android.hardware.biometrics.fingerprint.location@",
++            "android.hardware.camera.metadata@",
++            "android.hardware.camera.device@",
++            "android.hardware.camera.common@",
++            "android.hardware.common@",
++            "android.hardware.common.fmq@",
++            "android.hardware.gnss.gnss_assistance@",
++            "android.hardware.gnss.measurement_corrections@",
++            "android.hardware.gnss.visibility_control@",
++            "android.hardware.graphics.common@",
++            "android.hardware.input.common@",
++            "android.hardware.keymaster@",
++            "android.hardware.media.bufferpool2@",
++            "android.hardware.radio@",
++            "android.hardware.uwb.fira_android@",
++            "android.hardware.wifi.common@",
++            "android.hardware.biometrics.fingerprint.virtualhal@",
++            "android.hardware.security.see.hwcrypto.types",
++
++            // Test packages are exempted.
++            "android.hardware.tests.",
++
++            // Fastboot HAL is only used by recovery. Recovery is owned by OEM. Framework
++            // does not depend on this HAL, hence it is not declared in any manifests or matrices.
++            "android.hardware.fastboot@",
++    };
++
++    static std::vector<std::string> excluded_exact{
++            // Packages without top level interfaces (including types-only packages) are exempted.
++
++            // AIDL
++            "android.hardware.audio.core.sounddose@1",
++            "android.hardware.audio.core.sounddose@2",
++            "android.hardware.audio.core.sounddose@3",
++            "android.hardware.audio.core.sounddose@4",
++            // This is only used by a trusty VM
++            "android.hardware.security.see.authmgr@1",
++            "android.hardware.security.see.hdcp@1",
++
++            // Deprecated HALs.
++            "android.hardware.audio.sounddose@4",
++            "android.hardware.audio.sounddose@3",
++            "android.hardware.bluetooth.audio@1",
++
++            // b/400531264 for AIDL HALs deprecated in S
++            "android.hardware.biometrics.face@1",
++            "android.hardware.biometrics.fingerprint@1",
++            "android.hardware.gnss@1",
++            "android.hardware.power@1",
++    };
++
++    auto package_has_prefix = [&](const std::string& prefix) {
++        return android::base::StartsWith(packageAndVersion, prefix);
++    };
++
++    // Only check packageAndVersions that are in the include list and not in the exclude list.
++    if (!std::any_of(included_prefixes.begin(), included_prefixes.end(), package_has_prefix)) {
++        return false;
++    }
++
++    if (std::find(excluded_exact.begin(), excluded_exact.end(), packageAndVersion) !=
++        excluded_exact.end()) {
++        return false;
++    }
++
++    return !std::any_of(excluded_prefixes.begin(), excluded_prefixes.end(), package_has_prefix);
++}
++
++}  // namespace android::vintf::details
+diff --git a/light/2.0/Android.bp b/light/2.0/Android.bp
+new file mode 100644
+index 0000000000000000000000000000000000000000..95eb5ae896bf4a948a4d82116e92f5376a4053b5
+--- /dev/null
++++ b/light/2.0/Android.bp
+@@ -0,0 +1,23 @@
++// This file is autogenerated by hidl-gen -Landroidbp.
++
++package {
++    // See: http://go/android-license-faq
++    // A large-scale-change added 'default_applicable_licenses' to import
++    // all of the 'license_kinds' from "hardware_interfaces_license"
++    // to get the below license kinds:
++    //   SPDX-license-identifier-Apache-2.0
++    default_applicable_licenses: ["hardware_interfaces_license"],
++}
++
++hidl_interface {
++    name: "android.hardware.light@2.0",
++    root: "android.hardware",
++    srcs: [
++        "types.hal",
++        "ILight.hal",
++    ],
++    interfaces: [
++        "android.hidl.base@1.0",
++    ],
++    gen_java: true,
++}
+diff --git a/light/2.0/ILight.hal b/light/2.0/ILight.hal
+new file mode 100644
+index 0000000000000000000000000000000000000000..a7cd6846eeb32450eccdfa316e4054d616ccb76e
+--- /dev/null
++++ b/light/2.0/ILight.hal
+@@ -0,0 +1,37 @@
++/*
++ * Copyright (C) 2016 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package android.hardware.light@2.0;
++
++interface ILight {
++
++    /**
++     * Set the provided lights to the provided values.
++     *
++     * @param type logical light to set
++     * @param state describes what the light should look like.
++     * @return status result of applying state transformation.
++     */
++    setLight(Type type, LightState state) generates (Status status);
++
++    /**
++     * Discover what indicator lights are available.
++     *
++     * @return types list of available lights
++     */
++    getSupportedTypes() generates (vec<Type> types);
++
++};
+diff --git a/light/2.0/types.hal b/light/2.0/types.hal
+new file mode 100644
+index 0000000000000000000000000000000000000000..27b67e0aa601e2b3ebdb41755a108766f43858a2
+--- /dev/null
++++ b/light/2.0/types.hal
+@@ -0,0 +1,134 @@
++/*
++ * Copyright (C) 2016 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package android.hardware.light@2.0;
++
++enum Status : int32_t {
++    SUCCESS,
++    LIGHT_NOT_SUPPORTED,
++    BRIGHTNESS_NOT_SUPPORTED,
++    UNKNOWN,
++};
++
++enum Flash : int32_t {
++    /**
++     * Keep the light steady on or off.
++     */
++    NONE,
++
++    /**
++     * Flash the light at specified rate.
++     */
++    TIMED,
++
++    /**
++     * Flash the light using hardware assist.
++     */
++    HARDWARE,
++};
++
++enum Brightness : int32_t {
++    /**
++     * Light brightness is managed by a user setting.
++     */
++    USER,
++
++    /**
++     * Light brightness is managed by a light sensor.
++     */
++    SENSOR,
++
++    /**
++     * Use a low-persistence mode for display backlights.
++     *
++     * When set, the device driver must switch to a mode optimized for low display
++     * persistence that is intended to be used when the device is being treated as a
++     * head mounted display (HMD). The actual display brightness in this mode is
++     * implementation dependent, and any value set for color in LightState may be
++     * overridden by the HAL implementation.
++     *
++     * For an optimal HMD viewing experience, the display must meet the following
++     * criteria in this mode:
++     * - Gray-to-Gray, White-to-Black, and Black-to-White switching time must be ≤ 3 ms.
++     * - The display must support low-persistence with ≤ 3.5 ms persistence.
++     *   Persistence is defined as the amount of time for which a pixel is
++     *   emitting light for a single frame.
++     * - Any "smart panel" or other frame buffering options that increase display
++     *   latency are disabled.
++     * - Display brightness is set so that the display is still visible to the user
++     *   under normal indoor lighting.
++     * - The display must update at 60 Hz at least, but higher refresh rates are
++     *   recommended for low latency.
++     *
++     */
++    LOW_PERSISTENCE,
++};
++
++/**
++ * These light IDs correspond to logical lights, not physical.
++ * So for example, if your INDICATOR light is in line with your
++ * BUTTONS, it might make sense to also light the INDICATOR
++ * light to a reasonable color when the BUTTONS are lit.
++ */
++enum Type : int32_t {
++    BACKLIGHT,
++    KEYBOARD,
++    BUTTONS,
++    BATTERY,
++    NOTIFICATIONS,
++    ATTENTION,
++    BLUETOOTH,
++    WIFI,
++
++    COUNT,
++};
++
++/**
++ * The parameters that can be set for a given light.
++ *
++ * Not all lights must support all parameters. If you
++ * can do something backward-compatible, do it.
++ */
++struct LightState {
++    /**
++     * The color of the LED in ARGB.
++     *
++     * Do your best here.
++     *   - If your light can only do red or green, if they ask for blue,
++     *     you should do green.
++     *   - If you can only do a brightness ramp, then use this formula:
++     *      unsigned char brightness = ((77*((color>>16)&0x00ff))
++     *              + (150*((color>>8)&0x00ff)) + (29*(color&0x00ff))) >> 8;
++     *   - If you can only do on or off, 0 is off, anything else is on.
++     *
++     * The high byte should be ignored. Callers will set it to 0xff (which
++     * would correspond to 255 alpha).
++     */
++    uint32_t color;
++
++    /**
++     * To flash the light at a given rate, set flashMode to LIGHT_FLASH_TIMED,
++     * and then flashOnMS should be set to the number of milliseconds to turn
++     * the light on, followed by the number of milliseconds to turn the light
++     * off.
++     */
++    Flash flashMode;
++
++    int32_t flashOnMs;
++    int32_t flashOffMs;
++
++    Brightness brightnessMode;
++};
+diff --git a/neuralnetworks/aidl/vts/functional/ValidateModel.cpp b/neuralnetworks/aidl/vts/functional/ValidateModel.cpp
+index d7baf199a5df3bdf06e4ba43130ac53b60b696aa..32218482c8f4323c4690b9da6f10e19fb2b29973 100644
+--- a/neuralnetworks/aidl/vts/functional/ValidateModel.cpp
++++ b/neuralnetworks/aidl/vts/functional/ValidateModel.cpp
+@@ -1016,6 +1016,32 @@ static void mutateOperationOutputOperandIndexTest(const std::shared_ptr<IDevice>
+     }
+ }
+ 
++///////////////////////// VALIDATE MODEL INPUT/OUTPUT OPERAND INDEXES /////////////////////////
++
++static void mutateModelInputOperandIndexTest(const std::shared_ptr<IDevice>& device,
++                                             const Model& model) {
++    const int32_t invalidOperand = model.main.operands.size();
++    for (size_t input = 0; input < model.main.inputIndexes.size(); ++input) {
++        const std::string message = "mutateModelInputOperandIndexTest: input " + std::to_string(input);
++        validate(device, message, model,
++                 [input, invalidOperand](Model* model, ExecutionPreference*, Priority*) {
++                     model->main.inputIndexes[input] = invalidOperand;
++                 });
++    }
++}
++
++static void mutateModelOutputOperandIndexTest(const std::shared_ptr<IDevice>& device,
++                                              const Model& model) {
++    const int32_t invalidOperand = model.main.operands.size();
++    for (size_t output = 0; output < model.main.outputIndexes.size(); ++output) {
++        const std::string message = "mutateModelOutputOperandIndexTest: output " + std::to_string(output);
++        validate(device, message, model,
++                 [output, invalidOperand](Model* model, ExecutionPreference*, Priority*) {
++                     model->main.outputIndexes[output] = invalidOperand;
++                 });
++    }
++}
++
+ ///////////////////////// VALIDATE MODEL OPERANDS WRITTEN ///////////////////////////////////////
+ 
+ static void mutateOperationRemoveWriteTest(const std::shared_ptr<IDevice>& device,
+@@ -1359,6 +1385,8 @@ void validateModel(const std::shared_ptr<IDevice>& device, const Model& model) {
+     mutateOperandLifeTimeTest(device, model);
+     mutateOperandInputOutputTest(device, model);
+     mutateOperandAddWriterTest(device, model);
++    mutateModelInputOperandIndexTest(device, model);
++    mutateModelOutputOperandIndexTest(device, model);
+     mutateOperationOperandTypeTest(device, model);
+     mutateOperationTypeTest(device, model);
+     mutateOperationInputOperandIndexTest(device, model);
+diff --git a/vibrator/1.0/Android.bp b/vibrator/1.0/Android.bp
+new file mode 100644
+index 0000000000000000000000000000000000000000..147ab7f9af86779b811079321fe5778e70a976ae
+--- /dev/null
++++ b/vibrator/1.0/Android.bp
+@@ -0,0 +1,19 @@
++// This file is autogenerated by hidl-gen -Landroidbp.
++
++package {
++    default_applicable_licenses: ["hardware_interfaces_license"],
++}
++
++hidl_interface {
++    name: "android.hardware.vibrator@1.0",
++    root: "android.hardware",
++    srcs: [
++        "types.hal",
++        "IVibrator.hal",
++    ],
++    interfaces: [
++        "android.hidl.base@1.0",
++    ],
++    gen_java: true,
++    gen_java_constants: true,
++}
+diff --git a/vibrator/1.0/IVibrator.hal b/vibrator/1.0/IVibrator.hal
+new file mode 100644
+index 0000000000000000000000000000000000000000..757ad0d74f5da506a2825e1af484fd49bb06d1b5
+--- /dev/null
++++ b/vibrator/1.0/IVibrator.hal
+@@ -0,0 +1,72 @@
++/*
++ * Copyright (C) 2016 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package android.hardware.vibrator@1.0;
++
++interface IVibrator {
++  /**
++   * Turn on vibrator
++   *
++   * This function must only be called after the previous timeout has expired or
++   * was canceled (through off()).
++   * @param timeout_ms number of milliseconds to vibrate.
++   * @return vibratorOnRet whether vibrator command was successful or not.
++   */
++  on(uint32_t timeoutMs) generates (Status vibratorOnRet);
++
++  /**
++   * Turn off vibrator
++   *
++   * Cancel a previously-started vibration, if any.
++   * @return vibratorOffRet whether vibrator command was successful or not.
++   */
++  off() generates (Status vibratorOffRet);
++
++  /**
++   * Returns whether the vibrator supports changes to its vibrational amplitude.
++   */
++  supportsAmplitudeControl() generates (bool supports);
++
++  /**
++   * Sets the motor's vibrational amplitude.
++   *
++   * Changes the force being produced by the underlying motor.
++   *
++   * @param amplitude The unitless force setting. Note that this number must
++   *                  be between 1 and 255, inclusive. If the motor does not
++   *                  have exactly 255 steps, it must do it's best to map it
++   *                  onto the number of steps it does have.
++   * @return status Whether the command was successful or not. Must return
++   *                Status::UNSUPPORTED_OPERATION if setting the amplitude is
++   *                not supported by the device.
++   */
++  setAmplitude(uint8_t amplitude) generates (Status status);
++
++  /**
++   * Fire off a predefined haptic event.
++   *
++   * @param event The type of haptic event to trigger.
++   * @return status Whether the effect was successfully performed or not. Must
++   *                return Status::UNSUPPORTED_OPERATION is the effect is not
++   *                supported.
++   * @return lengthMs The length of time the event is expected to take in
++   *                  milliseconds. This doesn't need to be perfectly accurate,
++   *                  but should be a reasonable approximation. Should be a
++   *                  positive, non-zero value if the returned status is
++   *                  Status::OK, and set to 0 otherwise.
++   */
++  perform(Effect effect, EffectStrength strength) generates (Status status, uint32_t lengthMs);
++};
+diff --git a/vibrator/1.0/types.hal b/vibrator/1.0/types.hal
+new file mode 100644
+index 0000000000000000000000000000000000000000..a080c079114d2dbd164c153f4e3e047a11e3d3a9
+--- /dev/null
++++ b/vibrator/1.0/types.hal
+@@ -0,0 +1,48 @@
++/*
++ * Copyright (C) 2016 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package android.hardware.vibrator@1.0;
++
++enum Status : uint32_t {
++    OK,
++    UNKNOWN_ERROR,
++    BAD_VALUE,
++    UNSUPPORTED_OPERATION
++};
++
++@export
++enum Effect : uint32_t {
++    /**
++     * A single click effect.
++     *
++     * This effect should produce a sharp, crisp click sensation.
++     */
++    CLICK,
++    /**
++     * A double click effect.
++     *
++     * This effect should produce two sequential sharp, crisp click sensations with a minimal
++     * amount of time between them.
++     */
++    DOUBLE_CLICK
++};
++
++@export
++enum EffectStrength : uint8_t {
++    LIGHT,
++    MEDIUM,
++    STRONG
++};

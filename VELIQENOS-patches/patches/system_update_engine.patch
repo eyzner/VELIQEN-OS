@@ -1,0 +1,96 @@
+diff --git a/payload_consumer/partition_update_generator_android.cc b/payload_consumer/partition_update_generator_android.cc
+index 8a2e9f9c44548fbf4f98f3ec5607b636c35acfdb..78c705832619745aca3ec63d99e2440671896f5c 100644
+--- a/payload_consumer/partition_update_generator_android.cc
++++ b/payload_consumer/partition_update_generator_android.cc
+@@ -16,8 +16,10 @@
+ 
+ #include "update_engine/payload_consumer/partition_update_generator_android.h"
+ 
++#include <algorithm>
+ #include <filesystem>
+ #include <memory>
++#include <set>
+ #include <utility>
+ 
+ #include <android-base/properties.h>
+@@ -88,15 +90,25 @@ bool PartitionUpdateGeneratorAndroid::
+ 
+     auto source_size = utils::FileSize(source_device);
+     auto target_size = utils::FileSize(target_device);
+-    if (source_size == -1 || target_size == -1 || source_size != target_size ||
+-        source_size % block_size_ != 0) {
++    if (source_size == -1 || target_size == -1 ||
++        source_size % block_size_ != 0 || target_size % block_size_ != 0) {
+       LOG(ERROR) << "Invalid partition size. source size " << source_size
+                  << ", target size " << target_size;
+       return false;
+     }
++    // VELIQEN (GSI): some devices ship the two slots of a static partition in
++    // different sizes (Cubot KingKong Power 5: tee_a 5 MiB, tee_b 6 MiB). The
++    // image itself fits the smaller slot, so the smaller size is copied and the
++    // rest of a larger target slot stays as it was.
++    auto copy_size = std::min(source_size, target_size);
++    if (source_size != target_size) {
++      LOG(WARNING) << partition_name << ": slots differ in size (source "
++                   << source_size << ", target " << target_size
++                   << "), copying " << copy_size << " bytes";
++    }
+ 
+     auto partition_update = CreatePartitionUpdate(
+-        partition_name, source_device, target_device, source_size);
++        partition_name, source_device, target_device, copy_size);
+     if (!partition_update.has_value()) {
+       LOG(ERROR) << "Failed to create partition update for " << partition_name;
+       return false;
+@@ -111,14 +123,46 @@ std::vector<std::string>
+ PartitionUpdateGeneratorAndroid::GetAbPartitionsOnDevice() const {
+   auto partition_list_str =
+       android::base::GetProperty("ro.vendor.build.ab_ota_partitions", "");
+-  if (partition_list_str.empty()) {
++  bool vendor_list = !partition_list_str.empty();
++  if (!vendor_list) {
+     partition_list_str =
+         android::base::GetProperty("ro.product.ab_ota_partitions", "");
+   }
+-  return base::SplitString(partition_list_str,
+-                           ",",
+-                           base::TRIM_WHITESPACE,
+-                           base::SPLIT_WANT_NONEMPTY);
++  auto partitions = base::SplitString(partition_list_str,
++                                      ",",
++                                      base::TRIM_WHITESPACE,
++                                      base::SPLIT_WANT_NONEMPTY);
++  if (!vendor_list) {
++    // VELIQEN (GSI): without a vendor list, ro.product.ab_ota_partitions only
++    // names the GSI's own partitions ("system"). A partial update would then
++    // leave every other A/B partition of the target slot (bootloader, boot,
++    // vbmeta, dtbo, modem, ...) at whatever old version it holds, and the
++    // target slot fails verified boot. Copy every partition that exists in
++    // both slots, so the target slot becomes the running slot plus the
++    // updated partitions, as a full vendor OTA list would do. Dynamic
++    // partitions are skipped by the caller (libsnapshot carries them over).
++    std::set<std::string> merged(partitions.begin(), partitions.end());
++    std::error_code ec;
++    for (const auto& entry :
++         std::filesystem::directory_iterator("/dev/block/by-name", ec)) {
++      std::string name = entry.path().filename().string();
++      if (!android::base::EndsWith(name, "_a")) {
++        continue;
++      }
++      std::string base_name = name.substr(0, name.size() - 2);
++      if (std::filesystem::exists("/dev/block/by-name/" + base_name + "_b",
++                                  ec)) {
++        merged.insert(base_name);
++      }
++    }
++    if (ec) {
++      LOG(WARNING) << "Failed to list /dev/block/by-name: " << ec.message();
++    }
++    partitions.assign(merged.begin(), merged.end());
++    LOG(INFO) << "No vendor a/b partition list; copying all a/b partitions: "
++              << android::base::Join(partitions, ",");
++  }
++  return partitions;
+ }
+ 
+ std::optional<PartitionUpdate>

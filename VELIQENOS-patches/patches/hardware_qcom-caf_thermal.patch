@@ -1,0 +1,12 @@
+diff --git a/android.hardware.thermal-service.qti.rc b/android.hardware.thermal-service.qti.rc
+index 1311e23d84338397f97f328ff78b0682281c953d..a593a40bb3d297b2d37a8307cb37caf21ef1c47a 100644
+--- a/android.hardware.thermal-service.qti.rc
++++ b/android.hardware.thermal-service.qti.rc
+@@ -37,7 +37,3 @@ service vendor.thermal-hal /vendor/bin/hw/android.hardware.thermal-service.qti
+ 	class hal
+ 	user root
+ 	group root
+-
+-on boot
+-    wait /sys/kernel/boot_adsp/boot
+-    restart android.thermal-hal

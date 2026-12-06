@@ -1,0 +1,61 @@
+diff --git a/core/package_internal.mk b/core/package_internal.mk
+index 7e613b50410c80ed810fc0d7a69481079fcf037b..ec7150e67b2c4d4b8aef62aa10a09813cbc3e6f7 100644
+--- a/core/package_internal.mk
++++ b/core/package_internal.mk
+@@ -449,6 +449,19 @@ include $(BUILD_SYSTEM)/install_jni_libs.mk
+ # an explicit certificate, use the default.
+ # Secure release builds will have their packages signed after the fact,
+ # so it's ok for these private keys to be in the clear.
++# VELIQEN: runtime resource overlays (Treble hardware overlays and every other RRO)
++# keep the AOSP test keys when the build is signed with release keys. A short key name
++# (or none) selects the same-named AOSP test key; PRESIGNED and full paths stay as given.
++ifeq ($(LOCAL_IS_RUNTIME_RESOURCE_OVERLAY),true)
++  ifeq ($(filter PRESIGNED EXTERNAL,$(LOCAL_CERTIFICATE)),)
++    veliqen_rro_cert := $(or $(strip $(LOCAL_CERTIFICATE)),testkey)
++    ifeq ($(dir $(veliqen_rro_cert)),./)
++      LOCAL_CERTIFICATE := build/make/target/product/security/$(veliqen_rro_cert)
++    endif
++    veliqen_rro_cert :=
++  endif
++endif
++
+ ifeq ($(LOCAL_CERTIFICATE),)
+     LOCAL_CERTIFICATE := $(DEFAULT_SYSTEM_DEV_CERTIFICATE)
+ endif
+diff --git a/core/product_config.mk b/core/product_config.mk
+index 5883e213b5811794c79e399711f281d650f4315b..6b847ae540901c4612bab285225fffc2c3e0f433 100644
+--- a/core/product_config.mk
++++ b/core/product_config.mk
+@@ -268,6 +268,10 @@ INTERNAL_PRODUCT := $(current_product_makefile)
+ # Strip and assign the PRODUCT_ variables.
+ $(call strip-product-vars)
+ 
++ifneq ($(filter vendor/aizner/sounds/%,$(PRODUCT_COPY_FILES)),)
++include vendor/aizner/sounds/filter.mk
++endif
++
+ # Quick check
+ $(check-current-product)
+ 
+diff --git a/target/product/aosp_product.mk b/target/product/aosp_product.mk
+index 67ab7a74338804a798d1e388bf73a4dd12ce255a..8d36102bd542a64a762fd65fc0f12607b21de048 100644
+--- a/target/product/aosp_product.mk
++++ b/target/product/aosp_product.mk
+@@ -41,5 +41,5 @@ PRODUCT_PACKAGES += \
+ #   Provide a APN configuration to GSI product
+ ifeq ($(LINEAGE_BUILD),)
+ PRODUCT_COPY_FILES += \
+-    device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml
++    $(if $(filter treble_arm64_bvN treble_arm64_bgN treble_arm64_bmN treble_arm64_bmN_mobi,$(TARGET_PRODUCT)),,device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml)
+ endif
+diff --git a/target/product/gsi/init.vndk-nodef.rc b/target/product/gsi/init.vndk-nodef.rc
+index 1b141a05e70f42ec2975e41af8a3ea98115eabc6..fd1308edd30e555064e69b981d515f2d512ca90a 100644
+--- a/target/product/gsi/init.vndk-nodef.rc
++++ b/target/product/gsi/init.vndk-nodef.rc
+@@ -1,3 +1,3 @@
+-on early-init
+-    # Reboot if BOARD_VNDK_VERSION is not defined
+-    exec - root -- /system/bin/reboot bootloader
++# VELIQEN OS
++# Allow boot attempts on devices without ro.vndk.version.
++# Actual vendor compatibility is not guaranteed.

@@ -1,0 +1,32 @@
+diff --git a/src/com/android/wallpaper/module/DefaultCategoryProvider.java b/src/com/android/wallpaper/module/DefaultCategoryProvider.java
+index 940bac857ef131cacaa0aab4170428e2e46f5e56..6c4e8a549c81c72e9c97f387577056d759b3d6e8 100755
+--- a/src/com/android/wallpaper/module/DefaultCategoryProvider.java
++++ b/src/com/android/wallpaper/module/DefaultCategoryProvider.java
+@@ -303,10 +303,7 @@ public class DefaultCategoryProvider implements CategoryProvider {
+         protected Category getOnDeviceCategory() {
+             List<WallpaperInfo> onDeviceWallpapers = new ArrayList<>();
+ 
+-            if (!mPartnerProvider.shouldHideDefaultWallpaper()) {
+-                DefaultWallpaperInfo defaultWallpaperInfo = new DefaultWallpaperInfo();
+-                onDeviceWallpapers.add(defaultWallpaperInfo);
+-            }
++            // VELIQEN: only the seven bundled wallpapers belong in this collection.
+ 
+             List<WallpaperInfo> partnerWallpaperInfos = PartnerWallpaperInfo.getAll(mAppContext);
+             onDeviceWallpapers.addAll(partnerWallpaperInfos);
+diff --git a/src/com/android/wallpaper/picker/category/client/DefaultWallpaperCategoryClientImpl.kt b/src/com/android/wallpaper/picker/category/client/DefaultWallpaperCategoryClientImpl.kt
+index f74e9936dcfc813b9310c659182ea6156ffd23ad..e0df9db2c670b70b5e88b89852b7121a3c48e724 100644
+--- a/src/com/android/wallpaper/picker/category/client/DefaultWallpaperCategoryClientImpl.kt
++++ b/src/com/android/wallpaper/picker/category/client/DefaultWallpaperCategoryClientImpl.kt
+@@ -81,10 +81,7 @@ constructor(
+     override suspend fun getOnDeviceCategory(): Category? {
+         val onDeviceWallpapers = mutableListOf<WallpaperInfo>()
+ 
+-        if (!partnerProvider.shouldHideDefaultWallpaper()) {
+-            val defaultWallpaperInfo = DefaultWallpaperInfo()
+-            onDeviceWallpapers.add(defaultWallpaperInfo)
+-        }
++        // VELIQEN: only the seven bundled wallpapers belong in this collection.
+ 
+         val partnerWallpaperInfos = wallpaperXMLParser.parsePartnerWallpaperInfoResources()
+         onDeviceWallpapers.addAll(partnerWallpaperInfos)

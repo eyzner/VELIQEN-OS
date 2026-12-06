@@ -1,0 +1,129 @@
+diff --git a/Android.bp b/Android.bp
+index 5fa0468d056b47c2f91835c659a284903744c4cb..6f18a6a9162d0bc3f5435a818381121a6ca583be 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -39,6 +39,9 @@ cc_library_shared {
+         "pineapple": ["-DSOC_PERIPHERAL_PROT"],
+         "volcano": ["-DWSA_V883X_ADDR"],
+         default: [],
++    }) + select(soong_config_variable("qtiaudio", "pal_prefer_master_gain"), {
++        true: ["-DPAL_PREFER_MASTER_GAIN"],
++        default: [],
+     }) + select(soong_config_variable("qtiaudio", "pal_voip_sample_rate_calibration"), {
+         true: ["-DPAL_VOIP_SAMPLE_RATE_CALIBRATION"],
+         default: [],
+diff --git a/resource_manager/src/ResourceManager.cpp b/resource_manager/src/ResourceManager.cpp
+index 8189e5affeaef93dba244a1aefe637a221025266..250cf98b69b58ad06c14e9354046a2d931716468 100644
+--- a/resource_manager/src/ResourceManager.cpp
++++ b/resource_manager/src/ResourceManager.cpp
+@@ -116,6 +116,9 @@
+ #define MIXER_XML_BASE_STRING_NAME "mixer_paths"
+ #define RMNGR_XMLFILE_BASE_STRING_NAME "resourcemanager"
+ 
++#define ODM_MIXER_XML_FILE "/odm/etc/" MIXER_XML_BASE_STRING_NAME XML_FILE_EXT
++#define ODM_RMNGR_XML_FILE "/odm/etc/" RMNGR_XMLFILE_BASE_STRING_NAME XML_FILE_EXT
++
+ #define MAX_RETRY_CNT 20
+ #define LOWLATENCY_PCM_DEVICE 15
+ #define DEEP_BUFFER_PCM_DEVICE 0
+@@ -1633,6 +1636,16 @@ int ResourceManager::init_audio()
+     strlcat(rmngr_xml_file_wo_variant, XML_FILE_EXT, XML_PATH_MAX_LENGTH);
+     strlcat(mixer_xml_file_wo_variant, XML_FILE_EXT, XML_PATH_MAX_LENGTH);
+ 
++    /* Prefer the sku agnostic configs in ODM if they exist */
++    if (access(ODM_MIXER_XML_FILE, F_OK) == 0) {
++        strlcpy(mixer_xml_file, ODM_MIXER_XML_FILE, XML_PATH_MAX_LENGTH);
++        strlcpy(mixer_xml_file_wo_variant, ODM_MIXER_XML_FILE, XML_PATH_MAX_LENGTH);
++    }
++    if (access(ODM_RMNGR_XML_FILE, F_OK) == 0) {
++        strlcpy(rmngr_xml_file, ODM_RMNGR_XML_FILE, XML_PATH_MAX_LENGTH);
++        strlcpy(rmngr_xml_file_wo_variant, ODM_RMNGR_XML_FILE, XML_PATH_MAX_LENGTH);
++    }
++
+     audio_route = audio_route_init(snd_hw_card, mixer_xml_file);
+     PAL_INFO(LOG_TAG, "audio route %pK, mixer path %s", audio_route, mixer_xml_file);
+     if (!audio_route) {
+diff --git a/session/inc/SessionAlsaPcm.h b/session/inc/SessionAlsaPcm.h
+index a3a8debe036563e61ecba059106f02a3db17d602..ce9819b959935d01b7b5584ad52d3d540b5a1dd4 100644
+--- a/session/inc/SessionAlsaPcm.h
++++ b/session/inc/SessionAlsaPcm.h
+@@ -102,6 +102,7 @@ private:
+     uint64_t cbCookie;
+     uint32_t svaMiid;
+     uint32_t vaMicChannels;
++    bool multichVolumeSet = false;
+     static std::mutex pcmLpmRefCntMtx;
+     static int pcmLpmRefCnt;
+     int32_t configureInCallRxMFC();
+diff --git a/session/src/PayloadBuilder.cpp b/session/src/PayloadBuilder.cpp
+index 662c55e26abeffba298e5c1f3c4eab0cb31143ce..b0075f6b4527691c200b6c64af2c4d236fb0d419 100644
+--- a/session/src/PayloadBuilder.cpp
++++ b/session/src/PayloadBuilder.cpp
+@@ -71,6 +71,7 @@
+ #include "StreamSoundTrigger.h"
+ #include "spr_api.h"
+ #include "pop_suppressor_api.h"
++#include <unistd.h>
+ #include "sp_vi.h"
+ #include "sp_rx.h"
+ #include "cps_data_router.h"
+@@ -86,6 +87,7 @@
+ #else
+ #define USECASE_XML_FILE "/vendor/etc/usecaseKvManager.xml"
+ #endif
++#define ODM_USECASE_XML_FILE "/odm/etc/usecaseKvManager.xml"
+ 
+ #define PARAM_ID_CHMIXER_COEFF 0x0800101F
+ #define CUSTOM_STEREO_NUM_OUT_CH 0x0002
+@@ -1322,6 +1324,7 @@ int PayloadBuilder::init()
+ {
+     XML_Parser parser;
+     FILE *file = NULL;
++    const char *xml_file = USECASE_XML_FILE;
+     int ret = 0;
+     int bytes_read;
+     void *buf = NULL;
+@@ -1332,8 +1335,12 @@ int PayloadBuilder::init()
+     all_devices.clear();
+     all_devicepps.clear();
+ 
+-    PAL_INFO(LOG_TAG, "XML parsing started %s", USECASE_XML_FILE);
+-    file = fopen(USECASE_XML_FILE, "r");
++    /* Prefer the sku agnostic config in ODM if it exists */
++    if (access(ODM_USECASE_XML_FILE, F_OK) == 0)
++        xml_file = ODM_USECASE_XML_FILE;
++
++    PAL_INFO(LOG_TAG, "XML parsing started %s", xml_file);
++    file = fopen(xml_file, "r");
+     if (!file) {
+         PAL_ERR(LOG_TAG, "Failed to open xml");
+         ret = -EINVAL;
+diff --git a/session/src/SessionAlsaPcm.cpp b/session/src/SessionAlsaPcm.cpp
+index 10c49f1c285c18993851e8d22dc54ffefcfc4cdb..ea9fc4f0a273f21d724e0f6ac512289079fbf3cf 100644
+--- a/session/src/SessionAlsaPcm.cpp
++++ b/session/src/SessionAlsaPcm.cpp
+@@ -148,6 +148,9 @@ int SessionAlsaPcm::open(Stream * s)
+     PAL_DBG(LOG_TAG, "Enter");
+     status = s->getStreamAttributes(&sAttr);
+     streamHandle = s;
++#ifdef PAL_PREFER_MASTER_GAIN
++    multichVolumeSet = false;
++#endif
+     if (0 != status) {
+         PAL_ERR(LOG_TAG, "getStreamAttributes Failed \n");
+         goto exit;
+@@ -2807,7 +2810,14 @@ int SessionAlsaPcm::setParameters(Stream *streamHandle, int tagId, uint32_t para
+                 goto exit;
+             }
+ 
++#ifdef PAL_PREFER_MASTER_GAIN
++            if (vdata->no_of_volpair > 1 && sAttr.out_media_config.ch_info.channels > 1 &&
++                    (multichVolumeSet || vdata->no_of_volpair != 2 ||
++                     vdata->volume_pair[0].vol != vdata->volume_pair[1].vol)) {
++                multichVolumeSet = true;
++#else
+             if (vdata->no_of_volpair > 1 && sAttr.out_media_config.ch_info.channels > 1) {
++#endif
+                 builder->payloadMultichVolumemConfig(&paramData, &paramSize, miid, vdata);
+             } else {
+                 builder->payloadVolumeConfig(&paramData, &paramSize, miid, vdata);

@@ -1,0 +1,289 @@
+diff --git a/SEPolicy.mk b/SEPolicy.mk
+index 517b7253f6b035a154e505574c5b3a33821550ad..374c0cf28accc4aa7cd639def9a9de0fc960ab29 100755
+--- a/SEPolicy.mk
++++ b/SEPolicy.mk
+@@ -32,70 +32,39 @@ PRODUCT_PRIVATE_SEPOLICY_DIRS := \
+     $(QSSI_SEPOLICY_PATH)/generic/product/private \
+     $(QSSI_SEPOLICY_PATH)/qva/product/private
+ 
+-ifeq (,$(filter sdm710, $(TARGET_BOARD_PLATFORM)))
+-    BOARD_VENDOR_SEPOLICY_DIRS := \
+-       $(BOARD_VENDOR_SEPOLICY_DIRS) \
+-       $(SEPOLICY_PATH) \
+-       $(SEPOLICY_PATH)/generic/vendor/common \
+-       $(SEPOLICY_PATH)/generic/vendor/common/attribute \
+-       $(SEPOLICY_PATH)/qva/vendor/ssg \
+-       $(SEPOLICY_PATH)/qva/vendor/common
++BOARD_VENDOR_SEPOLICY_DIRS := \
++    $(BOARD_VENDOR_SEPOLICY_DIRS) \
++    $(SEPOLICY_PATH) \
++    $(SEPOLICY_PATH)/generic/vendor/common \
++    $(SEPOLICY_PATH)/generic/vendor/common/attribute \
++    $(SEPOLICY_PATH)/qva/vendor/ssg \
++    $(SEPOLICY_PATH)/qva/vendor/common
+ 
+-    ifeq ($(TARGET_USES_LOGDUMP_AS_METADATA),true)
+-        BOARD_SEPOLICY_M4DEFS += vendor_logdump_partition=metadata_block_device
+-    else
+-        BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/common/logdump
+-    endif
+-
+-    ifeq ($(TARGET_SEPOLICY_DIR),)
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/$(TARGET_BOARD_PLATFORM)
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/$(TARGET_BOARD_PLATFORM)
+-    else
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/$(TARGET_SEPOLICY_DIR)
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/$(TARGET_SEPOLICY_DIR)
+-    endif
+-
+-    ifeq ($(TARGET_BOARD_PLATFORM),bengal)
+-      ifeq ($(BOARD_USES_LEGACY_IMS_SEPOLICY),true)
+-        BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/bengal/legacy-ims
+-      else
+-        BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/bengal/ims
+-      endif
+-    endif
+-
+-    ifneq (,$(filter userdebug eng, $(TARGET_BUILD_VARIANT)))
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/test
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/test
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/test/sysmonapp
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/test/mst_test_app
+-    endif
++ifeq ($(TARGET_USES_LOGDUMP_AS_METADATA),true)
++    BOARD_SEPOLICY_M4DEFS += vendor_logdump_partition=metadata_block_device
++else
++    BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/common/logdump
+ endif
+ 
+-ifneq (,$(filter sdm710, $(TARGET_BOARD_PLATFORM)))
+-    BOARD_VENDOR_SEPOLICY_DIRS := \
+-                 $(BOARD_VENDOR_SEPOLICY_DIRS) \
+-                 $(SEPOLICY_PATH) \
+-                 $(SEPOLICY_PATH)/legacy/vendor/ssg \
+-                 $(SEPOLICY_PATH)/legacy/vendor/common
++ifeq ($(TARGET_SEPOLICY_DIR),)
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/$(TARGET_BOARD_PLATFORM)
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/$(TARGET_BOARD_PLATFORM)
++else
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/$(TARGET_SEPOLICY_DIR)
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/$(TARGET_SEPOLICY_DIR)
++endif
+ 
+-    ifeq ($(TARGET_USES_LOGDUMP_AS_METADATA),true)
+-        BOARD_SEPOLICY_M4DEFS += logdump_partition=metadata_block_device
+-    else
+-        BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/common/logdump
+-    endif
++ifeq ($(TARGET_BOARD_PLATFORM),bengal)
++  ifeq ($(BOARD_USES_LEGACY_IMS_SEPOLICY),true)
++    BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/bengal/legacy-ims
++  else
++    BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/bengal/ims
++  endif
++endif
+ 
+-    ifeq ($(TARGET_SEPOLICY_DIR),)
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/$(TARGET_BOARD_PLATFORM)
+-    else
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/$(TARGET_SEPOLICY_DIR)
+-    endif
+-    ifneq (,$(filter userdebug eng, $(TARGET_BUILD_VARIANT)))
+-      ifneq ($(PRODUCT_SET_DEBUGFS_RESTRICTIONS),true)
+-        BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/common/debugfs
+-        BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/test/debugfs
+-      endif
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/test
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/test/sysmonapp
+-      BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/legacy/vendor/test/mst_test_app
+-    endif
++ifneq (,$(filter userdebug eng, $(TARGET_BUILD_VARIANT)))
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/generic/vendor/test
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/test
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/test/sysmonapp
++  BOARD_VENDOR_SEPOLICY_DIRS += $(SEPOLICY_PATH)/qva/vendor/test/mst_test_app
+ endif
+diff --git a/generic/vendor/sdm710 b/generic/vendor/sdm710
+new file mode 120000
+index 0000000000000000000000000000000000000000..30ac483eff426bd4af7b1623466f62e9bac7825b
+--- /dev/null
++++ b/generic/vendor/sdm710
+@@ -0,0 +1 @@
++sdm845
+\ No newline at end of file
+diff --git a/generic/vendor/sdm845/file_contexts b/generic/vendor/sdm845/file_contexts
+index f139a338972dd6f0cf3bc3fcd028954879837de2..21f41c0ea32f5d224110438a0ff8c6f3b656450f 100644
+--- a/generic/vendor/sdm845/file_contexts
++++ b/generic/vendor/sdm845/file_contexts
+@@ -48,9 +48,35 @@
+ /dev/block/platform/soc/1d84000.ufshc/by-name/dip                                u:object_r:vendor_dip_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/storsec                            u:object_r:boot_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/super                              u:object_r:super_block_device:s0
++/dev/block/platform/soc/1d84000.ufshc/by-name/persist                            u:object_r:vendor_persist_block_device:s0
++
++# eMMC Devices
++/dev/mmcblk0rpmb                                                                 u:object_r:vendor_rpmb_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/system                              u:object_r:system_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/metadata                            u:object_r:metadata_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/userdata                            u:object_r:userdata_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/boot                                u:object_r:boot_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/logdump                             u:object_r:vendor_logdump_partition:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/fsc                                 u:object_r:vendor_modem_efs_partition_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/fsg                                 u:object_r:vendor_modem_efs_partition_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/modemst1                            u:object_r:vendor_modem_efs_partition_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/modemst2                            u:object_r:vendor_modem_efs_partition_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/ssd                                 u:object_r:vendor_ssd_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/misc                                u:object_r:misc_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/rpm                                 u:object_r:vendor_rpmb_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/msadp                               u:object_r:vendor_mba_debug_dev:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/recovery                            u:object_r:recovery_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/cache                               u:object_r:cache_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/frp                                 u:object_r:frp_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/mdtp                                u:object_r:vendor_mdtp_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/dip                                 u:object_r:vendor_dip_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/storsec                             u:object_r:boot_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/super                               u:object_r:super_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/persist                             u:object_r:vendor_persist_block_device:s0
+ 
+ #rawdump partition
+ /dev/block/platform/soc/1d84000.ufshc/by-name/rawdump                            u:object_r:vendor_rawdump_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/rawdump                             u:object_r:vendor_rawdump_block_device:s0
+ 
+ # A/B partitions.
+ /dev/block/platform/soc/1d84000.ufshc/by-name/abl_[ab]          u:object_r:vendor_custom_ab_block_device:s0
+@@ -80,13 +106,44 @@
+ /dev/block/platform/soc/1d84000.ufshc/by-name/xbl_config_[ab]   u:object_r:vendor_custom_ab_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/storsec_[ab]      u:object_r:vendor_custom_ab_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/ImageFv_[ab]      u:object_r:vendor_custom_ab_block_device:s0
+-/dev/block/platform/soc/1d84000.ufshc/by-name/persist           u:object_r:vendor_persist_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/recovery_[ab]     u:object_r:recovery_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/vbmeta_system_[ab]  u:object_r:vendor_custom_ab_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/vbmeta_vendor_[ab]  u:object_r:vendor_custom_ab_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/by-name/uefisecapp_[ab]     u:object_r:vendor_uefi_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/abl_[ab]           u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/apdp_[ab]          u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/boot_[ab]          u:object_r:boot_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/cmnlib_[ab]        u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/cmnlib64_[ab]      u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/devcfg_[ab]        u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/hyp_[ab]           u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/keymaster_[ab]     u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/modem_[ab]         u:object_r:vendor_modem_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/bluetooth_[ab]     u:object_r:vendor_modem_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/msadp_[ab]         u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/pmic_[ab]          u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/rpm_[ab]           u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/system_[ab]        u:object_r:system_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/tz_[ab]            u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/vendor_[ab]        u:object_r:system_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/xbl_[ab]           u:object_r:vendor_xbl_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/aop_[ab]           u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/vbmeta_[ab]        u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/dtbo_[ab]          u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/dsp_[ab]           u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/mdtp_[ab]          u:object_r:vendor_mdtp_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/mdtpsecapp_[ab]    u:object_r:vendor_mdtp_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/qupfw_[ab]         u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/xbl_config_[ab]    u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/storsec_[ab]       u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/ImageFv_[ab]       u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/recovery_[ab]      u:object_r:recovery_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/vbmeta_system_[ab]   u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/vbmeta_vendor_[ab]   u:object_r:vendor_custom_ab_block_device:s0
++/dev/block/platform/soc/7c4000.sdhci/by-name/uefisecapp_[ab]      u:object_r:vendor_uefi_block_device:s0
+ 
+ # Block device holding the GPT, where the A/B attributes are stored.
++/dev/block/mmcblk0                                              u:object_r:root_block_device:s0
+ /dev/block/platform/soc/1d84000.ufshc/sd[ade]                   u:object_r:vendor_gpt_block_device:s0
+ 
+ # Block devices for the drive that holds the xbl_a and xbl_b partitions.
+@@ -99,6 +156,7 @@
+ /sys/devices/platform/soc/soc:qcom,ipa_fws/subsys[0-9]+/name                                                u:object_r:vendor_sysfs_ssr:s0
+ /sys/devices/platform/soc/soc:qcom,kgsl-hyp/subsys[0-9]+/name                                               u:object_r:vendor_sysfs_ssr:s0
+ /sys/devices/platform/soc/17300000.qcom,lpass/subsys[0-9]+/name                                             u:object_r:vendor_sysfs_ssr:s0
++/sys/devices/platform/soc/62400000.qcom,lpass/subsys[0-9]+/name                                             u:object_r:vendor_sysfs_ssr:s0
+ /sys/devices/platform/soc/5c00000.qcom,ssc/subsys[0-9]+/name                                                u:object_r:vendor_sysfs_ssr:s0
+ /sys/devices/platform/soc/8300000.qcom,turing/subsys[0-9]+/name                                             u:object_r:vendor_sysfs_ssr:s0
+ /sys/devices/platform/soc/4080000.qcom,mss/subsys[0-9]+/name                                                u:object_r:vendor_sysfs_ssr:s0
+@@ -108,6 +166,7 @@
+ /sys/devices/platform/soc/soc:qcom,ipa_fws/subsys[0-9]+/restart_level                                       u:object_r:vendor_sysfs_ssr_toggle:s0
+ /sys/devices/platform/soc/soc:qcom,kgsl-hyp/subsys[0-9]+/restart_level                                      u:object_r:vendor_sysfs_ssr_toggle:s0
+ /sys/devices/platform/soc/17300000.qcom,lpass/subsys[0-9]+/restart_level                                    u:object_r:vendor_sysfs_ssr_toggle:s0
++/sys/devices/platform/soc/62400000.qcom,lpass/subsys[0-9]+/restart_level                                    u:object_r:vendor_sysfs_ssr_toggle:s0
+ /sys/devices/platform/soc/5c00000.qcom,ssc/subsys[0-9]+/restart_level                                       u:object_r:vendor_sysfs_ssr_toggle:s0
+ /sys/devices/platform/soc/8300000.qcom,turing/subsys[0-9]+/restart_level                                    u:object_r:vendor_sysfs_ssr_toggle:s0
+ /sys/devices/platform/soc/4080000.qcom,mss/subsys[0-9]+/restart_level                                       u:object_r:vendor_sysfs_ssr_toggle:s0
+@@ -118,5 +177,7 @@
+ /(vendor|system/vendor)/bin/init.qti.qseecomd.sh		u:object_r:vendor_init-qti-fbe-sh_exec:s0
+ 
+ # Same process file
++/vendor/lib(64)?/hw/gralloc\.sdm710\.so   u:object_r:same_process_hal_file:s0
+ /vendor/lib(64)?/hw/gralloc\.sdm845\.so   u:object_r:same_process_hal_file:s0
++/vendor/lib(64)?/hw/vulkan\.sdm710\.so    u:object_r:same_process_hal_file:s0
+ /vendor/lib(64)?/hw/vulkan\.sdm845\.so    u:object_r:same_process_hal_file:s0
+diff --git a/generic/vendor/sdm845/genfs_contexts b/generic/vendor/sdm845/genfs_contexts
+index 50563b1a81bcab9675f489a48c738998be8e44b0..85c872d75645f7a77a0b2b086bb21c5035369abf 100644
+--- a/generic/vendor/sdm845/genfs_contexts
++++ b/generic/vendor/sdm845/genfs_contexts
+@@ -34,6 +34,7 @@ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.q
+ # DCVS nodes
+ genfscon sysfs /devices/platform/soc/17d41000.qcom,devfreq-l3/17d41000.qcom,devfreq-l3:qcom,cpu0-cpu-l3-lat/devfreq   u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/17d41000.qcom,devfreq-l3/17d41000.qcom,devfreq-l3:qcom,cpu4-cpu-l3-lat/devfreq   u:object_r:vendor_sysfs_devfreq:s0
++genfscon sysfs /devices/platform/soc/17d41000.qcom,devfreq-l3/17d41000.qcom,devfreq-l3:qcom,cpu6-cpu-l3-lat/devfreq   u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/17d41000.qcom,devfreq-l3/17d41000.qcom,devfreq-l3:qcom,cdsp-cdsp-l3-lat/devfreq  u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu-cpu-llcc-bw/devfreq          u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu-llcc-ddr-bw/devfreq          u:object_r:vendor_sysfs_devfreq:s0
+@@ -41,8 +42,10 @@ genfscon sysfs /devices/platform/soc/soc:qcom,cpu0-cpu-l3-lat/devfreq          u
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu0-cpu-llcc-lat/devfreq        u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu0-cpu-ddr-latfloor/devfreq    u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu4-cpu-ddr-latfloor/devfreq    u:object_r:vendor_sysfs_devfreq:s0
++genfscon sysfs /devices/platform/soc/soc:qcom,cpu6-cpu-ddr-latfloor/devfreq    u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu4-cpu-l3-lat/devfreq          u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cpu4-cpu-llcc-lat/devfreq        u:object_r:vendor_sysfs_devfreq:s0
++genfscon sysfs /devices/platform/soc/soc:qcom,cpu6-cpu-llcc-lat/devfreq        u:object_r:vendor_sysfs_devfreq:s0
+ genfscon sysfs /devices/platform/soc/soc:qcom,cdsp-cdsp-l3-lat/devfreq         u:object_r:vendor_sysfs_devfreq:s0
+ 
+ #qdss sysfs-node
+@@ -87,15 +90,21 @@ genfscon sysfs /devices/platform/soc/18800000.qcom,icnss/wakeup u:object_r:sysfs
+ genfscon sysfs /devices/platform/soc/1e00000.qcom,ipa/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/4080000.qcom,mss/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/5c00000.qcom,ssc/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/62400000.qcom,lpass/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/8300000.qcom,turing/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/88c000.i2c/i2c-1/1-0028/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/88e0000.qcom,msm-eud/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/898000.qcom,qup_uart/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/a600000.ssusb/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/aae0000.qcom,venus/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/ae90000.qcom,dp_display/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm660@0:qcom,pm660_rtc/rtc/rtc0/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm660@0:qcom,pm660_rtc/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm660@0:qcom,power-on@800/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm8998@0:qcom,pm8998_rtc/rtc/rtc0/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm8998@0:qcom,pm8998_rtc/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm8998@0:qcom,power-on@800/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pm660l@2:qcom,power-on@800/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qcom,power-on@800/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qcom,qpnp-qnovo@1500/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qcom,qpnp-smb2/power_supply/battery/wakeup u:object_r:sysfs_wakeup:s0
+@@ -107,8 +116,12 @@ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.q
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qcom,usb-pdphy@1700/usbpd/usbpd0/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qpnp,fg/power_supply/bms/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pmi8998@2:qpnp,fg/wakeup u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-03/c440000.qcom,spmi:qcom,pm660l@3:anlg-cdc@f000/wakeup u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/vendor/vendor:extcon_usb1/wakeup u:object_r:sysfs_wakeup:s0
+ 
++# EMMC
++genfscon sysfs /devices/platform/soc/7c4000.sdhci/mmc_host/mmc0/mmc0:0001/block/mmcblk0/queue/discard_max_bytes u:object_r:vendor_sysfs_mmc_host:s0
++
+ # UFS
+ genfscon sysfs /devices/platform/soc/1d84000.ufshc/host0/target0:0:0/0:0:0:0/block/sda/queue/discard_max_bytes u:object_r:vendor_sysfs_mmc_host:s0
+ genfscon sysfs /devices/platform/soc/1d84000.ufshc/host0/target0:0:0/0:0:0:4/block/sde/queue/discard_max_bytes u:object_r:vendor_sysfs_mmc_host:s0
+diff --git a/qva/vendor/sdm710 b/qva/vendor/sdm710
+new file mode 120000
+index 0000000000000000000000000000000000000000..30ac483eff426bd4af7b1623466f62e9bac7825b
+--- /dev/null
++++ b/qva/vendor/sdm710
+@@ -0,0 +1 @@
++sdm845
+\ No newline at end of file

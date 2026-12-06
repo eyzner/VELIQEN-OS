@@ -1,0 +1,26 @@
+diff --git a/atv/system_ext/private/netflix_app.te b/atv/system_ext/private/netflix_app.te
+index f22d9885d8b13ea5ad231f979b536d5c981f76ba..62b31bcae34b7051bffbe4be7310bf46b8bc7013 100644
+--- a/atv/system_ext/private/netflix_app.te
++++ b/atv/system_ext/private/netflix_app.te
+@@ -15,4 +15,5 @@ allow netflix_app proc_pressure_mem:file { getattr open read };
+ 
+ # Suppress probes for system statistics unavailable to untrusted apps
+ dontaudit netflix_app cgroup_v2:dir search;
++dontaudit netflix_app cgroup_v2:file r_file_perms;
+ dontaudit netflix_app { proc_loadavg proc_net proc_swaps }:file read;
+diff --git a/atv/system_ext/private/setupwraith_app.te b/atv/system_ext/private/setupwraith_app.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e74dd3a574f68d8e108d5cf31a31c9811e7b569
+--- /dev/null
++++ b/atv/system_ext/private/setupwraith_app.te
+@@ -0,0 +1,3 @@
++allow setupwraith_app radio_service:service_manager find;
++
++get_prop(setupwraith_app, odm_cast_prop)
+diff --git a/common/private/overlay_remounter.te b/common/private/overlay_remounter.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..673851661324b57ec7ea7015675285a278e90cae
+--- /dev/null
++++ b/common/private/overlay_remounter.te
+@@ -0,0 +1 @@
++allow overlay_remounter cache_file:dir search;
