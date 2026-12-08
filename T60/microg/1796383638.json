@@ -1,17 +1,17 @@
 [
   {
-    "datetime": 1796647009,
+    "datetime": 1796687809,
     "type": "unofficial",
-    "version": "26-12-08",
+    "version": "26-12-08D",
     "files": [
       {
-        "filename": "VELIQEN-26-12-08-microg-T60-from-26-12-07-ota.zip",
-        "sha256": "fdd8ead40259bc4ccd651dcc51ffd615c9b99cdd23ad1279acc224789ee37717",
-        "size": 192460776,
-        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08/VELIQEN-26-12-08-microg-T60-from-26-12-07-ota.zip",
-        "os_patch_level": "2026-11-01",
+        "filename": "VELIQEN-26-12-08D-microg-T60-from-26-12-07-ota.zip",
+        "sha256": "801f77d538579e1fb0f03b8a771d71b1953eb5dee601f61fd53130b9d1b6ca98",
+        "size": 223518897,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08D/VELIQEN-26-12-08D-microg-T60-from-26-12-07-ota.zip",
+        "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "ota_property_files": "payload_metadata.bin:3659:221896,payload.bin:3659:192453887,payload_properties.txt:192457604:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
+        "ota_property_files": "payload_metadata.bin:3659:229529,payload.bin:3659:223512008,payload_properties.txt:223515725:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
       }
     ]
   }
