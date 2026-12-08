@@ -1,17 +1,17 @@
 [
   {
-    "datetime": 1796647009,
+    "datetime": 1796687809,
     "type": "unofficial",
-    "version": "26-12-08",
+    "version": "26-12-08D",
     "files": [
       {
-        "filename": "VELIQEN-26-12-08-microg-Galaxian-from-26-12-07-ota.zip",
-        "sha256": "0c1102cf7a7b4f0384729c3bec371164d0c353197ee594804a475fbb3d803106",
-        "size": 192460768,
-        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08/VELIQEN-26-12-08-microg-Galaxian-from-26-12-07-ota.zip",
-        "os_patch_level": "2026-11-01",
+        "filename": "VELIQEN-26-12-08D-microg-Galaxian-from-26-12-07-ota.zip",
+        "sha256": "bea04edbcba9dd1dcecdc0353f4f4bdaab92976800e65d8d4d0feb82c2cb8a4e",
+        "size": 223518889,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08D/VELIQEN-26-12-08D-microg-Galaxian-from-26-12-07-ota.zip",
+        "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "ota_property_files": "payload_metadata.bin:3659:221888,payload.bin:3659:192453879,payload_properties.txt:192457596:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
+        "ota_property_files": "payload_metadata.bin:3659:229521,payload.bin:3659:223512000,payload_properties.txt:223515717:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
       }
     ]
   }
