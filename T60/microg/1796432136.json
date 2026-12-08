@@ -1,17 +1,17 @@
 [
   {
-    "datetime": 1796647009,
+    "datetime": 1796687809,
     "type": "unofficial",
-    "version": "26-12-08",
+    "version": "26-12-08D",
     "files": [
       {
-        "filename": "VELIQEN-26-12-08-microg-T60-from-26-12-07-TABLET-ota.zip",
-        "sha256": "da20ec6afabbeebbe71cb8a43a6243eb90838cb3024f26c0421a01d645e6d063",
-        "size": 169527849,
-        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08/VELIQEN-26-12-08-microg-T60-from-26-12-07-TABLET-ota.zip",
-        "os_patch_level": "2026-11-01",
+        "filename": "VELIQEN-26-12-08D-microg-T60-from-26-12-07-TABLET-ota.zip",
+        "sha256": "fbd95468b2cb652d8dfd9576df48a1b440aaf7488b62bef998e2ad10a8618cb0",
+        "size": 225370409,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08D/VELIQEN-26-12-08D-microg-T60-from-26-12-07-TABLET-ota.zip",
+        "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "ota_property_files": "payload_metadata.bin:3659:223126,payload.bin:3659:169520960,payload_properties.txt:169524677:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
+        "ota_property_files": "payload_metadata.bin:3659:229180,payload.bin:3659:225363520,payload_properties.txt:225367237:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
       }
     ]
   }
