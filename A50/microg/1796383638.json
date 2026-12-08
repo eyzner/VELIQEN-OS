@@ -1,17 +1,17 @@
 [
   {
-    "datetime": 1796415440,
+    "datetime": 1796687809,
     "type": "unofficial",
-    "version": "26-12-07-MOBI",
+    "version": "26-12-08D",
     "files": [
       {
-        "filename": "VELIQEN-26-12-07-MOBI-mobi-A50-from-26-12-07-ota.zip",
-        "sha256": "ba64d8f99b1fd22015decc9a26dac0096d0265759c037d489cb59e42cc0df059",
-        "size": 24366453,
-        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-07-MOBI/VELIQEN-26-12-07-MOBI-mobi-A50-from-26-12-07-ota.zip",
-        "os_patch_level": "2026-11-01",
+        "filename": "VELIQEN-26-12-08D-microg-A50-from-26-12-07-ota.zip",
+        "sha256": "948b32c7e6742e7609811e852d796cb7932dbe41003cce696e8896c8d8b4dc92",
+        "size": 223518897,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-08D/VELIQEN-26-12-08D-microg-A50-from-26-12-07-ota.zip",
+        "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "ota_property_files": "payload_metadata.bin:3653:115117,payload.bin:3653:24359571,payload_properties.txt:24363282:154,apex_info.pb:1864:1569,care_map.pb:3480:126,metadata:69:801,metadata.pb:938:878"
+        "ota_property_files": "payload_metadata.bin:3659:229529,payload.bin:3659:223512008,payload_properties.txt:223515725:155,apex_info.pb:1870:1569,care_map.pb:3486:126,metadata:69:804,metadata.pb:941:881"
       }
     ]
   }
