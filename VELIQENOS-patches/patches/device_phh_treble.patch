@@ -1,8 +1,76 @@
+diff --git a/00-fix-metadata.rc b/00-fix-metadata.rc
+new file mode 100644
+index 0000000000000000000000000000000000000000..65a31602f3275c09385651f2cc59af9645178861
+--- /dev/null
++++ b/00-fix-metadata.rc
+@@ -0,0 +1,2 @@
++on early-init
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/sh /system/etc/00-fix-metadata.sh
+diff --git a/00-fix-metadata.sh b/00-fix-metadata.sh
+new file mode 100644
+index 0000000000000000000000000000000000000000..40e4616b0ec64d170893a1a7e4b72dae822dbc79
+--- /dev/null
++++ b/00-fix-metadata.sh
+@@ -0,0 +1,7 @@
++#!/system/bin/sh
++# If no real metadata partition was mounted by first-stage init,
++# overlay the empty rootfs stub with tmpfs so aconfigd and other
++# services that write to /metadata can function.
++
++mountpoint -q /metadata || \
++    mount -t tmpfs tmpfs /metadata -o mode=0775,uid=0,gid=1000
+diff --git a/8849-proinfo.rc b/8849-proinfo.rc
+new file mode 100644
+index 0000000000000000000000000000000000000000..706352c91232f61e5e7df1facb5fd33274bcb5bb
+--- /dev/null
++++ b/8849-proinfo.rc
+@@ -0,0 +1,2 @@
++on post-fs-data
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/sh /system/etc/8849-proinfo.sh
+diff --git a/8849-proinfo.sh b/8849-proinfo.sh
+new file mode 100644
+index 0000000000000000000000000000000000000000..364ae14cbedc03fa2ec48db3b53c4ccfa5fc8172
+--- /dev/null
++++ b/8849-proinfo.sh
+@@ -0,0 +1,24 @@
++#!/system/bin/sh
++# Read Unihertz 8849 factory calibration from proinfo partition and
++# expose it via system properties for TrebleApp to consume.
++#
++# Focus calibration: 17 CSV values at offset 0x1000cc (1048780)
++# Other calibration: 3 CSV values at offset 0x10014c (1048908)
++
++# Only run on Unihertz 8849 (Tank) devices
++[ -d /sys/bus/spi/drivers/fpga_spi ] || exit 0
++
++PROINFO=/dev/block/by-name/proinfo
++[ -e "$PROINFO" ] || exit 0
++
++# Read focus calibration
++focus=$(dd if="$PROINFO" bs=1 skip=1048780 count=128 2>/dev/null | tr -d '\0')
++if echo "$focus" | grep -q '^550,'; then
++    setprop sys.phh.8849.focus_cal "$focus"
++fi
++
++# Read other calibration (AWB, horizontal, vertical)
++other=$(dd if="$PROINFO" bs=1 skip=1048908 count=128 2>/dev/null | tr -d '\0')
++if echo "$other" | grep -qE '^[0-9]+,[0-9]+,[0-9]+$'; then
++    setprop sys.phh.8849.other_cal "$other"
++fi
 diff --git a/base.mk b/base.mk
-index 56d03d3e737a535ba674fc5624bea11a80b0351f..991a6e32d3c229fff6b93c5222b947192690a235 100644
+index 56d03d3e737a535ba674fc5624bea11a80b0351f..1457b93d3b208168445f14290547e9746d83f831 100644
 --- a/base.mk
 +++ b/base.mk
-@@ -31,15 +31,14 @@ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
+@@ -24,6 +24,8 @@ $(call inherit-product, vendor/hardware_overlay/overlay.mk)
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base_telephony.mk)
+ 
++PRODUCT_PACKAGES += apns-conf.xml
++
+ # Those overrides are here because Huawei's init read properties
+ # from /system/etc/prop.default, then /vendor/build.prop, then /system/build.prop
+ # So we need to set our props in prop.default
+@@ -31,15 +33,14 @@ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
      ro.build.version.sdk=$(PLATFORM_SDK_VERSION) \
      ro.build.version.codename=$(PLATFORM_VERSION_CODENAME) \
      ro.build.version.all_codenames=$(PLATFORM_VERSION_ALL_CODENAMES) \
@@ -20,7 +88,7 @@ index 56d03d3e737a535ba674fc5624bea11a80b0351f..991a6e32d3c229fff6b93c5222b94719
      ro.cust.cdrom=/dev/null
  
  # VNDK config files
-@@ -52,8 +51,7 @@ PRODUCT_COPY_FILES += \
+@@ -52,8 +53,7 @@ PRODUCT_COPY_FILES += \
      device/phh/treble/charger.rc:system/etc/init/charger.rc
  
  # Charger image
@@ -30,7 +98,29 @@ index 56d03d3e737a535ba674fc5624bea11a80b0351f..991a6e32d3c229fff6b93c5222b94719
  
  # USB Audio
  PRODUCT_COPY_FILES += \
-@@ -204,9 +202,7 @@ PRODUCT_PACKAGES += \
+@@ -70,6 +70,7 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_COPY_FILES += \
+     device/phh/treble/rw-system.sh:system/bin/rw-system.sh \
+     device/phh/treble/phh-on-boot.sh:system/bin/phh-on-boot.sh \
++    device/phh/treble/power-mode-monitor.sh:system/bin/power-mode-monitor.sh \
+     device/phh/treble/phh-on-data.sh:system/bin/phh-on-data.sh \
+     device/phh/treble/phh-prop-handler.sh:system/bin/phh-prop-handler.sh \
+     device/phh/treble/fixSPL/getSPL.arm:system/bin/getSPL
+@@ -150,7 +151,12 @@ PRODUCT_PACKAGES += \
+     uevent
+ 
+ PRODUCT_COPY_FILES += \
+-    device/phh/treble/files/adbd.rc:system/etc/init/adbd.rc
++    device/phh/treble/files/adbd.rc:system/etc/init/adbd.rc \
++    device/phh/treble/00-fix-metadata.rc:system/etc/init/00-fix-metadata.rc \
++    device/phh/treble/00-fix-metadata.sh:system/etc/00-fix-metadata.sh \
++    device/phh/treble/8849-proinfo.rc:system/etc/init/8849-proinfo.rc \
++    device/phh/treble/8849-proinfo.sh:system/etc/8849-proinfo.sh \
++    device/phh/treble/ion.rc:system/etc/init/ion.rc
+ 
+ # MTK incoming SMS fix
+ PRODUCT_PACKAGES += \
+@@ -204,12 +210,11 @@ PRODUCT_PACKAGES += \
      android.hardware.biometrics.fingerprint@2.1-service.oplus.compat \
  
  PRODUCT_PACKAGES += \
@@ -40,7 +130,11 @@ index 56d03d3e737a535ba674fc5624bea11a80b0351f..991a6e32d3c229fff6b93c5222b94719
  
  PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
      debug.fdsan=warn_once \
-@@ -263,4 +259,37 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
++    debug.stagefright.c2inputsurface=-1 \
+     persist.sys.fflag.override.settings_provider_model=false \
+     ro.setupwizard.mode=OPTIONAL \
+ 
+@@ -263,4 +268,37 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
  PRODUCT_PRODUCT_PROPERTIES += \
      persist.settings.large_screen_opt.enabled=true
  
@@ -668,6 +762,36 @@ index 52632220848e97cd4149f786dddec3fd4bc42b53..dac49ceea2b8cac6de578a3aed70dc36
      std::shared_ptr<BluetoothAudioSession> session_ptr =
          BluetoothAudioSessionInstance::GetSessionInstance(session_type);
      if (session_ptr != nullptr) {
+diff --git a/charger.rc b/charger.rc
+index b52e93bcf76c4a87050f088c4d9f274ed4f909fe..f082dda76c7a862ce8d29d637795ce86b46976d7 100644
+--- a/charger.rc
++++ b/charger.rc
+@@ -12,6 +12,25 @@ service charger /system/bin/charger
+     capabilities SYS_BOOT
+     seclabel u:r:charger:s0
+ 
++# xiaomi pad6 (pipa) offline charging renders a garbled screen: the aosp
++# healthd charger's minui drm path mismatches this 1800x2880 sde/dsi panel
++# (ro.minui.pixel_format is already correct, so the garble is in mode/stride/
++# backend selection in shared recovery minui code, not safely fixable blind).
++# until a proper render fix is developed on a dev device, suppress the charger
++# ui so charging proceeds without the garbled screen.
++#
++# this must run in charger mode, before class_start charger (rootdir/init.rc).
++# rw-system.sh is no use here: it runs at on post-fs, which is triggered by
++# late-init, and init.cpp queues on charger instead of late-init in charger
++# mode, so post-fs never fires and rw-system.sh never runs. on init fires in
++# both charger and normal boot (init.cpp queues it before the charger/
++# late-init branch), ro.product.device is loaded from build.prop before on
++# init fires, and setprop is an init builtin so no /system exec is needed.
++# ro.charger.no_ui makes charger.cpp run healthd_charger_nops (no rendering,
++# charging continues).
++on init && property:ro.product.device=pipa
++    setprop ro.charger.no_ui true
++
+ on charger && property:ro.hardware=mt*
+     write /sys/class/leds/lcd-backlight/trigger "backlight"
+     write /sys/class/android_usb/android0/enable 1
 diff --git a/charger/Android.mk b/charger/Android.mk
 index cc18272644c66fc2fe8af9381ef593d2b59c72c5..6b4c5f96274e5213e1e9c2290ea8c277a551c186 100644
 --- a/charger/Android.mk
@@ -686,6 +810,18 @@ index cc18272644c66fc2fe8af9381ef593d2b59c72c5..6b4c5f96274e5213e1e9c2290ea8c277
  _anim_modules :=
  endif # LOCAL_CHARGER_NO_UI
 +endif # BUILDING_LINEAGE_GSI
+diff --git a/cmds/Android.bp b/cmds/Android.bp
+index 0cd78f696870be307b754a8b6a3f00546591fbe1..ebfc3f089ba8ad6a41733c7e43e10ba27a8f87f9 100644
+--- a/cmds/Android.bp
++++ b/cmds/Android.bp
+@@ -72,6 +72,7 @@ cc_binary {
+ 	shared_libs: [
+ 		"libutils",
+ 		"libhidlbase",
++		"libbinder_ndk",
+ 		"liblog",
+ 	],
+ 	init_rc: [
 diff --git a/cmds/evgrab.rc b/cmds/evgrab.rc
 index adf0ff410122ca2f58488bf72f56064c529552e8..67f34949aba3e0693a93f730161bd5df51ece776 100644
 --- a/cmds/evgrab.rc
@@ -708,6 +844,114 @@ index e895b5a18d4029049e79455cec70f53bd9c65c42..5476af41136b29ca0ee270a812e0dbd7
      seclabel u:r:phhsu_daemon:s0
      oneshot
      class main
+diff --git a/cmds/qcom-atel-ready.cpp b/cmds/qcom-atel-ready.cpp
+index 08a4fe9e908084b620dba25099aeed54fae9aa0d..6bcd41034a58410943c12eb0a1556fdf2c1ccb4c 100644
+--- a/cmds/qcom-atel-ready.cpp
++++ b/cmds/qcom-atel-ready.cpp
+@@ -1,12 +1,17 @@
+ // Qualcomm counterpart of mtk-sms-fwk-ready: tell qcril that the telephony UI is ready ("ATEL UI ready").
+ // Until qcril hears it, its power optimisation holds incoming SMS while the screen is off and drops them
+ // after ~20 s without acking. Stock firmware sends it from a system_ext app that GSIs don't ship.
+-// The request goes to IQtiOemHook::oemHookRawRequest as a raw HIDL parcel, so no QTI interface is needed.
++// The request goes to IQtiOemHook::oemHookRawRequest as a raw parcel, so no QTI interface is needed.
++// Newer qcril (SM8750 / Android 16 vendors) only registers the AIDL hook, older ones only the HIDL one.
+ 
+ #define LOG_TAG "qcom-atel-ready"
+ 
+ #include <string.h>
+ #include <unistd.h>
++#include <string>
++#include <android/binder_auto_utils.h>
++#include <android/binder_ibinder.h>
++#include <android/binder_manager.h>
+ #include <android/hidl/manager/1.0/IServiceManager.h>
+ #include <hidl/HidlBinderSupport.h>
+ #include <hidl/ServiceManagement.h>
+@@ -22,22 +27,59 @@ using ::android::hardware::writeEmbeddedToParcel;
+ using ::android::hidl::base::V1_0::IBase;
+ 
+ static const char *kOemHook = "vendor.qti.hardware.radio.qcrilhook@1.0::IQtiOemHook";
+-static const uint32_t kOemHookRawRequest = 2; // setCallback is 1
++static const char *kOemHookAidl = "vendor.qti.hardware.radio.qcrilhook.IQtiOemHook";
++static const uint32_t kOemHookRawRequest = 2; // setCallback is 1, in both interfaces
+ static const int32_t kSetAtelUiStatus = 0x8001a;
++static const size_t kRequestSize = 8 + 4 + 4 + 1;
+ 
+-static bool send(const char *instance) {
+-	auto ret = defaultServiceManager()->get(kOemHook, instance);
+-	if (!ret.isOk()) return false;
+-	sp<IBase> hook = ret;
+-	if (hook == nullptr) return false;
+-
+-	// "QOEMHOOK", request id, payload length, payload (1 = ready), in native byte order
+-	hidl_vec<int8_t> req(8 + 4 + 4 + 1);
++// "QOEMHOOK", request id, payload length, payload (1 = ready), in native byte order
++static void buildRequest(int8_t *req) {
+ 	int32_t id = kSetAtelUiStatus, len = 1;
+ 	memcpy(&req[0], "QOEMHOOK", 8);
+ 	memcpy(&req[8], &id, 4);
+ 	memcpy(&req[12], &len, 4);
+ 	req[16] = 1;
++}
++
++static void *onCreate(void *) { return nullptr; }
++static void onDestroy(void *) {}
++static binder_status_t onTransact(AIBinder *, transaction_code_t, const AParcel *, AParcel *) {
++	return STATUS_UNKNOWN_TRANSACTION;
++}
++
++static bool sendAidl(const char *instance) {
++	std::string name = std::string(kOemHookAidl) + "/" + instance;
++	ndk::SpAIBinder hook(AServiceManager_checkService(name.c_str()));
++	if (hook.get() == nullptr) return false;
++
++	// only lets prepareTransaction write the interface token, nothing is ever received
++	static AIBinder_Class *clazz = AIBinder_Class_define(kOemHookAidl, onCreate, onDestroy, onTransact);
++	if (!AIBinder_associateClass(hook.get(), clazz)) {
++		ALOGW("%s: AIDL associateClass failed", instance);
++		return false;
++	}
++
++	int8_t req[kRequestSize];
++	buildRequest(req);
++
++	ndk::ScopedAParcel data, reply;
++	binder_status_t status = AIBinder_prepareTransaction(hook.get(), data.getR());
++	if (status == STATUS_OK) status = AParcel_writeInt32(data.get(), 1); // serial
++	if (status == STATUS_OK) status = AParcel_writeByteArray(data.get(), req, kRequestSize);
++	if (status == STATUS_OK)
++		status = AIBinder_transact(hook.get(), kOemHookRawRequest, data.getR(), reply.getR(), FLAG_ONEWAY);
++	if (status != STATUS_OK) ALOGW("%s: AIDL transact failed: %d", instance, status);
++	return status == STATUS_OK;
++}
++
++static bool sendHidl(const char *instance) {
++	auto ret = defaultServiceManager()->get(kOemHook, instance);
++	if (!ret.isOk()) return false;
++	sp<IBase> hook = ret;
++	if (hook == nullptr) return false;
++
++	hidl_vec<int8_t> req(kRequestSize);
++	buildRequest(req.data());
+ 
+ 	Parcel data, reply;
+ 	size_t parent, child;
+@@ -46,10 +88,14 @@ static bool send(const char *instance) {
+ 	data.writeBuffer(&req, sizeof(req), &parent);
+ 	writeEmbeddedToParcel(req, &data, parent, 0, &child);
+ 	auto status = toBinder<IBase>(hook)->transact(kOemHookRawRequest, data, &reply, IBinder::FLAG_ONEWAY);
+-	if (status != android::OK) ALOGW("%s: transact failed: %d", instance, status);
++	if (status != android::OK) ALOGW("%s: HIDL transact failed: %d", instance, status);
+ 	return status == android::OK;
+ }
+ 
++static bool send(const char *instance) {
++	return sendAidl(instance) || sendHidl(instance);
++}
++
+ int main(int argc, char **argv) {
+ 	const char *instance = argc > 1 ? argv[1] : "oemhook0";
+ 
 diff --git a/files/adbd.rc b/files/adbd.rc
 index 55b33115bee1fe30e1fcd836156dac89b03c9f3b..f3baf2e6c3a87bfdb82b67bf00c93dcea02d3c44 100644
 --- a/files/adbd.rc
@@ -718,6 +962,205 @@ index 55b33115bee1fe30e1fcd836156dac89b03c9f3b..f3baf2e6c3a87bfdb82b67bf00c93dce
  	class core
  	socket adbd stream 660 system system
  	disabled
+diff --git a/hal/oplus-fp/BiometricsFingerprint.cpp b/hal/oplus-fp/BiometricsFingerprint.cpp
+index 9f4a18a9ef47223e3c7da3e29a783bb9c922503a..5ff4f0b21776402017e9c6525167f0193e706f19 100644
+--- a/hal/oplus-fp/BiometricsFingerprint.cpp
++++ b/hal/oplus-fp/BiometricsFingerprint.cpp
+@@ -24,6 +24,12 @@
+ #include <unistd.h>
+ #include <utils/Log.h>
+ #include <thread>
++#include <condition_variable>
++#include <mutex>
++#include <hidl/HidlBinderSupport.h>
++#include <hwbinder/Binder.h>
++#include <android-base/properties.h>
++#include <android-base/strings.h>
+ 
+ namespace android {
+ namespace hardware {
+@@ -33,12 +39,87 @@ namespace V2_1 {
+ namespace implementation {
+ 
+ BiometricsFingerprint::BiometricsFingerprint() {
++    const std::string manufacturer = android::base::GetProperty("ro.product.vendor.manufacturer", "");
++    const std::string brand = android::base::GetProperty("ro.product.vendor.brand", "");
++    auto isOplusFamily = [](const std::string& s) {
++        return android::base::EqualsIgnoreCase(s, "oppo") ||
++               android::base::EqualsIgnoreCase(s, "oneplus") ||
++               android::base::EqualsIgnoreCase(s, "realme") ||
++               android::base::EqualsIgnoreCase(s, "oplus");
++    };
++    if (!isOplusFamily(manufacturer) && !isOplusFamily(brand)) {
++        exit(0);
++    }
++
+     for(int i=0; i<10; i++) {
+         mOplusBiometricsFingerprint = vendor::oplus::hardware::biometrics::fingerprint::V2_1::IBiometricsFingerprint::tryGetService();
+         if(mOplusBiometricsFingerprint != nullptr) break;
+         sleep(10);
+     }
+     if(mOplusBiometricsFingerprint == nullptr) exit(0);
++
++    sp<::android::hidl::base::V1_0::IBase> base = mOplusBiometricsFingerprint;
++    sp<IBiometricsFingerprint> aosp = IBiometricsFingerprint::castFrom(base);
++    mVendorServesAosp = aosp != nullptr;
++}
++
++using OplusFingerprint = vendor::oplus::hardware::biometrics::fingerprint::V2_1::IBiometricsFingerprint;
++
++// transaction code of setHalCallback, it follows the 13 methods of aosp @2.3.
++// vendor_interfaces carries the old layout under the same name, so no proxy exists
++static constexpr uint32_t kOplusSetHalCallback = 14;
++
++// the vendor hal dereferences this callback on every touch without a null check
++class NoopCallback : public BHwBinder {
++protected:
++    status_t onTransact(uint32_t, const Parcel&, Parcel*, uint32_t, TransactCallback) override {
++        return OK;
++    }
++};
++
++class VendorDeath : public hidl_death_recipient {
++public:
++    void serviceDied(uint64_t, const wp<::android::hidl::base::V1_0::IBase>&) override {
++        std::lock_guard<std::mutex> guard(mLock);
++        mDead = true;
++        mCond.notify_one();
++    }
++    void wait() {
++        std::unique_lock<std::mutex> guard(mLock);
++        mCond.wait(guard, [this] { return mDead; });
++        mDead = false;
++    }
++private:
++    std::mutex mLock;
++    std::condition_variable mCond;
++    bool mDead = false;
++};
++
++static bool setVendorCallback(const sp<OplusFingerprint>& hal, const sp<IBinder>& callback) {
++    Parcel data, reply;
++    data.writeInterfaceToken(OplusFingerprint::descriptor);
++    data.writeStrongBinder(callback);
++    if(toBinder<OplusFingerprint>(hal)->transact(kOplusSetHalCallback, data, &reply) != OK) return false;
++    Status status;
++    return readFromParcel(&status, reply) == OK && status.isOk();
++}
++
++bool BiometricsFingerprint::keepVendorCallback() {
++    if(!mVendorServesAosp) return false;
++    ALOGE("vendor HAL implements the AOSP interface, only setting its callback");
++    std::thread([hal = mOplusBiometricsFingerprint]() mutable {
++        sp<IBinder> callback = new NoopCallback();
++        sp<VendorDeath> death = new VendorDeath();
++        for(;;) {
++            if(hal != nullptr) {
++                Return<bool> linked = hal->linkToDeath(death, 0);
++                if(linked.isOk() && linked && setVendorCallback(hal, callback)) death->wait();
++            }
++            sleep(1);
++            hal = OplusFingerprint::tryGetService();
++        }
++    }).detach();
++    return true;
+ }
+ 
+ static bool receivedCancel;
+@@ -157,7 +238,7 @@ Return<uint64_t> BiometricsFingerprint::setNotify(
+         const sp<IBiometricsFingerprintClientCallback>& clientCallback) {
+     ALOGE("setNotify");
+     mOplusClientCallback = new OplusClientCallback(clientCallback);
+-    return mOplusBiometricsFingerprint->setNotify(mOplusClientCallback);
++    return mOplusBiometricsFingerprint->setNotify(mOplusClientCallback).withDefault(0);
+ }
+ 
+ Return<RequestStatus> BiometricsFingerprint::OplusToAOSPRequestStatus(vendor::oplus::hardware::biometrics::fingerprint::V2_1::RequestStatus req) {
+diff --git a/hal/oplus-fp/BiometricsFingerprint.h b/hal/oplus-fp/BiometricsFingerprint.h
+index 487192abc10c4cd28ffd7f15617364a0fb930cc7..149d4cd1d2678f9eb3d16acdd65bf41b5dadcb11 100644
+--- a/hal/oplus-fp/BiometricsFingerprint.h
++++ b/hal/oplus-fp/BiometricsFingerprint.h
+@@ -50,6 +50,10 @@ struct BiometricsFingerprint : public IBiometricsFingerprint {
+ public:
+     BiometricsFingerprint();
+ 
++    // true when the vendor service serves the aosp interface itself and this
++    // process only has to keep the vendor callback set
++    bool keepVendorCallback();
++
+     // Methods from ::android::hardware::biometrics::fingerprint::V2_1::IBiometricsFingerprint follow.
+     Return<uint64_t> setNotify(const sp<IBiometricsFingerprintClientCallback>& clientCallback) override;
+     Return<uint64_t> preEnroll() override;
+@@ -64,6 +68,7 @@ public:
+ 
+ private:
+     sp<vendor::oplus::hardware::biometrics::fingerprint::V2_1::IBiometricsFingerprint> mOplusBiometricsFingerprint;
++    bool mVendorServesAosp = false;
+     sp<OplusClientCallback> mOplusClientCallback;
+     static Return<RequestStatus> OplusToAOSPRequestStatus(vendor::oplus::hardware::biometrics::fingerprint::V2_1::RequestStatus req);
+ };
+diff --git a/hal/oplus-fp/service.cpp b/hal/oplus-fp/service.cpp
+index 4b7623eb8dfb7279d32f2431ccf2ff89bff0d5ce..6d5085134230239978ccdf5b3d1563330b9da347 100644
+--- a/hal/oplus-fp/service.cpp
++++ b/hal/oplus-fp/service.cpp
+@@ -43,6 +43,11 @@ int main() {
+ 
+     configureRpcThreadpool(1, true /*callerWillJoin*/);
+ 
++    if (biometricsFingerprint->keepVendorCallback()) {
++        joinRpcThreadpool();
++        goto shutdown;
++    }
++
+     status = biometricsFingerprint->registerAsService();
+     if (status != OK) {
+         LOG(ERROR) << "Could not register service for Fingerprint HAL Adapter BiometricsFingerprint Iface ("
+diff --git a/hal/oppo-fp/BiometricsFingerprint.cpp b/hal/oppo-fp/BiometricsFingerprint.cpp
+index ab4a376e2e2684defed04d22fd9fcd276940f7fc..60719d8e992d8f03c26dd85f87d5b2acdb86188f 100644
+--- a/hal/oppo-fp/BiometricsFingerprint.cpp
++++ b/hal/oppo-fp/BiometricsFingerprint.cpp
+@@ -24,6 +24,8 @@
+ #include <unistd.h>
+ #include <utils/Log.h>
+ #include <thread>
++#include <android-base/properties.h>
++#include <android-base/strings.h>
+ 
+ namespace android {
+ namespace hardware {
+@@ -33,6 +35,18 @@ namespace V2_1 {
+ namespace implementation {
+ 
+ BiometricsFingerprint::BiometricsFingerprint() {
++    const std::string manufacturer = android::base::GetProperty("ro.product.vendor.manufacturer", "");
++    const std::string brand = android::base::GetProperty("ro.product.vendor.brand", "");
++    auto isOplusFamily = [](const std::string& s) {
++        return android::base::EqualsIgnoreCase(s, "oppo") ||
++               android::base::EqualsIgnoreCase(s, "oneplus") ||
++               android::base::EqualsIgnoreCase(s, "realme") ||
++               android::base::EqualsIgnoreCase(s, "oplus");
++    };
++    if (!isOplusFamily(manufacturer) && !isOplusFamily(brand)) {
++        exit(0);
++    }
++
+     for(int i=0; i<10; i++) {
+         mOppoBiometricsFingerprint = vendor::oppo::hardware::biometrics::fingerprint::V2_1::IBiometricsFingerprint::tryGetService();
+         if(mOppoBiometricsFingerprint != nullptr) break;
+diff --git a/ion.rc b/ion.rc
+new file mode 100644
+index 0000000000000000000000000000000000000000..b27757926170d2613865b8c91245175a99089df6
+--- /dev/null
++++ b/ion.rc
+@@ -0,0 +1,8 @@
++# legacy vendor grallocs (e.g. mtk) still allocate through /dev/ion; the
++# platform dma-buf migration dropped both the file label and any lenient
++# node permissions, so on gsi boots the allocator can fail to open the
++# node with a silent EPERM -- buffer allocation fails and renderengine
++# then aborts on the non-gpu-writable buffer, crash looping the boot.
++on post-fs
++    restorecon /dev/ion
++    chmod 0666 /dev/ion
 diff --git a/lineage.mk b/lineage.mk
 index 172bb012af4e1e21bcfdf25476583b88fd005507..29452ea49c8592e14b000cb9ea87d3c3f5657115 100644
 --- a/lineage.mk
@@ -104752,11 +105195,240 @@ index 0000000000000000000000000000000000000000..045e125f3d8dad8668061d471dd9869e
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +</resources>
+diff --git a/phh-on-boot.sh b/phh-on-boot.sh
+index d2d5b0a5611d97341886cc52a3ec13426c2d2326..8b155fae54e2c1b98fb933ae8c7ad2298e10f78b 100644
+--- a/phh-on-boot.sh
++++ b/phh-on-boot.sh
+@@ -1,10 +1,83 @@
+ #!/system/bin/sh
+ 
++# Disable restricted networking mode on devices without working BPF.
++# Android 14+ uses BPF firewall chains to enforce restricted_networking_mode.
++# On older kernels where BPF maps failed to load, the restricted chain cannot
++# maintain its allowlist, causing all apps to lose network connectivity.
++# The uid_owner_map is the BPF map backing firewall chain rules -- if it does
++# not exist, the restricted chain cannot function and must be disabled.
++if [ ! -e /sys/fs/bpf/netd_shared/map_netd_uid_owner_map ]; then
++    settings put global restricted_networking_mode 0
++    log -t phh-on-boot "Disabled restricted_networking_mode (BPF uid_owner_map absent)"
++fi
++
++# Disable FUSE BPF on devices whose kernels lack fuse-bpf support.
++# Android 16 enables FUSE BPF by default, which requires kernel support for
++# the fuse-bpf program type. On older kernels (< 5.4 without backport),
++# fuseMedia.bpf fails to load and the FuseDaemon falls back to legacy mode
++# but the legacy FUSE path may not work correctly on QPR2+. Setting
++# persist.sys.fuse.bpf.override=false tells the FuseDaemon and vold to
++# use the legacy FUSE path from the start, avoiding the failed BPF load
++# and ensuring bind-mounts for Android/data and Android/obb are set up
++# correctly by vold.
++if [ ! -f /sys/fs/fuse/features/fuse_bpf ]; then
++    setprop persist.sys.fuse.bpf.override false
++    log -t phh-on-boot "Disabled FUSE BPF (kernel fuse_bpf feature absent)"
++fi
++
+ vndk="$(getprop persist.sys.vndk)"
+ [ -z "$vndk" ] && vndk="$(getprop ro.vndk.version |grep -oE '^[0-9]+')"
++# VELIQEN: Android 15+ vendors have no VNDK version; they report a YYYYMM vendor API level
++# instead (202404 = Android 15, 202504 = 16, 202604 = 17). Map it to the SDK number so the
++# numeric checks below treat the vendor as recent instead of seeing an empty or 6-digit value.
++if ! echo "$vndk" | grep -qE '^[0-9]{2}$'; then
++    api="$vndk"
++    for p in ro.board.api_level ro.vendor.api_level ro.vendor.build.version.sdk; do
++        echo "$api" | grep -qE '^[0-9]+$' && break
++        api="$(getprop $p | grep -oE '^[0-9]+')"
++    done
++    if echo "$api" | grep -qE '^20[0-9]{4}$'; then
++        vndk=$(( ${api%??} - 2024 + 35 ))
++    elif echo "$api" | grep -qE '^[0-9]{2}$'; then
++        vndk="$api"
++    fi
++fi
+ 
+ [ "$(getprop vold.decrypt)" = "trigger_restart_min_framework" ] && exit 0
+ 
++# recover USB gadget if the UDC failed to bind during boot.
++# on some exynos devices (e.g. samsung galaxy M33), the dwc3 OTG state
++# machine starts the gadget before init has configured USB functions via
++# configfs, leaving the UDC in a failed state with ENODEV.  cycling
++# sys.usb.config forces the vendor USB init to tear down and rebuild
++# the gadget cleanly.
++#
++# however, on devices with a fingerprint HAL, the USB config cycle can
++# invalidate the TEE session that the fingerprint HAL depends on,
++# breaking fingerprint after every boot without a USB cable.  skip the
++# reset on these devices -- fingerprint is more important than
++# ADB-over-USB on boot (ADB over WiFi still works).
++udc_state="$(cat /config/usb_gadget/g1/UDC 2>/dev/null)"
++if [ -z "$udc_state" ] || [ "$udc_state" = "none" ]; then
++    fp_hal="$(getprop ro.hardware.fingerprint)"
++    if [ -n "$fp_hal" ]; then
++        log -t phh-on-boot "USB gadget not bound, but skipping reset: fingerprint HAL ($fp_hal) detected, reset would break TEE session"
++    else
++        usb_cfg="$(getprop persist.sys.usb.config)"
++        if [ -n "$usb_cfg" ]; then
++            log -t phh-on-boot "USB gadget not bound, retrying config: $usb_cfg"
++            setprop sys.usb.config none
++            sleep 1
++            setprop sys.usb.config "$usb_cfg"
++        fi
++        # Restart fingerprint/biometrics HAL after USB gadget recovery.
++        # The USB config cycle can disconnect the HAL's TEE session,
++        # so restart both services to re-establish it.
++        setprop ctl.restart vendor.fps_hal
++        setprop ctl.restart vendor.biometrics-hal-1
++    fi
++fi
++
+ setprop ctl.start media.swcodec
+ 
+ for i in wpa p2p;do
+@@ -34,6 +107,54 @@ fi
+ 
+ setprop ctl.stop storageproxyd
+ 
++# zram swap fallback. the GSI itself does not set up zram -- AOSP's init.rc only
++# chowns /sys/block/zram0/{idle,writeback}, expecting the vendor to mkswap +
++# swapon. on devices whose vendor doesn't configure swap, low-RAM foreground
++# workloads (PDF/WebView renderers in isolated processes, which carry
++# oom_score_adj ~1000) get OOM-reaped at the slightest memory pressure,
++# producing blurry or failed renders (#92 and similar). running this at
++# boot_completed (not during early init) means a vendor that already set up
++# zram is left untouched -- the guard skips when any swap is already active.
++# no-op when the kernel has no zram support (/sys/block/zram0 absent) or no
++# RAM read is available. zram is compressed swap in RAM; disksize is half of
++# MemTotal, lz4 when the kernel exposes it (else the zram default, usually
++# lzo). once zram is active, raise swappiness so the kernel actually swaps
++# cold anon pages to it (zram is fast/in-RAM, so high swappiness is a net
++# win) and lower the dirty ratios so less RAM is held by dirty pages -- both
++# only when the fallback activates, so devices with vendor zram (or no zram)
++# keep their default vm sysctls. this runs in the phhsu_daemon domain, which
++# already holds rw_file_perms on dev_type:blk_file (ram_device) and
++# rwx_file_perms on sysfs_type:file (sysfs_zram) + proc_type writes +
++# capability sys_admin, so no sepolicy companion is needed.
++if [ -e /sys/block/zram0 ] && ! grep -qE '^/' /proc/swaps 2>/dev/null; then
++    echo 1 > /sys/block/zram0/reset 2>/dev/null || true
++    if grep -qw lz4 /sys/block/zram0/comp_algorithm 2>/dev/null; then
++        echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
++    fi
++    memtotal_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)
++    if [ -n "$memtotal_kb" ]; then
++        echo $((memtotal_kb * 1024 / 2)) > /sys/block/zram0/disksize 2>/dev/null || true
++        mkswap /dev/block/zram0 >/dev/null 2>&1 || true
++        swapon /dev/block/zram0 2>/dev/null || true
++        echo 100 > /proc/sys/vm/swappiness 2>/dev/null || true
++        echo 10 > /proc/sys/vm/dirty_ratio 2>/dev/null || true
++        echo 5 > /proc/sys/vm/dirty_background_ratio 2>/dev/null || true
++        log -t phh-on-boot "zram swap fallback active (swappiness=100, disksize ~half of RAM)"
++    fi
++fi
++
++# redmi pad (yunluo): the novatek touch driver loads its firmware ~15s after
++# probe, but surfaceflinger power cycles the panel well before that. the
++# driver refuses the resume without firmware, then the delayed download hits
++# a sleeping IC and fails, leaving touch dead until the next screen off/on,
++# whose resume path reloads the firmware. do that cycle once here (#104).
++if [ -e /proc/nvt_fw_version ] && getprop ro.vendor.build.fingerprint | grep -q -e /yunluo;then
++    input keyevent KEYCODE_SLEEP
++    sleep 1
++    input keyevent KEYCODE_WAKEUP
++    log -t phh-on-boot "cycled the screen to reload the novatek touch firmware"
++fi
++
+ sleep 10
+ 
+ minijailSrc=/system/system_ext/apex/com.android.vndk.v28/lib/libminijail.so
+@@ -60,3 +181,10 @@ getprop | \
+     while read -r svc ;do
+         setprop ctl.stop "$svc"
+     done
++
++# unihertz jelly max: re-run camera enumeration in case the hal started
++# before rw-system set the aux props; best effort, the props alone are
++# usually enough (see the camera block in rw-system)
++if getprop ro.vendor.build.fingerprint | grep -q -e Unihertz/;then
++    killall camerahalserver cameraserver 2>/dev/null || true
++fi
+diff --git a/phh-on-data.sh b/phh-on-data.sh
+index 472d16ea8997af3235138a6fcf39b11dc689907b..aca4fffe7926a24bcfc53e5c11328ba77311d2c6 100644
+--- a/phh-on-data.sh
++++ b/phh-on-data.sh
+@@ -2,6 +2,21 @@
+ 
+ vndk="$(getprop persist.sys.vndk)"
+ [ -z "$vndk" ] && vndk="$(getprop ro.vndk.version |grep -oE '^[0-9]+')"
++# VELIQEN: Android 15+ vendors have no VNDK version; they report a YYYYMM vendor API level
++# instead (202404 = Android 15, 202504 = 16, 202604 = 17). Map it to the SDK number so the
++# numeric checks below treat the vendor as recent instead of seeing an empty or 6-digit value.
++if ! echo "$vndk" | grep -qE '^[0-9]{2}$'; then
++    api="$vndk"
++    for p in ro.board.api_level ro.vendor.api_level ro.vendor.build.version.sdk; do
++        echo "$api" | grep -qE '^[0-9]+$' && break
++        api="$(getprop $p | grep -oE '^[0-9]+')"
++    done
++    if echo "$api" | grep -qE '^20[0-9]{4}$'; then
++        vndk=$(( ${api%??} - 2024 + 35 ))
++    elif echo "$api" | grep -qE '^[0-9]{2}$'; then
++        vndk="$api"
++    fi
++fi
+ 
+ if getprop persist.sys.phh.no_vendor_overlay |grep -q true;then
+ 	for part in odm vendor;do
 diff --git a/phh-prop-handler.sh b/phh-prop-handler.sh
-index d036f2499281f8f9218e7003841719c83e7e2bb5..cb79f9616c205cf8c3f37768449abb50239500d3 100644
+index d036f2499281f8f9218e7003841719c83e7e2bb5..8be5b130bcfafdfa3d5e3765bfa3ae4f67a98efc 100644
 --- a/phh-prop-handler.sh
 +++ b/phh-prop-handler.sh
-@@ -255,6 +255,56 @@ if [ "$1" == "persist.sys.phh.disable_soundvolume_effect" ];then
+@@ -70,6 +70,25 @@ restartAudio() {
+     setprop ctl.restart audio-hal-2-0
+ }
+ 
++if [ "$1" == "sys.veliqen.power_on.in" ]; then
++    case "$prop_value" in
++        +[0-9]*) ;;
++        *) exit 1 ;;
++    esac
++    armed=false
++    for alarm in /sys/class/rtc/rtc*/wakealarm; do
++        [ -f "$alarm" ] || continue
++        echo 0 >"$alarm" 2>/dev/null
++        if echo "$prop_value" >"$alarm" 2>/dev/null && [ -n "$(cat "$alarm" 2>/dev/null)" ]; then
++            armed=true
++            break
++        fi
++    done
++    log -t VeliqenPowerSchedule "power-on alarm $prop_value s: $armed"
++    setprop sys.veliqen.power_on.armed "$armed"
++    exit 0
++fi
++
+ if [ "$1" == "persist.sys.phh.asus.dt2w" ]; then
+     if [[ "$prop_value" != "0" && "$prop_value" != "1" ]]; then
+         exit 1
+@@ -109,6 +128,22 @@ if [ "$1" == "persist.sys.phh.oppo.dt2w" ]; then
+     exit
+ fi
+ 
++if [ "$1" == "sys.phh.oplus.fppress" ]; then
++    prop_value=$(getprop sys.phh.oplus.fppress)
++
++    nodes=(
++        "/sys/kernel/oplus_display/oplus_notify_fppress"
++        "/sys/kernel/oppo_display/oppo_notify_fppress"
++    )
++
++    for node in "${nodes[@]}"; do
++        if [ -e "$node" ]; then
++            echo "$prop_value" > "$node"
++        fi
++    done
++    exit
++fi
++
+ if [ "$1" == "persist.sys.phh.oppo.gaming_mode" ]; then
+     if [[ "$prop_value" != "0" && "$prop_value" != "1" ]]; then
+         exit 1
+@@ -255,6 +290,56 @@ if [ "$1" == "persist.sys.phh.disable_soundvolume_effect" ];then
      exit
  fi
  
@@ -104813,6 +105485,70 @@ index d036f2499281f8f9218e7003841719c83e7e2bb5..cb79f9616c205cf8c3f37768449abb50
  if [ "$1" == "persist.bluetooth.system_audio_hal.enabled" ]; then
      # Migrate from 0/1 to false/true first
      if [[ "$prop_value" == "0" ]]; then
+diff --git a/power-mode-monitor.sh b/power-mode-monitor.sh
+new file mode 100755
+index 0000000000000000000000000000000000000000..bd2ca2d1de8b4baeb4e600982e9d1664e57ad960
+--- /dev/null
++++ b/power-mode-monitor.sh
+@@ -0,0 +1,58 @@
++#!/system/bin/sh
++# discover unsupported vendor power HAL modes by monitoring logcat for
++# "unknown type" / "unsupported" errors after boot.  runs briefly after
++# boot and populates a persist property so the framework can skip those
++# modes on subsequent boots.
++#
++# the framework's PowerManagerService reads this property and blocks
++# modes listed in it from being forwarded to the vendor HAL.
++
++PROP="persist.sys.phh.blocked_power_modes"
++INTERVAL=10
++MAX_LOOPS=15
++last_type=""
++
++existing="$(getprop "$PROP")"
++log -t power-mode-monitor "starting (prop=${existing:-empty})"
++
++i=0
++while [ "$i" -lt "$MAX_LOOPS" ]; do
++    # dump the current log buffer (all buffers) and scan for errors.
++    # use brief format: P/TAG(PID): message
++    # every pattern below contains setMode; filtering in logcat keeps a
++    # full log buffer out of the shell loop.
++    logcat -b all -d -v brief -e setMode 2>/dev/null | while IFS= read -r line; do
++        case "$line" in
++            *"[setMode] type:"*)
++                # extract the type number.  format:
++                # I/mtkpower@impl( 1338): [setMode] type:6, enabled:1
++                last_type="${line##*type:}"
++                last_type="${last_type%%,*}"
++                ;;
++            *"[setMode] unknown"*|\
++            *"[setMode] unsupported"*|\
++            *"setMode: unknown"*|\
++            *"setMode: unsupported"*)
++                if [ -n "$last_type" ]; then
++                    # check whether already blocked
++                    if ! echo ",$existing," | grep -q ",$last_type,"; then
++                        if [ -z "$existing" ]; then
++                            existing="$last_type"
++                        else
++                            existing="$existing,$last_type"
++                        fi
++                        setprop "$PROP" "$existing"
++                        log -t power-mode-monitor \
++                            "blocked unsupported power mode $last_type (prop=$existing)"
++                    fi
++                    last_type=""
++                fi
++                ;;
++        esac
++    done
++
++    sleep "$INTERVAL"
++    i=$((i + 1))
++done
++
++log -t power-mode-monitor "finished after $((MAX_LOOPS * INTERVAL))s (prop=$(getprop "$PROP"))"
 diff --git a/remote/phh-remotectl.rc b/remote/phh-remotectl.rc
 index 3e7aec162d622bb1d12b476045a6432cc2584d43..dbfda940b7ffffd0a6edec5f8aa9a99c2b870e52 100644
 --- a/remote/phh-remotectl.rc
@@ -104824,10 +105560,65 @@ index 3e7aec162d622bb1d12b476045a6432cc2584d43..dbfda940b7ffffd0a6edec5f8aa9a99c
 +    user root
     seclabel u:r:phhsu_daemon:s0
 diff --git a/rw-system.sh b/rw-system.sh
-index a0ca472190fc2842bb1d9de74b4c2cc4193945fb..633bf4b5233978ef4db73a81d0904546f2050b7b 100644
+index a0ca472190fc2842bb1d9de74b4c2cc4193945fb..c417270c470f7ffed2ec9c1a5844297e6955f91b 100644
 --- a/rw-system.sh
 +++ b/rw-system.sh
-@@ -350,7 +350,11 @@ if [ "$(getprop ro.product.vendor.manufacturer)" = motorola ] && getprop ro.vend
+@@ -54,6 +54,21 @@ fi
+ 
+ vndk="$(getprop persist.sys.vndk)"
+ [ -z "$vndk" ] && vndk="$(getprop ro.vndk.version |grep -oE '^[0-9]+')"
++# VELIQEN: Android 15+ vendors have no VNDK version; they report a YYYYMM vendor API level
++# instead (202404 = Android 15, 202504 = 16, 202604 = 17). Map it to the SDK number so the
++# numeric checks below treat the vendor as recent instead of seeing an empty or 6-digit value.
++if ! echo "$vndk" | grep -qE '^[0-9]{2}$'; then
++    api="$vndk"
++    for p in ro.board.api_level ro.vendor.api_level ro.vendor.build.version.sdk; do
++        echo "$api" | grep -qE '^[0-9]+$' && break
++        api="$(getprop $p | grep -oE '^[0-9]+')"
++    done
++    if echo "$api" | grep -qE '^20[0-9]{4}$'; then
++        vndk=$(( ${api%??} - 2024 + 35 ))
++    elif echo "$api" | grep -qE '^[0-9]{2}$'; then
++        vndk="$api"
++    fi
++fi
+ 
+ if [ "$vndk" = 26 ];then
+ 	resetprop_phh ro.vndk.version 26
+@@ -202,6 +217,14 @@ changeKeylayout() {
+         changed=true
+     fi
+ 
++    # xiaomi pad6 (pipa) ships a CHRE keyboardnanoapp + hall sensor that register
++    # two alphabetic input devices even with the keyboard cover detached, which
++    # forces Configuration.keyboard=QWERTY and makes soft IMEs hide their keys.
++    # gate the DisplayContent workaround behind this property.
++    if getprop ro.vendor.build.fingerprint | grep -iq -e xiaomi/pipa; then
++        setprop persist.sys.phh.disable_fake_hw_keyboard true
++    fi
++
+     if getprop ro.vendor.build.fingerprint |grep -iq -e samsung/a10sxx;then
+         mkdir -p /data/vendor/mcRegistry
+         chown system /data/vendor/mcRegistry
+@@ -296,6 +319,17 @@ changeKeylayout() {
+         changed=true
+     fi
+ 
++    # unihertz jelly max: the mtk camera hal enumerates the aux (telephoto)
++    # sensor only when told to, and caches the camera list across provider
++    # restarts, so the telephoto never appears on the gsi (#32). the props
++    # must be in place before the camera hal starts; phh-on-boot additionally
++    # restarts the camera daemons in case anything raced us.
++    if getprop ro.vendor.build.fingerprint | grep -q -e Unihertz/;then
++        resetprop_phh persist.vendor.camera.privapp.list "*"
++        resetprop_phh vendor.camera.aux.packagelist "*"
++        resetprop_phh vendor.camera.aux.enable 1
++    fi
++
+     if getprop ro.vendor.build.fingerprint | grep -q -i -e Blackview/BV9500Plus -e Ulefone/Armor_9 -e Blackview/BV9800;then
+         cp /system/phh/bv9500plus-mtk-kpd.kl /mnt/phh/keylayout/mtk-kpd.kl
+         chmod 0644 /mnt/phh/keylayout/mtk-kpd.kl
+@@ -350,7 +384,11 @@ if [ "$(getprop ro.product.vendor.manufacturer)" = motorola ] && getprop ro.vend
      setprop persist.sys.overlay.devinputjack true
  fi
  
@@ -104836,11 +105627,275 @@ index a0ca472190fc2842bb1d9de74b4c2cc4193945fb..633bf4b5233978ef4db73a81d0904546
 +# to the partition size, which A/B OTA keeps equal to the image; but any rw mount rewrites the
 +# ext4 superblock, so the partition no longer matches the released image and incremental OTA
 +# (update_engine source-hash check) is refused. A pristine system is also the safer default.
-+if [ "$(getprop ro.veliqen.edition)" = "" ] && ! getprop ro.vendor.build.fingerprint |grep samsung/;then
++if [ "$(getprop ro.veliqen.edition)" = "" ] && ! getprop ro.vendor.build.fingerprint | grep -q -e samsung/;then
      if mount -o remount,rw /system; then
          resize2fs "$(grep ' /system ' /proc/mounts | cut -d ' ' -f 1)" || true
      else
-@@ -1175,6 +1179,12 @@ mount /mnt/phh/empty /vendor/bin/install-recovery.sh
+@@ -368,13 +406,25 @@ fi
+ 
+ for part in /dev/block/bootdevice/by-name/oppodycnvbk  /dev/block/platform/bootdevice/by-name/nvdata;do
+     if [ -b "$part" ];then
+-        oppoName="$(grep -aohE '(RMX|CPH)[0-9]{4}' "$part" |head -n 1)"
++        # grep -a on the raw partition reads binary data as huge lines, which can stall post-fs for a long time
++        oppoName="$(strings "$part" | grep -m 1 -oE '(RMX|CPH)[0-9]{4}')"
+         if [ -n "$oppoName" ];then
+             setprop ro.build.overlay.deviceid "$oppoName"
+         fi
+     fi
+ done
+ 
++# Disable touch firmware update on OPPO/Realme MTK devices to prevent
++# kernel panic from td4320_nf driver during boot.  The driver triggers
++# a kernel panic during firmware change on some devices (notably OPPO F11
++# CPH1911 MT6771).  Writing 0 to the firmware update flag prevents the
++# driver from attempting the update.
++for node in /proc/touchpanel/fw_update /sys/devices/platform/tpd/fw_update; do
++    if [ -f "$node" ]; then
++        echo 0 > "$node" 2>/dev/null
++        log -t rw-system "Disabled touch fw update at $node"
++    fi
++done
+ 
+ mkdir -p /mnt/phh/
+ mount -t tmpfs -o rw,nodev,relatime,mode=755,gid=0 none /mnt/phh || true
+@@ -382,13 +432,19 @@ mkdir /mnt/phh/empty_dir
+ touch /mnt/phh/empty
+ touch /mnt/phh/unreadable
+ chmod 0 /mnt/phh/unreadable
+-if [ "$vndk" -le 29 ]; then
++if [ -n "$vndk" ] && [ "$vndk" -le 29 ]; then
+     mount /mnt/phh/unreadable /vendor/etc/seccomp_policy/configstore@1.1.policy
+ fi
+ if ! getprop ro.product.vendor.model | grep -q -e oppo6771; then
+     fixSPL
+ fi
+ 
++# keymaster 3.0 can't register until qseecomd is up, some vendors only start it with class core on boot, which never comes since vold waits for keystore2
++if [ -f /vendor/bin/qseecomd ] && [ -f /vendor/bin/hw/android.hardware.keymaster@3.0-service ]; then
++    setprop ctl.start qseecomd
++    setprop ctl.start vendor.qseecomd
++fi
++
+ changeKeylayout
+ 
+ mount /mnt/phh/empty /vendor/bin/vendor.samsung.security.proca@1.0-service || true
+@@ -528,7 +584,7 @@ fi
+ if [ "$(getprop ro.vendor.product.manufacturer)" = "motorola" ] || [ "$(getprop ro.product.vendor.manufacturer)" = "motorola" ]; then
+     if getprop ro.vendor.product.device | grep -q -e nora -e ali -e hannah -e evert -e jeter -e deen -e james -e pettyl -e jater; then
+         setprop  ro.audio.ignore_effects true
+-        if [ "$vndk" -ge 28 ]; then
++        if [ -n "$vndk" ] && [ "$vndk" -ge 28 ]; then
+             f="/vendor/lib/libeffects.so"
+             # shellcheck disable=SC2010
+             ctxt="$(ls -lZ $f | grep -oE 'u:object_r:[^:]*:s0')"
+@@ -589,21 +645,26 @@ if grep -qF 'PowerVR Rogue GE8100' /vendor/lib/egl/GLESv1_CM_mtk.so ||
+ 
+     setprop debug.hwui.renderer opengl
+     setprop ro.skia.ignore_swizzle true
+-    if [ "$vndk" = 26 ] || [ "$vndk" = 27 ];then
++    if [ -n "$vndk" ] && { [ "$vndk" = 26 ] || [ "$vndk" = 27 ]; }; then
+        setprop debug.hwui.use_buffer_age false
+ 
+     fi
+ fi
+ 
+ #If we have both Samsung and AOSP power hal, take Samsung's
+-if [ -f /vendor/bin/hw/vendor.samsung.hardware.miscpower@1.0-service ] && [ "$vndk" -lt 28 ]; then
++if [ -f /vendor/bin/hw/vendor.samsung.hardware.miscpower@1.0-service ] && [ -n "$vndk" ] && [ "$vndk" -lt 28 ]; then
+     mount -o bind /mnt/phh/empty /vendor/bin/hw/android.hardware.power@1.0-service
+ fi
+ 
+-if [ "$vndk" = 27 ] || [ "$vndk" = 26 ]; then
++if [ -n "$vndk" ] && { [ "$vndk" = 27 ] || [ "$vndk" = 26 ]; }; then
+     mount -o bind /system/phh/libnfc-nci-oreo.conf /system/etc/libnfc-nci.conf
+ fi
+ 
++# some vendor nfc firmwares (e.g. PN553) never answer android's GET_CAPS (2F0C), the cmd timeout loops nfc through recovery
++if [ -z "$(getprop ro.nfc.get_caps_supported)" ]; then
++    resetprop_phh ro.nfc.get_caps_supported false
++fi
++
+ if busybox_phh unzip -p /vendor/app/ims/ims.apk classes.dex | grep -qF -e Landroid/telephony/ims/feature/MmTelFeature -e Landroid/telephony/ims/feature/MMTelFeature; then
+     mount -o bind /mnt/phh/empty /vendor/app/ims/ims.apk
+ fi
+@@ -668,7 +729,7 @@ if getprop ro.vendor.build.fingerprint | grep -iq -E -e 'huawei|honor' || getpro
+     mount -o bind /system/phh/libnfc-nci-huawei.conf /system/etc/libnfc-nci.conf
+ fi
+ 
+-if getprop ro.vendor.build.fingerprint | grep -qE -e ".*(crown|star)[q2]*lte.*" -e ".*(SC-0[23]K|SCV3[89]).*" && [ "$vndk" -lt 28 ]; then
++if getprop ro.vendor.build.fingerprint | grep -qE -e ".*(crown|star)[q2]*lte.*" -e ".*(SC-0[23]K|SCV3[89]).*" && [ -n "$vndk" ] && [ "$vndk" -lt 28 ]; then
+     for f in /vendor/lib/libfloatingfeature.so /vendor/lib64/libfloatingfeature.so; do
+         [ ! -f "$f" ] && continue
+         # shellcheck disable=SC2010
+@@ -699,7 +760,7 @@ if getprop ro.vendor.build.fingerprint | grep -qiE '^samsung'; then
+     fi
+ 
+     if getprop ro.hardware | grep -q -e samsungexynos7870 -e qcom; then
+-        if [ "$vndk" -le 27 ]; then
++        if [ -n "$vndk" ] && [ "$vndk" -le 27 ]; then
+             setprop persist.sys.phh.sdk_override /vendor/bin/hw/rild=27
+         fi
+     fi
+@@ -710,7 +771,7 @@ if getprop ro.vendor.build.fingerprint | grep -qE '^xiaomi/wayne/wayne.*'; then
+     setprop audio.camerasound.force true
+ fi
+ 
+-if [ $(find /vendor/etc/audio -type f |wc -l) -le 3 ];then
++if [ $(find /vendor/etc/audio -type f |wc -l) -le 3 ] && [ ! -f /vendor/etc/audio/audio_module_config_primary.xml ];then
+ 	mount -o bind /mnt/phh/empty_dir /vendor/etc/audio || true
+ fi
+ 
+@@ -742,7 +803,7 @@ if [ -n "$(getprop ro.boot.product.hardware.sku)" ] && [ -z "$(getprop ro.hw.oem
+ 	setprop ro.hw.oemName "$(getprop ro.boot.product.hardware.sku)"
+ fi
+ 
+-if getprop ro.vendor.build.fingerprint | grep -qiE '^samsung/' && [ "$vndk" -ge 28 ];then
++if getprop ro.vendor.build.fingerprint | grep -qiE '^samsung/' && [ -n "$vndk" ] && [ "$vndk" -ge 28 ];then
+ 	setprop persist.sys.phh.samsung_fingerprint 0
+ 	#obviously broken perms
+ 	if [ "$(stat -c '%U' /sys/class/sec/tsp/cmd)" == "root" ] &&
+@@ -768,6 +829,10 @@ if getprop ro.vendor.build.fingerprint | grep -qiE '^samsung/' && [ "$vndk" -ge
+ 		[ "$(stat -c '%G' /sys/class/camera/flash/rear_flash)" == "root" ];then
+         chown system:system /sys/class/camera/flash/rear_flash
+         chcon u:object_r:sysfs_camera_writable:s0 /sys/class/camera/flash/rear_flash
++        # relabel the flash dir itself: hal_camera_default needs search on the
++        # dir to reach rear_flash, and vendors only grant search on
++        # sysfs_camera_writable, not the sysfs_camera label the dir ships with
++        chcon u:object_r:sysfs_camera_writable:s0 /sys/class/camera/flash
+     fi
+ fi
+ 
+@@ -800,6 +865,29 @@ copyprop() {
+         resetprop_phh "$1" "$(getprop "$2")"
+     fi
+ }
++
++# OPPO/Realme devices with MTK vendor kernels include an oppo_root_check
++# kernel module or init service that detects an unlocked bootloader and forces
++# a reboot to recovery.  set the boot-state properties to "locked" so any
++# userspace component of the check sees a locked device.
++#
++# only apply the bypass if the vendor actually contains the root-check
++# service. custom ROM vendors (e.g. InfinityX) often remove this service,
++# and the property spoofing causes a ~100s boot delay on those devices.
++brand="$(getprop ro.product.vendor.brand)"
++if [ "$brand" = OPPO ] || [ "$brand" = realme ]; then
++    if grep -r -q "oppo_root_check" /vendor/etc/init/ 2>>/dev/null; then
++        resetprop_phh ro.boot.flash.locked 1
++        resetprop_phh ro.boot.vbmeta.device_state locked
++        resetprop_phh ro.boot.verifiedbootstate green
++        resetprop_phh ro.boot.warranty_bit 0
++        resetprop_phh ro.vendor.warranty_bit 0
++        resetprop_phh ro.warranty_bit 0
++        resetprop_phh -n sys.oem_unlock_allowed 0
++        setprop ctl.stop oppo_root_check 2>>/dev/null
++    fi
++fi
++
+ if [ -f /system/phh/secure ] || [ -f /metadata/phh/secure ];then
+     copyprop ro.build.device ro.vendor.build.device
+     copyprop ro.system.build.fingerprint ro.vendor.build.fingerprint
+@@ -843,8 +931,6 @@ if [ -f /system/phh/secure ] || [ -f /metadata/phh/secure ];then
+     resetprop_phh ro.boot.veritymode enforcing
+     resetprop_phh ro.boot.warranty_bit 0
+     resetprop_phh ro.warranty_bit 0
+-    resetprop_phh ro.debuggable 0
+-    resetprop_phh ro.secure 1
+     resetprop_phh ro.build.type user
+     resetprop_phh ro.product.build.type user
+     resetprop_phh ro.system.build.type user
+@@ -873,13 +959,14 @@ fi
+ for abi in "" 64;do
+     f=/vendor/lib$abi/libstagefright_foundation.so
+     if [ -f "$f" ];then
+-        for vndk in 26 27 28 29;do
+-            mount "$f" /system/system_ext/apex/com.android.vndk.v$vndk/lib$abi/libstagefright_foundation.so
++        # VELIQEN: own loop variable, so $vndk (used below) keeps the detected vendor version
++        for v in 26 27 28 29;do
++            mount "$f" /system/system_ext/apex/com.android.vndk.v$v/lib$abi/libstagefright_foundation.so
+         done
+     fi
+ done
+ 
+-setprop ro.product.first_api_level "$vndk"
++[ -n "$vndk" ] && setprop ro.product.first_api_level "$vndk"
+ 
+ if getprop ro.boot.boot_devices |grep -v , |grep -qE .;then
+     ln -s /dev/block/platform/$(getprop ro.boot.boot_devices) /dev/block/bootdevice
+@@ -938,10 +1025,22 @@ if [ -e /dev/sprd-adf-dev ];then
+ fi
+ 
+ # Fix sensor services crashing on SPRD devices with Pie vendor
+-if getprop ro.hardware.keystore | grep -iq sprd && [ "$vndk" -le 28 ]; then
++if getprop ro.hardware.keystore | grep -iq sprd && [ -n "$vndk" ] && [ "$vndk" -le 28 ]; then
+     setprop persist.sys.phh.disable_sensor_direct_report true
+ fi
+ 
++# Sony fpc hal stops arming the sensor after a suspend mid-session
++if getprop ro.vendor.build.fingerprint | grep -iq -E -e '^Sony/' &&
++    [ -f /vendor/etc/init/fpc_fingerprint@2.1_HIDL-service.rc ]; then
++    setprop persist.sys.phh.fingerprint.restart_on_wake true
++fi
++
++# Sony camera provider overruns its focus stats buffer, keep it on jemalloc like stock pie
++if getprop ro.vendor.build.fingerprint | grep -iq -E -e '^Sony/' &&
++    [ -f /vendor/bin/hw/vendor.somc.hardware.camera.provider@1.0-service ]; then
++    setprop persist.sys.phh.malloc32.jemalloc.vendor.somc.hardware.camera.provider@1.0-service true
++fi
++
+ # Fix manual network selection with old modem
+ # https://github.com/LineageOS/android_hardware_ril/commit/e3d006fa722c02fc26acdfcaa43a3f3a1378eba9
+ if getprop ro.vendor.build.fingerprint | grep -iq \
+@@ -981,7 +1080,7 @@ if getprop ro.build.overlay.deviceid |grep -qE '^RMX';then
+     fi
+ fi
+ 
+-if [ "$vndk" -le 28 ] && getprop ro.hardware |grep -q -e mt6761 -e mt6763 -e mt6765 -e mt6785 -e mt8768 -e mt6779 -e mt6771 -e mt8766;then
++if [ -n "$vndk" ] && [ "$vndk" -le 28 ] && getprop ro.hardware |grep -q -e mt6761 -e mt6763 -e mt6765 -e mt6785 -e mt8768 -e mt6779 -e mt6771 -e mt8766;then
+     setprop debug.stagefright.ccodec 0
+ fi
+ 
+@@ -1099,28 +1198,32 @@ fi
+ resetprop_phh ro.control_privapp_permissions log
+ 
+ if [ -f /vendor/etc/init/vendor.ozoaudio.media.c2@1.0-service.rc ];then
+-    if [ "$vndk" -le 29 ]; then
++    if [ -n "$vndk" ] && [ "$vndk" -le 29 ]; then
+         mount /system/etc/seccomp_policy/mediacodec.policy /vendor/etc/seccomp_policy/codec2.vendor.base.policy
+     fi
+ fi
+ 
+-if [ "$vndk" -le 27 ];then
++if [ -n "$vndk" ] && [ "$vndk" -le 27 ];then
+     setprop persist.sys.phh.no_present_or_validate true
+ fi
+ 
+ [ -d /mnt/vendor/persist ] && mount /mnt/vendor/persist /persist
+ 
+-for f in $(find /sys -name fts_gesture_mode);do
+-    setprop persist.sys.phh.focaltech_node "$f"
+-done
++if [ -e /sys/bus/i2c/drivers/fts_ts ] || [ -e /sys/bus/spi/drivers/fts_ts ]; then
++    for f in $(find /sys -name fts_gesture_mode 2>/dev/null);do
++        setprop persist.sys.phh.focaltech_node "$f"
++    done
++fi
+ 
+-if [ "$vndk" -le 27 ] && [ -f /vendor/bin/mnld ];then
++if [ -n "$vndk" ] && [ "$vndk" -le 27 ] && [ -f /vendor/bin/mnld ];then
+     setprop persist.sys.phh.sdk_override /vendor/bin/mnld=26
+ fi
+ 
+-if [ "$vndk" -le 30 ];then
++if [ -n "$vndk" ] && [ "$vndk" -le 30 ];then
+ 	# On older vendor the default behavior was to disable color management
+ 	# Don't override vendor value, merely add a fallback
++	# VELIQEN: kept as setprop (RestlessOS uses resetprop_phh -n, which overwrites a value
++	# the vendor already set); setprop on an already set ro. property is a no-op.
+ 	setprop ro.surface_flinger.use_color_management false
+ fi
+ 
+@@ -1175,6 +1278,12 @@ mount /mnt/phh/empty /vendor/bin/install-recovery.sh
  if getprop ro.vendor.radio.default_network |grep -qE '[0-9]';then
    setprop ro.telephony.default_network $(getprop ro.vendor.radio.default_network)
  fi
@@ -104853,11 +105908,22 @@ index a0ca472190fc2842bb1d9de74b4c2cc4193945fb..633bf4b5233978ef4db73a81d0904546
  
  if getprop ro.vendor.build.fingerprint |grep -iq redmi/camellia;then
  	setprop persist.sys.qcom-brightness 4095
+@@ -1247,7 +1356,9 @@ if getprop ro.vendor.build.fingerprint | grep -iq -e Rebecco/K70_ROW; then
+ fi
+ 
+ # Enable pen mode on Lenovo/goodix
+-echo 1 > /sys/devices/platform/goodix_ts.0/support_pen
++if [ -e /sys/devices/platform/goodix_ts.0/support_pen ]; then
++    echo 1 > /sys/devices/platform/goodix_ts.0/support_pen
++fi
+ 
+ # Samsung's sw Codec2 service seccomp policy only allows mremap with
+ # MREMAP_MAYMOVE|MREMAP_FIXED, but the current bionic allocator uses other
 diff --git a/sepolicy/file_contexts b/sepolicy/file_contexts
-index beb639a712de09e0227f2172e085ae823ad5e5ff..934afb70aa83ccdb8c8f5e54dced3179f32a3d55 100644
+index beb639a712de09e0227f2172e085ae823ad5e5ff..fc95269c773b57c481e7699dcd617f6f68e942db 100644
 --- a/sepolicy/file_contexts
 +++ b/sepolicy/file_contexts
-@@ -1,6 +1,6 @@
+@@ -1,9 +1,10 @@
  /system/bin/phh-su                   u:object_r:phhsu_exec:s0
  /system/bin/vndk-detect			u:object_r:vndk_detect_exec:s0
 -/system/etc/usb_audio_policy_configuration.xml	u:object_r:vendor_configs_file:s0
@@ -104865,12 +105931,36 @@ index beb639a712de09e0227f2172e085ae823ad5e5ff..934afb70aa83ccdb8c8f5e54dced3179
  /system/bin/rw-system.sh u:object_r:phhsu_exec:s0
  /system/bin/phh-on-boot.sh u:object_r:phhsu_exec:s0
  /system/bin/phh-on-data.sh u:object_r:phhsu_exec:s0
++/system/etc/00-fix-metadata.sh u:object_r:phhsu_exec:s0
+ /system/bin/asus-motor u:object_r:phhsu_exec:s0
+ /system/bin/xiaomi-touch u:object_r:phhsu_exec:s0
+ 
+diff --git a/sepolicy/genfs_contexts b/sepolicy/genfs_contexts
+index 56e8950a958247a9a881abe6365354d7465ee69c..555d7fae489fb336a3e0c3799723141bf10dd8be 100644
+--- a/sepolicy/genfs_contexts
++++ b/sepolicy/genfs_contexts
+@@ -1 +1,4 @@
+ genfscon sysfs /board_properties u:object_r:sysfs_board_properties:s0
++genfscon sysfs /devices/platform/soc/soc:mtk_leds/leds u:object_r:sysfs_leds:s0
++genfscon sysfs /bus/spi/drivers/fpga_spi u:object_r:sysfs_fpga_spi:s0
++genfscon sysfs /nds03_ctrl u:object_r:sysfs_nds03:s0
 diff --git a/sepolicy/hal.te b/sepolicy/hal.te
-index cb44422d07615be9d183f910427f70c2fac838f5..eec967ddb4fd84c65b556475672088e6aea55ce1 100644
+index cb44422d07615be9d183f910427f70c2fac838f5..51eae487e5b3653f6475c94a82f8840fbdc09d9d 100644
 --- a/sepolicy/hal.te
 +++ b/sepolicy/hal.te
-@@ -1,8 +1,8 @@
+@@ -1,10 +1,36 @@
 -type hal_fingerprint_oppo_compat, domain;
++# allow health HAL to read vendor-labelled battery/charger/power_supply sysfs.
++# some vendors (samsung, others) label all power_supply nodes under a
++# vendor-defined sysfs_battery type instead of AOSP's sysfs_batteryinfo.
++# without this rule the health HAL is denied access and healthd reports
++# no battery devices.
++type hal_health_default, domain;
++type sysfs_battery, fs_type, sysfs_type;
++allow hal_health_default sysfs_battery:dir { getattr open read search };
++allow hal_health_default sysfs_battery:file { getattr open read };
++allow hal_health_default sysfs_battery:lnk_file { getattr read };
++
 +type hal_fingerprint_oppo_compat, domain, coredomain;
  hal_client_domain(hal_fingerprint_oppo_compat, hal_fingerprint)
  hal_server_domain(hal_fingerprint_oppo_compat, hal_fingerprint)
@@ -104880,6 +105970,23 @@ index cb44422d07615be9d183f910427f70c2fac838f5..eec967ddb4fd84c65b556475672088e6
  init_daemon_domain(hal_fingerprint_oppo_compat)
  
  
+ type hal_fingerprint_oppo, domain;
+ allow hal_fingerprint_oppo vendor_default_prop:property_service { set };
++
++# allow vendor domains to read system and default properties.
++# vendor blobs compiled against older AOSP versions routinely read
++# system_prop and default_prop for feature detection, configuration,
++# and build fingerprint checks.  the GSI's tighter policy denies
++# these reads, causing widespread log spam and occasional functional
++# breakage when a HAL can't read a property it depends on.
++allow { domain -coredomain } system_prop:file { getattr open read map };
++allow { domain -coredomain } default_prop:file { getattr open read map };
++
++# allow vendor_init to set system_prop and default_prop.
++# vendor init.rc scripts set system properties during boot that
++# the stricter GSI policy blocks.
++allow vendor_init system_prop:property_service set;
++allow vendor_init default_prop:property_service set;
 diff --git a/sepolicy/hal_audio_sysbta.te b/sepolicy/hal_audio_sysbta.te
 index d871ed3b93b396e84275ea43b30a7e2a3a36b00d..a9ddb766b973bbd0b42e17b56d724419faab8910 100644
 --- a/sepolicy/hal_audio_sysbta.te
@@ -104926,10 +106033,22 @@ index 42f5bf5efdc7040ee1cb245bde5173f8fa3909b3..1b33d070c92ecfca01b02df705cca669
  #This is used on Huawei devices to f2fs data partition
  allow init userdata_block_device:blk_file relabelto;
 diff --git a/sepolicy/mediatek.te b/sepolicy/mediatek.te
-index 0344d0ffbcd7b634c57a3546250faee42075321d..57848a72f885b10c6c5fea71cd81b5555958eba7 100644
+index 0344d0ffbcd7b634c57a3546250faee42075321d..fcacbff9bb35a03ed09db7cb6e49324737c63011 100644
 --- a/sepolicy/mediatek.te
 +++ b/sepolicy/mediatek.te
-@@ -12,18 +12,17 @@ allow mtk_hal_power system_data_root_file:file create_file_perms;
+@@ -6,24 +6,57 @@ allow init mnt_product_file:dir mounton;
+ 
+ type mtk_hal_audio, domain;
+ typeattribute mtk_hal_audio hal_broadcastradio_client;
++allow mtk_hal_audio audioserver:fifo_file write;
++allow mtk_hal_audio untrusted_app:fifo_file write;
++allow hal_audio_sysbta untrusted_app:fifo_file write;
++
++type mtk_hal_light, domain;
++typeattribute mtk_hal_light hal_light_server;
+ 
+ type mtk_hal_power, domain;
+ allow mtk_hal_power system_data_root_file:file create_file_perms;
  allow zygote ashmem_device:chr_file execute;
  
  attribute hal_mms_server;
@@ -104951,14 +106070,112 @@ index 0344d0ffbcd7b634c57a3546250faee42075321d..57848a72f885b10c6c5fea71cd81b555
  
  allow platform_app sysfs_leds:dir r_dir_perms;
  allow platform_app sysfs_leds:file r_file_perms;
++
++
++# Needed for headphone detection when opening /bus/platform/drivers/pmic-codec-accdet/state
++allow mtk_hal_audio sysfs:file r_file_perms;
++
++# MTK fuel-gauge NVRAM loader (fuelgauged_nvram) traverses the DT firmware
++# sysfs tree to load gauge calibration. the GSI system policy lacks the allow,
++# so SELinux denies the search and the gauge reports a hardcoded 48% until
++# coulomb counters resync (#69). sysfs_dt_firmware_android is system-public
++# (system/sepolicy/public/file.te); fuelgauged_nvram is an MTK vendor domain
++# re-declared here so the allow is visible to system_ext -- secilc -m unifies
++# it with the vendor's own declaration at boot, so the vendor's existing rules
++# for the domain are preserved. on non-MTK vendors the type is unused (no
++# process is assigned to it) so this is a harmless no-op.
++type fuelgauged_nvram, domain;
++allow fuelgauged_nvram sysfs_dt_firmware_android:dir r_dir_perms;
++allow fuelgauged_nvram sysfs_dt_firmware_android:file r_file_perms;
++allow fuelgauged_nvram sysfs_dt_firmware_android:lnk_file r_file_perms;
++
++# unihertz: the camera hal hides the aux cameras until cameraserver calls setNotGsi on agolddaemon
++type hal_aidl_agolddaemon_service, service_manager_type;
++allow cameraserver hal_aidl_agolddaemon_service:service_manager find;
++binder_call(cameraserver, hal_aidl_agolddaemon_default);
++
++# silead fingerprint hal (transsion): openHal fails when it can't create its config dir (#230)
++type silead_fpd_data_file, file_type, data_file_type;
++allow hal_fingerprint_default silead_fpd_data_file:dir create_dir_perms;
++allow hal_fingerprint_default silead_fpd_data_file:file create_file_perms;
+diff --git a/sepolicy/oppo.te b/sepolicy/oppo.te
+index e43887ccef0495084a66d149651c045fad6d8afd..a62bb6323c6954901b402458ab3de1184a2f03f4 100644
+--- a/sepolicy/oppo.te
++++ b/sepolicy/oppo.te
+@@ -8,3 +8,9 @@ allow hal_fingerprint_oplus vendor_default_prop:property_service set;
+ get_prop(hal_fingerprint_oplus, default_prop);
+ get_prop(system_server, vendor_default_prop);
+ 
++
++# allow TrebleApp (system_app/platform_app) to report OPPO/Realme/OnePlus
++# fingerprint-on-display press events via sys.phh.oplus.fppress.
++type phh_oplus_prop, property_type;
++set_prop(system_app, phh_oplus_prop);
++set_prop(platform_app, phh_oplus_prop);
 diff --git a/sepolicy/property_contexts b/sepolicy/property_contexts
-index 185a08bc3442cbc6d9bed0c593222500bfc6c696..179c10bd50a161a86117e7fed13a842e50589eda 100644
+index 185a08bc3442cbc6d9bed0c593222500bfc6c696..8e13ada8a422ebbdaed2bd809965a14c69587036 100644
 --- a/sepolicy/property_contexts
 +++ b/sepolicy/property_contexts
-@@ -1,2 +1,3 @@
+@@ -1,2 +1,8 @@
  persist.sys.sf.hs_mode         u:object_r:sf_hs_mode_prop:s0
  hwc.exynos.vsync_mode      u:object_r:vendor_hwc_prop:s0
++sys.phh.oplus.fppress    u:object_r:phh_oplus_prop:s0
++persist.sys.phh.samsung.remosaic u:object_r:phh_samsung_camera_prop:s0
++persist.sys.phh.samsung.video60 u:object_r:phh_samsung_camera_prop:s0
++persist.sys.phh.samsung.video60_grapheneos u:object_r:phh_samsung_camera_prop:s0
 +persist.sys.veliqen.setup_processor u:object_r:veliqen_setup_processor_prop:s0 exact enum mediatek snapdragon unisoc
++sys.veliqen.power_on. u:object_r:veliqen_power_on_prop:s0 prefix string
+diff --git a/sepolicy/samsung.te b/sepolicy/samsung.te
+index 7dee39246a1c4e0d62a7d3809b74aa8af08c03f4..8b3b8fdacbbd87f1f04ad1b3db2746a195a880d2 100644
+--- a/sepolicy/samsung.te
++++ b/sepolicy/samsung.te
+@@ -4,6 +4,33 @@ set_prop(system_server, boot_prop);
+ 
+ type hal_graphics_composer_default, domain;
+ 
++# allow samsung touch input HAL to read system properties
++# (without this, touch stops working after wake on some samsung devices)
++type hal_sec_inputdev_default, domain;
++allow hal_sec_inputdev_default system_prop:file { getattr map open read };
++
++# allow system_server to access samsung touch sysfs for the
++# check_connection fallback when the sysinput HAL is missing.
++# rw-system.sh relabels /sys/class/sec/tsp/{cmd,cmd_result,input/enabled}
++# to this type.
++type sysfs_ss_writable, file_type, sysfs_type;
++allow system_server sysfs_ss_writable:file { getattr open read write };
++
++# allow USB HAL to read system properties on samsung exynos devices
++# (the coral USB HAL used by TrebleDroid is denied access to system_prop,
++# which breaks USB port role switching on devices like the galaxy M33)
++type hal_usb_default, domain;
++allow hal_usb_default system_prop:file { getattr map open read };
++
++# allow qseecomd (tee) to access gatekeeper secure storage on /data
++# (without this, PIN/password verification fails with error -506 because
++# the gatekeeper HAL cannot load or save its brute-force throttling records)
++# aosp declares gatekeeper_vendor_data_file in the vendor bucket, which
++# system_ext policy cannot reference, so declare it here as well
++type gatekeeper_vendor_data_file, file_type, data_file_type;
++allow tee gatekeeper_vendor_data_file:dir { add_name open read remove_name search write };
++allow tee gatekeeper_vendor_data_file:file { create getattr open read setattr unlink write };
++
+ type sf_hs_mode_prop, property_type;
+ 
+ get_prop(hal_graphics_composer_default, sf_hs_mode_prop);
+@@ -20,3 +47,12 @@ allow kernel tmpfs:file relabelfrom;
+ 
+ type sysfs_ski_display_writable, file_type;
+ allow platform_app sysfs_ski_display_writable:file r_file_perms;
++
++type phh_samsung_camera_prop, property_type;
++set_prop(system_app, phh_samsung_camera_prop);
++set_prop(platform_app, phh_samsung_camera_prop);
++get_prop(cameraserver, phh_samsung_camera_prop);
++
++# scsc libbt-vendor sets the unlabeled vendor.bluetooth_fw_ver after every vendor op
++type hal_bluetooth_default, domain;
++allow hal_bluetooth_default vendor_default_prop:property_service set;
 diff --git a/sepolicy/service_contexts b/sepolicy/service_contexts
 index 75491c6ae43547fb3008697119e0addb1b9fa244..2d87aa60fe5180d7559118501ea35a82f540fd02 100644
 --- a/sepolicy/service_contexts
@@ -104972,10 +106189,10 @@ index 75491c6ae43547fb3008697119e0addb1b9fa244..2d87aa60fe5180d7559118501ea35a82
  # Fingerprint
  android.hardware.biometrics.fingerprint.IFingerprint/defaultHIDL     u:object_r:fingerprint_hidl_service:s0
 diff --git a/sepolicy/su.te b/sepolicy/su.te
-index f8829cd5087d47aef74849b8ad3ac511563ffc74..0d9342c155c8f81fd9df3b97340f37e4a609f4fb 100644
+index f8829cd5087d47aef74849b8ad3ac511563ffc74..f9aa75e6dde8b5f0b9a08d91c2aadb99bc7350fb 100644
 --- a/sepolicy/su.te
 +++ b/sepolicy/su.te
-@@ -1,9 +1,8 @@
+@@ -1,12 +1,12 @@
  type phhsu_daemon, domain, mlstrustedsubject;
 -type phhsu_exec, exec_type, file_type;
 +type phhsu_exec, exec_type, system_file_type, file_type;
@@ -104986,7 +106203,21 @@ index f8829cd5087d47aef74849b8ad3ac511563ffc74..0d9342c155c8f81fd9df3b97340f37e4
  
  tmpfs_domain(phhsu_daemon);
  domain_auto_trans(init, phhsu_exec, phhsu_daemon);
-@@ -58,7 +57,7 @@ allow phhsu_daemon { rootfs same_process_hal_file system_file tmpfs }:file { mou
++domain_trans(init, shell_exec, phhsu_daemon);
+ file_type_auto_trans(phhsu_daemon, device, phhsu_daemon);
+ 
+ allow { appdomain shell } phhsu_daemon:unix_stream_socket { connectto write read };
+@@ -33,7 +33,8 @@ allow phhsu_daemon { system_api_service app_api_service system_server_service }:
+ allow system_server phhsu_daemon:fifo_file { read write getattr };
+ allow system_server phhsu_daemon:fd use;
+ allow system_server phhsu_daemon:binder { call transfer };
+-allow system_server shell_devpts:chr_file { read write };
++allow system_server phhsu_daemon_tmpfs:file { getattr read open };
++allow system_server devpts:chr_file { read write };
+ 
+ # Add su to various domains
+ net_domain(phhsu_daemon)
+@@ -58,7 +59,7 @@ allow phhsu_daemon { rootfs same_process_hal_file system_file tmpfs }:file { mou
  allow phhsu_daemon self:capability { sys_admin chown setuid setgid net_raw dac_override dac_read_search kill fowner mknod };
  allow phhsu_daemon self:capability2 { syslog };
  allow phhsu_daemon shell_exec:file rx_file_perms;
@@ -104995,6 +106226,43 @@ index f8829cd5087d47aef74849b8ad3ac511563ffc74..0d9342c155c8f81fd9df3b97340f37e4
  allow phhsu_daemon kmsg_device:chr_file { ioctl w_file_perms };
  allow phhsu_daemon toolbox_exec:file rx_file_perms;
  allow phhsu_daemon system_block_device:{ lnk_file file } r_file_perms;
+@@ -70,7 +71,7 @@ allow { phhsu_daemon shell } rootfs:file { rwx_file_perms create rename setattr
+ allow { phhsu_daemon shell } rootfs:dir rw_dir_perms;
+ allow phhsu_daemon asec_apk_file:dir rw_dir_perms;
+ 
+-allow phhsu_daemon shell_devpts:chr_file rw_file_perms;
++allow phhsu_daemon devpts:chr_file rw_file_perms;
+ 
+ allow phhsu_daemon app_data_file:dir rw_dir_perms;
+ allow phhsu_daemon app_data_file:file { rwx_file_perms create rename setattr unlink };
+diff --git a/sepolicy/treble_app.te b/sepolicy/treble_app.te
+index 4bed5f1b33d46641d5b7dcfb2ce731be53836a10..1f5e90ebfe001eb2318c7bc0031f525cc1a9172a 100644
+--- a/sepolicy/treble_app.te
++++ b/sepolicy/treble_app.te
+@@ -39,3 +39,14 @@ binder_call(system_app, hal_gesturewake_default);
+ 
+ type hal_aidl_agolddaemon_default, domain;
+ binder_call(system_app, hal_aidl_agolddaemon_default);
++binder_call(hal_aidl_agolddaemon_default, system_app);
++
++# Unihertz 8849 (Tank) projector FPGA sysfs access.
++type sysfs_fpga_spi, fs_type, sysfs_type;
++allow system_app sysfs_fpga_spi:dir r_dir_perms;
++allow system_app sysfs_fpga_spi:file rw_file_perms;
++
++# Unihertz 8849 (Tank) NDS03 laser rangefinder sysfs access.
++type sysfs_nds03, fs_type, sysfs_type;
++allow system_app sysfs_nds03:dir r_dir_perms;
++allow system_app sysfs_nds03:file r_file_perms;
+diff --git a/sepolicy/veliqen_power_schedule.te b/sepolicy/veliqen_power_schedule.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bac6046de0f3a004f745916afd90ecde24b279f
+--- /dev/null
++++ b/sepolicy/veliqen_power_schedule.te
+@@ -0,0 +1,3 @@
++system_internal_prop(veliqen_power_on_prop)
++set_prop(system_app, veliqen_power_on_prop)
++get_prop(shell, veliqen_power_on_prop)
 diff --git a/sepolicy/veliqen_setup_processor.te b/sepolicy/veliqen_setup_processor.te
 new file mode 100644
 index 0000000000000000000000000000000000000000..2795ef3f77680a9e0dab949e3cfb34227fbf4444
@@ -105017,6 +106285,20 @@ index 797094acdc3cd92b9de5f6dc589bbaccb74238a0..701200042a340d2caa2a417be75d027c
  
  init_daemon_domain(vndk_detect);
  allow vndk_detect sepolicy_file:file r_file_perms;
+diff --git a/sepolicy/xiaomi.te b/sepolicy/xiaomi.te
+index 4d7d20a043199fe7740ec8678703da2d12ae2c02..f9412c0fc4b36159f8cd833afb6582746f8b1a8c 100644
+--- a/sepolicy/xiaomi.te
++++ b/sepolicy/xiaomi.te
+@@ -10,3 +10,9 @@ allow shell sysfs_tp_fodstatus:file getattr;
+ 
+ allow shell vendor_sysfs_displayfeature:dir search;
+ 
++
++# xiaomi touch init sets the panel vendor property during boot; the stricter
++# gsi policy denies it and the touch driver then runs without its panel config
++type vendor_touch_init_shell, domain;
++type vendor_fp_prop, property_type;
++allow vendor_touch_init_shell vendor_fp_prop:property_service set;
 diff --git a/su/su.rc b/su/su.rc
 index 935bddec34259495a7ac199fff9dae51863edf58..70d76ea52cca2be3f04cce98642a5b4a0a5497aa 100644
 --- a/su/su.rc
@@ -105026,7 +106308,7 @@ index 935bddec34259495a7ac199fff9dae51863edf58..70d76ea52cca2be3f04cce98642a5b4a
 +    user root
      class main
 diff --git a/system.prop b/system.prop
-index f3c0c45b7a76de85ae2b93f30b38c2cf5c9d38a8..5a10c33d5a13e1f82ff3f5333ce7c965556f1356 100644
+index f3c0c45b7a76de85ae2b93f30b38c2cf5c9d38a8..ce90ab7ad97d5455cce60d35656d6f32d3d512c6 100644
 --- a/system.prop
 +++ b/system.prop
 @@ -1,4 +1,4 @@
@@ -105045,11 +106327,32 @@ index f3c0c45b7a76de85ae2b93f30b38c2cf5c9d38a8..5a10c33d5a13e1f82ff3f5333ce7c965
  # Set commonly-supported Bluetooth profiles to enabled
  # TODO: Enable BLE Audio profiles on newer vendors
  bluetooth.profile.asha.central.enabled?=true
-@@ -49,3 +48,7 @@ bluetooth.profile.sap.server.enabled?=true
+@@ -49,3 +48,28 @@ bluetooth.profile.sap.server.enabled?=true
  
  # Samsung vendors default to a Samsung-specific gadget for MTP. Set this to use AOSP's functionfs MTP
  vendor.usb.use_ffs_mtp=1
 +
++
++# lmkd tuning: safe defaults for GSI across diverse hardware
++# Disable critical_upgrade to prevent overly aggressive kills on devices
++# where memory pressure detection may not work correctly (e.g., older kernels)
++ro.lmk.critical_upgrade=false
++# Kill heaviest task first for more predictable memory management
++ro.lmk.kill_heaviest_task=true
++
++# Heap floor: vendor build.prop values as low as 16m are seen in the wild.
++# Android 16 system_server needs ~200m+ to initialise; override with a safe
++# minimum while preserving larger vendor values via the ? default operator.
++dalvik.vm.heapgrowthlimit?=256m
++dalvik.vm.heapsize?=512m
++
++# disable QPR2 vsync omission optimisation for GSI compatibility.
++# on GSI builds, vendor HWCs may not properly initialise DRM vblank
++# events during the boot power-on sequence, leaving hardware vsync
++# unavailable.  with this flag enabled, the EventThread enters Idle
++# state and composition stalls.  disabling it restores QPR0 behaviour
++# where synthetic vsync keeps composition alive as a fallback.
++debug.sf.no_vsyncs_on_screen_off=false
 +# VELIQEN: matte (blurred) notification shade. A vendor that sets this to 0 overrides it,
 +# because vendor build.prop is read after system build.prop.
 +ro.surface_flinger.supports_background_blur=1
@@ -105089,11 +106392,39 @@ index 0000000000000000000000000000000000000000..63c11188f9e5a5659e8ea3870d14a0b3
 @@ -0,0 +1 @@
 +QAAAAL/hcMTB8d9D/iGM5Dr2EDLeUV6lCrb6CIo72K5Iz5cy3Vj69QU+3ZVWWnYjsT6BiAHdfp4DDVS0Fu9XwgHdGv6XFk02qVDKQviEVyE/DMqUd/RcwJVjFAYFCsYFgeOAzMQBEVL/aW1UAeTRi/PvW2Cr4g7+ObG1bq0l09kIJPCydTCDjxKkOsPzw+ANYZY3ntGJqAgwnHSTQPeA05DkoFV/Sp8StLgcGdBaQLH0xGCOfEV7hJeEc7gTG/vKCQnhuVad8DDPTOujMFYf/QVd0tQxiaOkTZ9HKRNwoKd3+o/mB+wAWPr4B3Dk6UZQvHs2Ad3YLNGmsco1Z46XwkneDWxwV5+/+HM5I3fZh5Wt48OuVxhX5qiayo9GSWvo1iCcSkQ6d1UOBp+D9UxJZFyDggK6Nl1I1Md4cO0i4bmtpaz9Ciun1rsSw3ujv5Qs47YBENSMpn6CFNWUHuXIWVSNTG4olEcGhswKnK+E7r8svVmIV+x6v3KpYZ/m973W8mwS9QFnybGkTrr3G2k+e7fKZ/EwSY70GcoehwoyJv1+w3ZxZi5MHkmFxWHQ89l1kl8LttaycUoh6AEnY5q84TSdOxYZpaEeeb5a7z4qUdGK8SFFQeZ8zzgkNfSwO+YFnBr61XRhDz75/GkCx7CBkpZI9RVlK/a86PkEacRIvMOoEhnb3jQjgwEAAQA= michael@michael-LL6FAW-09
 \ No newline at end of file
+diff --git a/vndk-detect b/vndk-detect
+index db19f19cae21acc697957a062d6a05dc619adb6a..75f69e9725f5e31cbbc4dca6210e8e96ff445558 100644
+--- a/vndk-detect
++++ b/vndk-detect
+@@ -9,6 +9,23 @@ while read version;do
+ 	setprop persist.sys.vndk $version
+ done
+ 
++# Fallback (from RestlessOS) for VNDK-era vendors without nonplat_sepolicy.cil: take the
++# vendor's VNDK version, or its SDK level, from /vendor/build.prop.
++# VELIQEN: only a two-digit level up to 34 is stored. Android 15+ vendors have no VNDK
++# (ro.vendor.build.version.sdk 35+, vendor API level YYYYMM such as 202604); vndk.rc copies
++# persist.sys.vndk into ro.vndk.version, and a value there makes linkerconfig build the vendor
++# namespaces for a VNDK APEX that does not exist, so vendor HALs fail to load. The scripts map
++# the vendor API level to an SDK number for their own checks instead.
++if [ -z "$(getprop persist.sys.vndk)" ]; then
++	vndk_version=$(grep -m1 '^ro\.vndk\.version=' /vendor/build.prop 2>/dev/null | cut -d= -f2)
++	if [ -z "$vndk_version" ]; then
++		vndk_version=$(grep -m1 '^ro\.vendor\.build\.version\.sdk=' /vendor/build.prop 2>/dev/null | cut -d= -f2)
++	fi
++	if echo "$vndk_version" | grep -qE '^[0-9]{2}$' && [ "$vndk_version" -le 34 ]; then
++		setprop persist.sys.vndk "$vndk_version"
++	fi
++fi
++
+ if [ -d /sys/module/five ];then
+ 	if mount -o bind /mnt/phh/empty /sbin/adbd;then
+ 		setprop sys.phh.five true
 diff --git a/vndk.rc b/vndk.rc
-index 2f566803088dbfab0964d629608ddb16b2f1c71b..d202416555b0cb808690a178c9d21bd703bcfd21 100644
+index 2f566803088dbfab0964d629608ddb16b2f1c71b..ddfb23189742b711d017dd4632644f80127b942a 100644
 --- a/vndk.rc
 +++ b/vndk.rc
-@@ -13,6 +13,7 @@ on early-boot
+@@ -13,11 +13,19 @@ on early-boot
      exec - root -- /system/bin/phh-on-data.sh
  
  service phh_on_boot /system/bin/phh-on-boot.sh
@@ -105101,18 +106432,60 @@ index 2f566803088dbfab0964d629608ddb16b2f1c71b..d202416555b0cb808690a178c9d21bd7
      oneshot
      disabled
  
-@@ -69,6 +70,10 @@ on property:persist.sys.phh.disable_soundvolume_effect=*
- on property:ro.sf.lcd_density=*
-     restart surfaceflinger
++service power_mode_monitor /system/bin/power-mode-monitor.sh
++    user root
++    oneshot
++    disabled
++    seclabel u:r:phhsu_daemon:s0
++
+ on property:sys.boot_completed=1
+     start phh_on_boot
++    start power_mode_monitor
+     chown wifi system /data/misc/wifi
+     chown system wifi /data/misc/wifi/hostapd.conf
  
+@@ -35,6 +43,12 @@ on property:persist.sys.phh.oppo.dt2w=*
+ 
+ on property:persist.sys.phh.oppo.gaming_mode=*
+     exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "persist.sys.phh.oppo.gaming_mode"
++on property:sys.phh.oplus.fppress=*
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "sys.phh.oplus.fppress"
++
++on property:sys.veliqen.power_on.in=*
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "sys.veliqen.power_on.in"
++
+ 
+ on property:persist.sys.phh.oppo.usbotg=*
+     exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "persist.sys.phh.oppo.usbotg"
+@@ -66,8 +80,25 @@ on property:persist.sys.phh.backlight.scale=*
+ on property:persist.sys.phh.disable_soundvolume_effect=*
+     exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "persist.sys.phh.disable_soundvolume_effect"
+ 
+-on property:ro.sf.lcd_density=*
+-    restart surfaceflinger
++# ro.sf.lcd_density is set by rw-system.sh during post-fs, before
++# surfaceflinger starts.  the previous `restart surfaceflinger` here
++# killed the already-running SF to pick up the new density, but that
++# caused the DRM pipeline to reset without a clean panel power-off.
++# on devices with an external backlight IC (e.g. ktz8866) the kernel
++# panel driver's state tracking desyncs from the hardware: it believes
++# the bias/boost is still enabled from the bootloader, so the power-on
++# path in the second SF never calls bias_enable(1).  the backlight IC
++# stays off and the display is permanently blank.
++#
++# removing the restart is safe because rw-system.sh runs before
++# class_start core, so ro.sf.lcd_density is already set when SF reads
++# it during init().
++#on property:ro.sf.lcd_density=*
++#    restart surfaceflinger
++
 +# VELIQEN Bluetooth defaults: initialize once, then respect the user's switch.
 +on property:ro.persistent_properties.ready=true
 +    exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "veliqen.bluetooth.defaults"
-+
+ 
  on property:persist.bluetooth.system_audio_hal.enabled=*
      exec u:r:phhsu_daemon:s0 root -- /system/bin/phh-prop-handler.sh "persist.bluetooth.system_audio_hal.enabled"
- 
-@@ -107,6 +112,7 @@ on property:persist.sys.phh.dynamic_fps=*
+@@ -107,6 +138,7 @@ on property:persist.sys.phh.dynamic_fps=*
  
  # Set watchdog timer to 30 seconds and pet it every 10 seconds to get a 20 second margin
  service watchdogd-gsi /system/bin/watchdogd 10 20
@@ -105120,3 +106493,44 @@ index 2f566803088dbfab0964d629608ddb16b2f1c71b..d202416555b0cb808690a178c9d21bd7
      class core
      oneshot
      disabled
+@@ -115,3 +147,40 @@ service watchdogd-gsi /system/bin/watchdogd 10 20
+ on property:persist.sys.phh.adb_secure=1
+     exec u:r:phhsu_daemon:s0 root -- /system/bin/resetprop_phh ro.adb.secure 1
+     restart adbd
++
++# force software codecs: replicate doissM's CodecFix approach to make the
++# AOSP software codecs (c2.android.*) the only usable encoders/decoders.
++# this was the default codec landscape before it was accidentally removed
++# (a 0016 numbering collision on Apr 11); restoring it as an opt-in toggle.
++#
++# media.c2.hal.selection=aidl  forces the AIDL C2 HAL (system-side, where
++#   c2.android.* live) and hides vendor HIDL C2 HW codecs that don't match
++#   the GSI system image.
++# omx_default_rank=0  demotes ALL OMX (vendor HW + OMX.google SW) below
++#   C2 SW codecs (rank 0x200), so c2.android.* is preferred.
++# c2inputsurface=-1 is now set as a build-time default in base.mk (patch
++#   0016), so it's always active and not repeated here.
++# ccodec=4  all C2 components at normal ranks (the code default; set
++#   explicitly to override any vendor prop that might change it).
++#
++# when the toggle is OFF (default): c2inputsurface=-1 is already set by
++# the build default, all codecs are available at vendor defaults for
++# full performance.
++#
++# uses resetprop_phh -n to patch the property area directly before media
++# services read them, matching the timing of doissM's CodecFix magisk module.
++on property:persist.sys.phh.force_sw_codecs=true
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/resetprop_phh -n debug.stagefright.ccodec 4
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/resetprop_phh -n debug.stagefright.omx_default_rank 0
++    exec u:r:phhsu_daemon:s0 root -- /system/bin/resetprop_phh -n media.c2.hal.selection aidl
++
++# OnePlus/OPPO sm8750 (OP6190L1): the QTI wifidisplay HAL looks up
++# android.hardware.audio.core.IModule/default at boot, which lazy-starts the
++# QTI audio HAL before it has finished parsing ACDB config. the half-init'd
++# HAL null-derefs (SIGSEGV at 0x18 in libaudiocorehal.qti.so) and crash-loops,
++# blocking system_server's StartAudioService -> stuck at bootanimation.
++# stop wifidisplayhalservice the moment it starts on this device so the audio
++# HAL can init without the early binder call. wireless display (Miracast) is
++# lost on this device, which beats not booting.
++on property:init.svc.wifidisplayhalservice=running && property:ro.product.device=OP6190L1
++    stop wifidisplayhalservice

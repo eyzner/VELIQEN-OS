@@ -1,5 +1,5 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 4c7e7c2b26ea08308961d9d796a96b174a9423e9..5c06ecd3610409f47427c7eeff96d5a33cc57c38 100644
+index 90c906f262ed986c3f9bbd32431d1252805c84b1..5c06ecd3610409f47427c7eeff96d5a33cc57c38 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -1,149 +1,106 @@
@@ -179,7 +179,7 @@ index 4c7e7c2b26ea08308961d9d796a96b174a9423e9..5c06ecd3610409f47427c7eeff96d5a3
          </service>
  
 -        <receiver
--            android:name="androidx.media3.session.MediaButtonReceiver"
+-            android:name=".services.PlaybackMediaButtonReceiver"
 -            android:exported="true">
 +        <receiver android:name="androidx.media3.session.MediaButtonReceiver" android:exported="true">
              <intent-filter>
@@ -22285,19 +22285,6 @@ index 0000000000000000000000000000000000000000..e08af3991bd7fb191ac606a936499700
 +<resources>
 +    <item type="mipmap" name="ic_veliqen_music">@drawable/vq_hq_music</item>
 +</resources>
-diff --git a/app/src/main/res/values-az/strings.xml b/app/src/main/res/values-az/strings.xml
-index 39f99336005d0fd62516bf8581a17e0621dd419b..de7fcefc3222d30e252c59f66de1aba0dd8337d7 100644
---- a/app/src/main/res/values-az/strings.xml
-+++ b/app/src/main/res/values-az/strings.xml
-@@ -196,7 +196,7 @@
-     <string name="library_item_genres">Janrlar</string>
-     <string name="library_item_playlists">Pleylistlər</string>
-     <string name="library_item_change_provider">Provayderi dəyişdir</string>
--    <string name="library_item_provider_changed">Provayder dəyişdirildi, əsas menyuya qayıdın</string>
-+    <string name="library_item_provider_changed">Provayder dəyişdirildi, ana menyuya qayıdın</string>
-     <string name="yes">Bəli</string>
-     <string name="no">Xeyr</string>
-     <string name="unknown">Bilinmir</string>
 diff --git a/app/src/main/res/values-en-rAU/strings.xml b/app/src/main/res/values-en-rAU/strings.xml
 index d54aad56925f11dd1be69f16f2659b540ca1c740..b075a114bb72c6b353bde59e9891079bc8292505 100644
 --- a/app/src/main/res/values-en-rAU/strings.xml
@@ -22350,50 +22337,6 @@ index d54aad56925f11dd1be69f16f2659b540ca1c740..b075a114bb72c6b353bde59e9891079b
      <string name="app_permissions_toast">Permissions not granted by the user.</string>
      <string name="visualizer_permissions_toast">Record audio permission is required for the visualiser.</string>
      <string name="main_fragment_section_activity">Activity</string>
-diff --git a/app/src/main/res/values-es/strings.xml b/app/src/main/res/values-es/strings.xml
-index f13110ba09d55589c41125d8b1467c30df5d440a..11ad7b6f645924e59bd061047377ad91e09885ed 100644
---- a/app/src/main/res/values-es/strings.xml
-+++ b/app/src/main/res/values-es/strings.xml
-@@ -152,7 +152,11 @@
-     <string name="reset_local_stats_confirm_message">¿Seguro que quieres reiniciar todas las estadísticas de reproducción de medios locales? Esta acción no se puede deshacer.</string>
-     <string name="reset_local_stats_confirm_positive">Reiniciar</string>
-     <string name="reset_local_stats_success">Se han reiniciado las estadísticas de reproducción de medios locales</string>
-+    <string name="rescan_media_store">Volver a analizar la base de datos MediaStore</string>
-+    <string name="rescan_media_store_confirm_title">Volver a analizar la base de datos de MediaStore</string>
-+    <string name="rescan_media_store_confirm_message">¿Quieres activar un nuevo análisis de la base de datos de MediaStore? Esto podría solucionar la falta de elementos multimedia locales</string>
-     <string name="rescan_media_store_confirm_positive">Volver a analizar</string>
-+    <string name="rescan_media_store_started">Iniciado un nuevo análisis de MediaStore</string>
-     <string name="split_local_devices">Dividir dispositivos locales</string>
-     <string name="split_local_devices_summary">Si está activada, el almacenamiento interno y los dispositivos externos (tarjetas SD, dispositivos USB, etc.) se mostrarán bajo diferentes proveedores.</string>
-     <string name="now_playing_widget_description">Reproduciendo ahora</string>
-diff --git a/app/src/main/res/values-fr/strings.xml b/app/src/main/res/values-fr/strings.xml
-index 37010de10443dc85c592017dcf15995f2c6dcadd..d3a3d77c0c6482790922305e9846c64a1658c9bd 100644
---- a/app/src/main/res/values-fr/strings.xml
-+++ b/app/src/main/res/values-fr/strings.xml
-@@ -177,7 +177,9 @@
-     <string name="sort_by_title">Titre</string>
-     <string name="sort_by_unknown">Inconnu</string>
-     <string name="activity_most_played_albums">Albums les plus joués</string>
--    <string name="activity_most_played_songs">Sons les plus jouées</string>
-+    <string name="activity_most_played_artists">Artistes les plus joués</string>
-+    <string name="activity_most_played_genres">Styles les plus joués</string>
-+    <string name="activity_most_played_songs">Titres les plus joués</string>
-     <string name="activity_random_albums">Albums aléatoires</string>
-     <string name="activity_random_artists">Artistes aléatoires</string>
-     <string name="activity_random_genres">Styles aléatoires</string>
-diff --git a/app/src/main/res/values-pt-rBR/strings.xml b/app/src/main/res/values-pt-rBR/strings.xml
-index 2c70a1ebaad2a256abc37cfa0ba133d532de6930..15ec982503d5ab4bae6f5c1ff45d9ead611e159d 100644
---- a/app/src/main/res/values-pt-rBR/strings.xml
-+++ b/app/src/main/res/values-pt-rBR/strings.xml
-@@ -177,6 +177,8 @@
-     <string name="sort_by_title">Título</string>
-     <string name="sort_by_unknown">Desconhecido</string>
-     <string name="activity_most_played_albums">Álbuns mais tocados</string>
-+    <string name="activity_most_played_artists">Artistas mais tocados</string>
-+    <string name="activity_most_played_genres">Gêneros mais tocados</string>
-     <string name="activity_most_played_songs">Músicas mais ouvidas</string>
-     <string name="activity_random_albums">Álbuns aleatórios</string>
-     <string name="activity_random_artists">Artistas aleatórios</string>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
 index 69bbe06e8098834c4fa84b74309df1140a8b372a..146883bb2f1c2a154d1547da193909732855ce9c 100644
 --- a/app/src/main/res/values-ru/strings.xml

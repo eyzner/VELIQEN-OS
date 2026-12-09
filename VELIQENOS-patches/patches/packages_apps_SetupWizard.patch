@@ -823,10 +823,10 @@ index 20d7796ea1e89a2f6f064eaa8157ab0c63784615..e71fdf3a184d3401b4542addc2aa3db0
          SetupWizardUtils.enableGesturalNavigation(this)
          val scriptUri =
 diff --git a/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt b/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt
-index 08c0d143841a3c9725b0adcbb3de643d2a8ac423..769376621d69a9c0766f69574cab9051c2a327f1 100644
+index 95056e194fdd49a5b25990ccfffaa6bc82b62ff0..f01c0dada6e5228fff96d5444dd6a127ec100f61 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/SetupWizardApp.kt
-@@ -54,6 +54,8 @@ class SetupWizardApp : Application() {
+@@ -55,6 +55,8 @@ class SetupWizardApp : Application() {
          if (LOGV) {
              Log.v(TAG, "onCreate()")
          }
@@ -1511,10 +1511,10 @@ index e496ace88a7819eb355154d9aef66212a26cfd2f..2f0d53ae6690cb1f53f762910fd1b673
 +    override val installFooterBar = false
  }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
-index 9c3e5ef4e66ee75732dcc0e6a08f4e353315cc7e..a352afe99eed73211a42a235712fbdcc5ddb5e35 100644
+index 2c716dcef09fecd5609c4269f2ebfe9e5ac14d46..0229743c011a7404f75d1c9f883a452e5f8ec795 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
-@@ -210,6 +210,7 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+@@ -211,6 +211,7 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
          require(resultCode != RESULT_CANCELED) { "Cannot call nextAction with RESULT_CANCELED" }
          setResult(resultCode, data)
          val nextIntent = WizardManagerHelper.getNextIntent(intent, resultCode, data)
@@ -19361,205 +19361,6 @@ index 0000000000000000000000000000000000000000..1bcf7d9e3b224698184b3c6f4ed4f0f2
 +    <WizardAction id="finish" wizard:uri="intent:#Intent;action=org.lineageos.setupwizard.VELIQEN_COMPLETE;end">
 +    </WizardAction>
 +</WizardScript>
-diff --git a/app/src/main/res/values-az/strings.xml b/app/src/main/res/values-az/strings.xml
-index 907d642eb2ae0e636925e8f0fc3e6ed3fc2cff04..220ddda7677085ea326f2b3a718eee50f85bb79d 100644
---- a/app/src/main/res/values-az/strings.xml
-+++ b/app/src/main/res/values-az/strings.xml
-@@ -6,6 +6,7 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Quraşdırma Sehrbazı</string>
-+    <string name="cancel">İmtina</string>
-     <string name="next">Sonrakı</string>
-     <string name="finish">Bitir</string>
-     <string name="skip">Ötür</string>
-@@ -22,9 +23,13 @@
-     <string name="device_info_serial">Seriya nömrəsi</string>
-     <string name="setup_locale">Dil</string>
-     <string name="sim_locale_changed">%1$s SIM aşkarlandı</string>
-+    <string name="setup_euicc">eSIM-i qur</string>
-     <string name="setup_sim_missing">SIM kart yoxdur</string>
-+    <string name="esim_support_summary">eSIM-u qurun və ya bir SIM kart taxın. SIM kart taxmaq üçün cihazınızla birgə gələn təlimatları oxuyun.</string>
-     <string name="sim_missing_summary" product="tablet">Planşetinizdə SIM kart aşkarlanmadı. SIM kart taxmaq üçün cihazınızla birgə gələn təlimatları oxuyun.</string>
-     <string name="sim_missing_summary" product="default">Telefonunuzda SIM kart aşkarlanmadı. SIM kart taxmaq üçün cihazınızla birgə gələn təlimatları oxuyun.</string>
-+    <string name="sim_missing_skip_title">SIM qurulması ötürülsün?</string>
-+    <string name="sim_missing_skip_message">Bu addımı ötürsəniz, Ayarlarda SIM qurana qədər mobil şəbəkəyə bağlana bilməyəcəksiniz.</string>
-     <string name="setup_datetime">Tarix &amp; vaxt</string>
-     <string name="date_time_summary">Saat qurşağınızı seçin və lazım olsa hazırkı tarix və saatı ayarlayın</string>
-     <string name="setup_current_date">Hazırkı tarix</string>
-@@ -73,6 +78,6 @@
-     <string name="pure_black_theme">Tamamilə qara arxaplan istifadə et</string>
-     <string name="theme_preview">Tema önizləməsi</string>
-     <string name="swipe_up_to_go_home">Ana ekran üçün yuxarı sürüşdür</string>
--    <string name="tap_home_to_go_home">Ana ekran üçün mərkəzdəki nav ikonuna toxun</string>
-+    <string name="tap_home_to_go_home">Ana ekrana getmək üçün mərkəzdəki nav simgəsinə toxun</string>
-     <string name="press_center_to_go_home">Ana ekran üçün mərkəzdəki düyməyə bas</string>
- </resources>
-diff --git a/app/src/main/res/values-ckb/strings.xml b/app/src/main/res/values-ckb/strings.xml
-index fab65b7c9f8396fbd3c08011db36f4a4e8744e9e..7b3c48463245b06d11f64cd01df97d186a4eda00 100644
---- a/app/src/main/res/values-ckb/strings.xml
-+++ b/app/src/main/res/values-ckb/strings.xml
-@@ -25,8 +25,11 @@
-     <string name="sim_locale_changed">سیمی %1$s دۆزرایەوە</string>
-     <string name="setup_euicc">ڕێکخستنی eSIM</string>
-     <string name="setup_sim_missing">سیمکارت نییە</string>
-+    <string name="esim_support_summary">eSIM ڕێکبخە یان سیمکارتێک تێبکە. بۆ تێکردنی سیمکارت، ئەو ڕێنماییانە بخوێنەرەوە کە لەگەڵ ئامێرەکەتدا هاتوون.</string>
-     <string name="sim_missing_summary" product="tablet">سیمکارت لە ناو تاتەبژمێرەکەتدا نەدۆزرایەوە. بۆ تێکردنی سیمکارت، ئەو ڕێنماییانە بخوێنەرەوە کە لەگەڵ ئامێرەکەتدا هاتوون.</string>
-     <string name="sim_missing_summary" product="default">سیمکارت لە ناو مۆبایلەکەتدا نەدۆزرایەوە. بۆ تێکردنی سیمکارت، ئەو ڕێنماییانە بخوێنەرەوە کە لەگەڵ ئامێرەکەتدا هاتوون.</string>
-+    <string name="sim_missing_skip_title">ڕێکخستنی سیمکارت تێپەڕێنرێت؟</string>
-+    <string name="sim_missing_skip_message">ئەگەر ئەم هەنگاوە تێپەڕێنیت، پەیوەست نابیت بە تۆڕی مۆبایلەوە تا ئەو کاتەی لە ڕێکخستنەکاندا سیمکارتێک ڕێکدەخەیت.</string>
-     <string name="setup_datetime">ڕۆژ &amp; کات</string>
-     <string name="date_time_summary">ناوچەی کاتیی خۆت دیاری بکە و ڕێکەوت و کاتی ئێستا ڕێکبخە ئەگەر پێویست بوو</string>
-     <string name="setup_current_date">ڕێکەوتی ئێستا</string>
-diff --git a/app/src/main/res/values-el/strings.xml b/app/src/main/res/values-el/strings.xml
-index 2ff0fdc4ec1e7472524057a2d0d4ee8a39f3ef79..33b59c42b0af763c8880d0521edc0e5c61466cf1 100644
---- a/app/src/main/res/values-el/strings.xml
-+++ b/app/src/main/res/values-el/strings.xml
-@@ -6,6 +6,7 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Οδηγός εγκατάστασης</string>
-+    <string name="cancel">Ακύρωση</string>
-     <string name="next">Επόμενο</string>
-     <string name="finish">Ολοκλήρωση</string>
-     <string name="skip">Παράλειψη</string>
-@@ -22,9 +23,13 @@
-     <string name="device_info_serial">Σειριακός αριθμός</string>
-     <string name="setup_locale">Γλώσσα</string>
-     <string name="sim_locale_changed">Ανιχνεύθηκε %1$s SIM</string>
-+    <string name="setup_euicc">Ρύθμιση eSIM</string>
-     <string name="setup_sim_missing">Η κάρτα SIM λείπει</string>
-+    <string name="esim_support_summary">Ρυθμίστε μια eSIM ή εισάγετε μια κάρτα SIM. Για να εισάγετε μια κάρτα SIM, διαβάστε τις οδηγίες που συνοδεύουν τη συσκευή σας.</string>
-     <string name="sim_missing_summary" product="tablet">Δεν εντοπίστηκε κάρτα SIM στο tablet σας. Για να εισάγετε μια κάρτα SIM, διαβάστε τις οδηγίες που συνοδεύουν τη συσκευή σας.</string>
-     <string name="sim_missing_summary" product="default">Δεν εντοπίστηκε κάρτα SIM στο τηλέφωνό σας. Για να εισάγετε μια κάρτα SIM, διαβάστε τις οδηγίες που συνοδεύουν τη συσκευή σας.</string>
-+    <string name="sim_missing_skip_title">Παράλειψη ρύθμισης SIM;</string>
-+    <string name="sim_missing_skip_message">Αν παραλείψετε αυτό το βήμα, δεν θα συνδεθείτε σε δίκτυο κινητής τηλεφωνίας μέχρι να ρυθμίσετε μια SIM στις Ρυθμίσεις.</string>
-     <string name="setup_datetime">Ημερομηνία &amp; ώρα</string>
-     <string name="date_time_summary">Ορίστε τη ζώνη ώρας σας και προσαρμόστε την τρέχουσα ημερομηνία και ώρα εάν χρειάζεται</string>
-     <string name="setup_current_date">Τρέχουσα ημερομηνία</string>
-diff --git a/app/src/main/res/values-es/strings.xml b/app/src/main/res/values-es/strings.xml
-index 20f7485915f1e7f4d81b81ee487985e4d33d475f..0d7fb79e16ec570634a5e0e1dc467d00981e9bb8 100644
---- a/app/src/main/res/values-es/strings.xml
-+++ b/app/src/main/res/values-es/strings.xml
-@@ -6,7 +6,9 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Asistente de configuración</string>
-+    <string name="cancel">Cancelar</string>
-     <string name="next">Siguiente</string>
-+    <string name="finish">Finalizar</string>
-     <string name="skip">Omitir</string>
-     <string name="start">Iniciar</string>
-     <string name="done">Listo</string>
-@@ -16,19 +18,37 @@
-     <string name="setup_managed_profile_welcome_message">Configura tu perfil de trabajo</string>
-     <string name="emergency_call">Llamada de emergencia</string>
-     <string name="accessibility_settings">Ajustes de accesibilidad</string>
-+    <string name="device_info">Información del dispositivo</string>
-+    <string name="device_information">Información del dispositivo</string>
-+    <string name="device_info_serial">Número de serie</string>
-     <string name="setup_locale">Idioma</string>
-     <string name="sim_locale_changed">%1$s SIM detectada</string>
-+    <string name="setup_euicc">Configurar eSIM</string>
-     <string name="setup_sim_missing">Falta la tarjeta SIM</string>
-+    <string name="esim_support_summary">Configura una eSIM o inserta una tarjeta SIM. Para insertar una tarjeta SIM, lee las instrucciones que vienen con tu dispositivo.</string>
-     <string name="sim_missing_summary" product="tablet">No se ha detectado ninguna tarjeta SIM. Para insertar una, lee las instrucciones de uso de la tableta.</string>
-     <string name="sim_missing_summary" product="default">No se ha detectado ninguna tarjeta SIM. Para insertar una, lee las instrucciones de uso del teléfono.</string>
-+    <string name="sim_missing_skip_title">¿Omitir la configuración de la tarjeta SIM?</string>
-+    <string name="sim_missing_skip_message">Si omites este paso, no te conectarás a una red móvil hasta que configures una tarjeta SIM en Ajustes.</string>
-     <string name="setup_datetime">Fecha y hora</string>
-     <string name="date_time_summary">Configura la zona horaria y ajusta la fecha y hora actuales si es necesario</string>
-     <string name="setup_current_date">Fecha actual</string>
-     <string name="setup_current_time">Hora actual</string>
-+    <string name="setup_datetime_section_date">Fecha</string>
-+    <string name="setup_datetime_section_time">Hora</string>
-+    <string name="setup_date_format">Formato</string>
-+    <string name="date_format_day">Día</string>
-+    <string name="date_format_month">Mes</string>
-+    <string name="date_format_year">Año</string>
-+    <string name="setup_time_zone">Zona horaria</string>
-+    <string name="setup_24_hour_format">Usar formato de 24 horas</string>
-     <string name="intro_restore_title">Restaurar aplicaciones y datos</string>
-     <string name="intro_restore_subtitle">Si tienes una copia de seguridad Seedvault de <xliff:g id="name" example="LineageOS">%s</xliff:g> o de cualquier otro sistema operativo, puedes restaurarla aquí.</string>
-     <string name="intro_restore_button">Restaurar desde una copia de seguridad</string>
-     <string name="setup_location">Servicios de ubicación</string>
-+    <string name="location_summary">Elige cómo gestiona tu dispositivo su ubicación</string>
-+    <string name="location_access_title">Usar ubicación</string>
-+    <string name="location_agps_access_title">Ubicación mejorada</string>
-     <string name="location_access_summary"><b>Permitir que las aplicaciones que te hayan pedido permiso</b> utilicen tu información de ubicación. Esto puede incluir tu ubicación actual y ubicaciones anteriores.</string>
-     <string name="location_agps_access_summary">Cuando la ubicación está activada en <b>Descargar datos de asistencia por satélite de Internet</b>, puede mejorar en gran medida el rendimiento de arranque del GPS.</string>
-     <string name="update_recovery_title">Actualizar el modo de recuperación de Lineage</string>
-@@ -38,17 +58,26 @@
-     <string name="update_recovery_full_description"><xliff:g id="recovery_update_description">%1$s</xliff:g>\n<xliff:g id="recovery_update_warning">%2$s</xliff:g></string>
-     <string name="setup_services">Características de LineageOS</string>
-     <string name="services_pp_explanation">Estos servicios sirven para extender las capacidades de tu dispositivo. Los datos se utilizarán de acuerdo a la política de privacidad de <xliff:g id="name" example="LineageOS">%1$s</xliff:g>.</string>
-+    <string name="services_find_privacy_policy">Puedes leer la política de privacidad en otro dispositivo visitando:</string>
-     <string name="services_help_improve_cm">Ayuda a mejorar <xliff:g id="name" example="LineageOS">%s</xliff:g></string>
-     <string name="services_metrics_label"><xliff:g id="name" example="Help improve LineageOS">%1$s</xliff:g> enviando automáticamente datos de diagnóstico y uso a <xliff:g id="name" example="LineageOS">%2$s</xliff:g>. Esta información no puede usarse para identificarte y ayuda a los equipos que trabajan en aspectos como la duración de la batería, el rendimiento de la aplicación y las nuevas funciones de <xliff:g id="name" example="LineageOS">%3$s</xliff:g>.</string>
-+    <string name="services_metrics_title">Aportar datos de diagnóstico</string>
-     <string name="services_os_nav_keys_label"><b>Usar las teclas de navegación en pantalla</b> en vez de las teclas físicas.</string>
-     <string name="services_full_description"><xliff:g id="pp_explanation">%1$s</xliff:g>\n<xliff:g id="pp_find">%2$s</xliff:g></string>
-     <string name="setup_navigation">Navegación</string>
-     <string name="navigation_summary">Elegir método de navegación preferido</string>
-     <string name="gesture_navigation">Navegación por gestos</string>
-     <string name="navbar_navigation">Navegación con tres botones</string>
-+    <string name="gesture_navigation_short">Gestos</string>
-+    <string name="navbar_navigation_short">3-botones</string>
-     <string name="hide_gesture_hint">Ocultar la ayuda de navegación por gestos.</string>
-     <string name="setup_theme">Tema</string>
-     <string name="theme_summary">El tema oscuro utiliza un fondo negro para que la batería dure más en algunas pantallas</string>
-     <string name="dark">Oscuro</string>
-     <string name="light">Claro</string>
-+    <string name="pure_black_theme">Usar fondo negro puro</string>
-+    <string name="theme_preview">Vista previa del tema</string>
-+    <string name="swipe_up_to_go_home">Desliza hacia arriba para ir a Inicio</string>
-+    <string name="tap_home_to_go_home">Toca el icono de navegación central para volver a Inicio</string>
-+    <string name="press_center_to_go_home">Pulsa el botón central para ir a Inicio</string>
- </resources>
-diff --git a/app/src/main/res/values-fr/strings.xml b/app/src/main/res/values-fr/strings.xml
-index 5f6d9592091dd760ab0b9faf7fac3fb00c6d49e6..04f9af903f0b07e48b301a538e1f77ac3de6ad92 100644
---- a/app/src/main/res/values-fr/strings.xml
-+++ b/app/src/main/res/values-fr/strings.xml
-@@ -6,7 +6,9 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Assistant de configuration</string>
-+    <string name="cancel">Annuler</string>
-     <string name="next">Suivant</string>
-+    <string name="finish">Terminer</string>
-     <string name="skip">Ignorer</string>
-     <string name="start">Commencer</string>
-     <string name="done">Effectué</string>
-@@ -16,6 +18,8 @@
-     <string name="setup_managed_profile_welcome_message">Configurez votre profil de travail</string>
-     <string name="emergency_call">Appel d\'urgence</string>
-     <string name="accessibility_settings">Paramètres d\'accessibilité</string>
-+    <string name="device_info">Infos sur l\'appareil</string>
-+    <string name="device_information">Informations sur l\'appareil</string>
-     <string name="device_info_serial">Numéro de série</string>
-     <string name="setup_locale">Langue</string>
-     <string name="sim_locale_changed">%1$s carte SIM détectée</string>
-@@ -54,6 +58,8 @@
-     <string name="navigation_summary">Choisir la méthode de navigation préférée</string>
-     <string name="gesture_navigation">Navigation gestuelle</string>
-     <string name="navbar_navigation">Navigation à trois boutons</string>
-+    <string name="gesture_navigation_short">Geste</string>
-+    <string name="navbar_navigation_short">3 boutons</string>
-     <string name="hide_gesture_hint">Cacher l\'indice de navigation gestuelle</string>
-     <string name="setup_theme">Thème</string>
-     <string name="theme_summary">Le thème sombre utilise un fond noir pour aider à prolonger l\'autonomie de la batterie sur certains écrans</string>
-diff --git a/app/src/main/res/values-in/strings.xml b/app/src/main/res/values-in/strings.xml
-index 46d54c2aa740abec220b3dd0985a6ecc090e01c6..1fd040a2c5d02c2554ec8d64fa5fb30212995cc1 100644
---- a/app/src/main/res/values-in/strings.xml
-+++ b/app/src/main/res/values-in/strings.xml
-@@ -6,6 +6,7 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Panduan Penyiapan</string>
-+    <string name="cancel">Batal</string>
-     <string name="next">Berikutnya</string>
-     <string name="finish">Selesai</string>
-     <string name="skip">Lewati</string>
 diff --git a/app/src/main/res/values-ru/shepard_chat_ui.xml b/app/src/main/res/values-ru/shepard_chat_ui.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..1a747c43f5b0768cb717ca624a4025d2b1b247d9
@@ -19674,77 +19475,6 @@ index 0000000000000000000000000000000000000000..8bf3a190594d1887970334fe5a945b20
 +    <string name="shepard_gapps_error">Не удалось включить сервисы Google. Можно попробовать ещё раз или вернуться к настройке.</string>
 +    <string name="shepard_gapps_retry">Попробовать ещё раз</string>
 +</resources>
-diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
-index a2c0671ddfe9b596d54f1ae79e158008eae11a29..423c5566ec8890613283a882ce6b12c25512fd82 100644
---- a/app/src/main/res/values-ru/strings.xml
-+++ b/app/src/main/res/values-ru/strings.xml
-@@ -8,6 +8,7 @@
-     <string name="app_name">Мастер настройки</string>
-     <string name="cancel">Отмена</string>
-     <string name="next">Далее</string>
-+    <string name="finish">Готово</string>
-     <string name="skip">Пропустить</string>
-     <string name="start">Начать</string>
-     <string name="done">Готово</string>
-@@ -17,6 +18,9 @@
-     <string name="setup_managed_profile_welcome_message">Настройте свой рабочий профиль</string>
-     <string name="emergency_call">Экстренный вызов</string>
-     <string name="accessibility_settings">Настройки специальных возможностей</string>
-+    <string name="device_info">Информация об устройстве</string>
-+    <string name="device_information">Информация об устройстве</string>
-+    <string name="device_info_serial">Серийный номер</string>
-     <string name="setup_locale">Язык</string>
-     <string name="sim_locale_changed">Обнаружена %1$s SIM-карта</string>
-     <string name="setup_euicc">Настроить eSIM</string>
-@@ -30,10 +34,21 @@
-     <string name="date_time_summary">Установите свой часовой пояс и при необходимости скорректируйте текущую дату и время</string>
-     <string name="setup_current_date">Текущая дата</string>
-     <string name="setup_current_time">Текущее время</string>
-+    <string name="setup_datetime_section_date">Дата</string>
-+    <string name="setup_datetime_section_time">Время</string>
-+    <string name="setup_date_format">Формат</string>
-+    <string name="date_format_day">День</string>
-+    <string name="date_format_month">Месяц</string>
-+    <string name="date_format_year">Год</string>
-+    <string name="setup_time_zone">Часовой пояс</string>
-+    <string name="setup_24_hour_format">Использовать 24-часовой формат</string>
-     <string name="intro_restore_title">Восстановить приложения и данные</string>
-     <string name="intro_restore_subtitle">Если у вас есть резервная копия Seedvault <xliff:g id="name" example="LineageOS">%s</xliff:g> или любой другой ОС, вы можете восстановить ее здесь.</string>
-     <string name="intro_restore_button">Восстановить из резервной копии</string>
-     <string name="setup_location">Службы местоположения</string>
-+    <string name="location_summary">Выберите, как ваше устройство управляет своим местоположением</string>
-+    <string name="location_access_title">Использовать местоположение</string>
-+    <string name="location_agps_access_title">Улучшенное местоположение</string>
-     <string name="location_access_summary"><b>Разрешить приложениям, запросившим ваше разрешение</b>, использовать информацию о вашем местоположении. Это может включать ваше текущее и прошлые местоположения.</string>
-     <string name="location_agps_access_summary">При включении определения местоположения <b>из интернета будут загружаться вспомогательные спутниковые данные</b>. Это поможет значительно ускорить подключение к GPS.</string>
-     <string name="update_recovery_title">Обновление Lineage Recovery</string>
-@@ -43,17 +58,26 @@
-     <string name="update_recovery_full_description"><xliff:g id="recovery_update_description">%1$s</xliff:g>\n<xliff:g id="recovery_update_warning">%2$s</xliff:g></string>
-     <string name="setup_services">Возможности LineageOS</string>
-     <string name="services_pp_explanation">Эти службы работают, чтобы расширить возможности вашего устройства. Данные будут использоваться в соответствии с политикой конфиденциальности <xliff:g id="name" example="LineageOS">%1$s</xliff:g>.</string>
-+    <string name="services_find_privacy_policy">Вы можете прочитать политику конфиденциальности на другом устройстве, посетив:</string>
-     <string name="services_help_improve_cm">Помочь улучшить <xliff:g id="name" example="LineageOS">%s</xliff:g></string>
-     <string name="services_metrics_label"><xliff:g id="name" example="Help improve LineageOS">%1$s</xliff:g>, разрешив отправку данных диагностики и использования в <xliff:g id="name" example="LineageOS">%2$s</xliff:g>. Эта информация не может быть использована для идентификации вашей личности и поможет в работе над повышением автономности, производительности и новыми возможностями <xliff:g id="name" example="LineageOS">%3$s</xliff:g>.</string>
-+    <string name="services_metrics_title">Отправлять диагностические данные</string>
-     <string name="services_os_nav_keys_label"><b>Использовать экранные навигационные кнопки</b> вместо аппаратных.</string>
-     <string name="services_full_description"><xliff:g id="pp_explanation">%1$s</xliff:g>\n<xliff:g id="pp_find">%2$s</xliff:g></string>
-     <string name="setup_navigation">Навигация</string>
-     <string name="navigation_summary">Выберите предпочтительный метод навигации</string>
-     <string name="gesture_navigation">Навигация жестами</string>
-     <string name="navbar_navigation">Навигация тремя кнопками</string>
-+    <string name="gesture_navigation_short">Жесты</string>
-+    <string name="navbar_navigation_short">Навигационный бар</string>
-     <string name="hide_gesture_hint">Скрыть подсказку навигации жестами</string>
-     <string name="setup_theme">Тема</string>
-     <string name="theme_summary">Темная тема использует черный фон, чтобы помочь продлить срок службы батареи на некоторых экранах</string>
-     <string name="dark">Темная</string>
-     <string name="light">Светлая</string>
-+    <string name="pure_black_theme">Использовать черный фон</string>
-+    <string name="theme_preview">Предпросмотр темы</string>
-+    <string name="swipe_up_to_go_home">Проведите вверх для перехода на главный экран</string>
-+    <string name="tap_home_to_go_home">Нажмите на значок посередине, чтобы перейти на главный экран</string>
-+    <string name="press_center_to_go_home">Нажмите на центральную кнопку, чтобы перейти на главный экран</string>
- </resources>
 diff --git a/app/src/main/res/values-ru/studio_home_choices.xml b/app/src/main/res/values-ru/studio_home_choices.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..878a98de3fbafed362052ff957e998c01363fc41
@@ -19876,58 +19606,6 @@ index 0000000000000000000000000000000000000000..16ca4d366a6e9cae094ca654ee11e563
 +    <string name="vq_studio_setup_wave">Шепард машет рукой</string>
 +    <string name="vq_studio_setup_language_failed">Не удалось загрузить языки. Попробуйте ещё раз.</string>
 +</resources>
-diff --git a/app/src/main/res/values-ug/strings.xml b/app/src/main/res/values-ug/strings.xml
-index 29f0fb9f9e63c20501e715e96c114d7730d55192..981d781075305b11c50ea01145ce366b1de41628 100644
---- a/app/src/main/res/values-ug/strings.xml
-+++ b/app/src/main/res/values-ug/strings.xml
-@@ -6,6 +6,7 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">تەڭشەك يېتەكچىسى</string>
-+    <string name="cancel">ۋاز كەچ</string>
-     <string name="next">كېيىنكى</string>
-     <string name="finish">تامام</string>
-     <string name="skip">ئاتلاش</string>
-@@ -22,9 +23,13 @@
-     <string name="device_info_serial">تەرتىپ نومۇرى</string>
-     <string name="setup_locale">تىل</string>
-     <string name="sim_locale_changed">ھازىر %1$s دانە SIM كارتا بايقىدى</string>
-+    <string name="setup_euicc">eSIM تەڭشەك</string>
-     <string name="setup_sim_missing">SIM كارتا يوق</string>
-+    <string name="esim_support_summary">eSIM تەڭشەش ياكى eSIM كارتا قىستۇرۇش. eSIM كارتا قىستۇرۇشتا، ئۈسكۈنىڭىزنىڭ قوللانمىسىنى ئوقۇڭ.</string>
-     <string name="sim_missing_summary" product="tablet">تاختا كومپىيوتېرىڭىزدا SIM كارتا بايقىمىدى. تاختا كومپىيوتېر ئىشلىتىش قوللانمىسى بۇيىچە SIM كارتا سېلىڭ.</string>
-     <string name="sim_missing_summary" product="default">يانفونىڭىزدا SIM كارتا بايقىمىدى. يانفون ئىشلىتىش قوللانمىسى بۇيىچە SIM كارتا سېلىڭ.</string>
-+    <string name="sim_missing_skip_title">SIM تەڭشەشتىن ئاتلامدۇ؟</string>
-+    <string name="sim_missing_skip_message">ئەگەر بۇ باسقۇچتىن ئاتلاپ كەتسىڭىز، تەڭشەكتە SIM كارتىنى سەپلىمىگۈچە كۆچمە تورغا باغلىنالمايسىز.</string>
-     <string name="setup_datetime">چىسلا &amp; ۋاقىت</string>
-     <string name="date_time_summary">ئەگەر لازىم بولسا، ۋاقىت رايونى. چىسلا ۋە ۋاقىتنى تەڭشەڭ</string>
-     <string name="setup_current_date">نۆۋەتتىكى چېسلا</string>
-diff --git a/app/src/main/res/values-vi/strings.xml b/app/src/main/res/values-vi/strings.xml
-index 2b84a3a1519a99d762c39a2ba6ed81f3f73dc4f1..5ed8a5625f082d003940397f38699eb722c03754 100644
---- a/app/src/main/res/values-vi/strings.xml
-+++ b/app/src/main/res/values-vi/strings.xml
-@@ -6,6 +6,7 @@
- -->
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Trình hướng dẫn thiết lập</string>
-+    <string name="cancel">Hủy</string>
-     <string name="next">Tiếp theo</string>
-     <string name="finish">Hoàn tất</string>
-     <string name="skip">Bỏ qua</string>
-@@ -22,9 +23,13 @@
-     <string name="device_info_serial">Số sê-ri</string>
-     <string name="setup_locale">Ngôn ngữ</string>
-     <string name="sim_locale_changed">Đã phát hiện %1$s SIM</string>
-+    <string name="setup_euicc">Thiết lập eSIM</string>
-     <string name="setup_sim_missing">Không có thẻ SIM</string>
-+    <string name="esim_support_summary">Thiết lập eSIM hoặc lắp thẻ SIM. Để lắp thẻ SIM, hãy đọc hướng dẫn đi kèm với thiết bị của bạn.</string>
-     <string name="sim_missing_summary" product="tablet">Không tìm thấy thẻ SIM trong máy tính bảng của bạn. Để chèn thẻ SIM, đọc hướng dẫn đi kèm với thiết bị của bạn.</string>
-     <string name="sim_missing_summary" product="default">Không tìm thấy thẻ SIM trong điện thoại của bạn. Để chèn thẻ SIM, đọc hướng dẫn đi kèm với thiết bị của bạn.</string>
-+    <string name="sim_missing_skip_title">Bỏ qua bước thiết lập SIM?</string>
-+    <string name="sim_missing_skip_message">Nếu bỏ qua bước này, bạn sẽ không thể kết nối với mạng di động cho đến khi thiết lập SIM trong phần Cài đặt.</string>
-     <string name="setup_datetime">Ngày &amp; giờ</string>
-     <string name="date_time_summary">Đặt múi giờ của bạn và điều chỉnh ngày và thời gian hiện tại nếu cần thiết</string>
-     <string name="setup_current_date">Ngày hiện tại</string>
 diff --git a/app/src/main/res/values/shepard_chat_ui.xml b/app/src/main/res/values/shepard_chat_ui.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..bc03c5370708bd060d876d06c530f9020c04dced

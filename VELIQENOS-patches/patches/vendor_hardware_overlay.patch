@@ -1,3 +1,91 @@
+diff --git a/Huawei/kirin710/PPAH-SystemUI/Android.mk b/Huawei/kirin710/PPAH-SystemUI/Android.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..36ee50c9932ee977719428ad1735d4d7129f7044
+--- /dev/null
++++ b/Huawei/kirin710/PPAH-SystemUI/Android.mk
+@@ -0,0 +1,8 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE_TAGS := optional
++LOCAL_PACKAGE_NAME := treble-overlay-huawei-PPAH-SystemUI
++LOCAL_MODULE_PATH := $(TARGET_OUT_PRODUCT)/overlay
++LOCAL_IS_RUNTIME_RESOURCE_OVERLAY := true
++LOCAL_PRIVATE_PLATFORM_APIS := true
++include $(BUILD_PACKAGE)
+diff --git a/Huawei/kirin710/PPAH-SystemUI/AndroidManifest.xml b/Huawei/kirin710/PPAH-SystemUI/AndroidManifest.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e2520661880d6bdf71305dd7149c3eb67414ade
+--- /dev/null
++++ b/Huawei/kirin710/PPAH-SystemUI/AndroidManifest.xml
+@@ -0,0 +1,10 @@
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++        package="com.langsdorff.overlay.ppah.systemui"
++        android:versionCode="1"
++        android:versionName="1.0">
++        <overlay android:targetPackage="com.android.systemui"
++                android:requiredSystemPropertyName="ro.hw.oemName"
++                android:requiredSystemPropertyValue="+PPAH*"
++                android:priority="33"
++                android:isStatic="true" />
++</manifest>
+diff --git a/Huawei/kirin710/PPAH-SystemUI/res/values/dimens.xml b/Huawei/kirin710/PPAH-SystemUI/res/values/dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..20d18841a705d2d0caf37ad46e70f35e75eea6dc
+--- /dev/null
++++ b/Huawei/kirin710/PPAH-SystemUI/res/values/dimens.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <dimen name="status_bar_padding_start">30dp</dimen>
++</resources>
+diff --git a/Huawei/kirin710/PPAH/Android.mk b/Huawei/kirin710/PPAH/Android.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..1168d81c0914e31dc83542029c1f06a09c759977
+--- /dev/null
++++ b/Huawei/kirin710/PPAH/Android.mk
+@@ -0,0 +1,8 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE_TAGS := optional
++LOCAL_PACKAGE_NAME := treble-overlay-huawei-PPAH
++LOCAL_MODULE_PATH := $(TARGET_OUT_PRODUCT)/overlay
++LOCAL_IS_RUNTIME_RESOURCE_OVERLAY := true
++LOCAL_PRIVATE_PLATFORM_APIS := true
++include $(BUILD_PACKAGE)
+\ No newline at end of file
+diff --git a/Huawei/kirin710/PPAH/AndroidManifest.xml b/Huawei/kirin710/PPAH/AndroidManifest.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..f51461e28b638964edb468d954d61cdc4a9f4963
+--- /dev/null
++++ b/Huawei/kirin710/PPAH/AndroidManifest.xml
+@@ -0,0 +1,10 @@
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++        package="com.langsdorff.overlay.ppah"
++        android:versionCode="1"
++        android:versionName="1.0">
++        <overlay android:targetPackage="android"
++                android:requiredSystemPropertyName="ro.hw.oemName"
++                android:requiredSystemPropertyValue="+PPAH*"
++                android:priority="33"
++                android:isStatic="true" />
++</manifest>
+diff --git a/Huawei/kirin710/PPAH/res/values/config.xml b/Huawei/kirin710/PPAH/res/values/config.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a9a0ac021b2b01e65f827b22d2dda36ce02ea06
+--- /dev/null
++++ b/Huawei/kirin710/PPAH/res/values/config.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="config_mainBuiltInDisplayCutout" translatable="false">M-40,105l80,0l0,-105l-80,0z</string>
++    <bool name="config_fillMainBuiltInDisplayCutout">false</bool>
++    <dimen name="status_bar_height_portrait">35dp</dimen>
++    <dimen name="status_bar_height_landscape">35dp</dimen>
++    <dimen name="status_bar_height">35dp</dimen>
++    <integer name="config_screenBrightnessDim">6</integer>
++    <integer name="config_screenBrightnessSettingMinimum">4</integer>
++    <integer name="config_num_physical_slots">2</integer>
++</resources>
 diff --git a/LANGSDORFF-IMS/Android.mk b/LANGSDORFF-IMS/Android.mk
 new file mode 100644
 index 0000000000000000000000000000000000000000..58be854fa35846cd7f670d258493815160444d79
@@ -39,6 +127,270 @@ index 0000000000000000000000000000000000000000..5e7084946825a05f7ceceb29063056f8
 +	<!-- Samsung audio HAL starts a modem voice call that grabs the mic unless Telecom picks MODE_IN_COMMUNICATION -->
 +	<bool name="config_use_voip_mode_for_ims">true</bool>
 +</resources>
+diff --git a/Samsung/A14-SystemUI/Android.mk b/Samsung/A14-SystemUI/Android.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..c529ea78cf268acb98d7df5587442462eda33094
+--- /dev/null
++++ b/Samsung/A14-SystemUI/Android.mk
+@@ -0,0 +1,8 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE_TAGS := optional
++LOCAL_PACKAGE_NAME := treble-overlay-samsung-a14-systemui
++LOCAL_MODULE_PATH := $(TARGET_OUT_PRODUCT)/overlay
++LOCAL_IS_RUNTIME_RESOURCE_OVERLAY := true
++LOCAL_PRIVATE_PLATFORM_APIS := true
++include $(BUILD_PACKAGE)
+diff --git a/Samsung/A14-SystemUI/AndroidManifest.xml b/Samsung/A14-SystemUI/AndroidManifest.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd91503075863ab4ee05cd501d87f180f63d6b46
+--- /dev/null
++++ b/Samsung/A14-SystemUI/AndroidManifest.xml
+@@ -0,0 +1,10 @@
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++        package="me.phh.treble.overlay.samsung.a14.systemui"
++        android:versionCode="1"
++        android:versionName="1.0">
++        <overlay android:targetPackage="com.android.systemui"
++                android:requiredSystemPropertyName="ro.vendor.build.fingerprint"
++                android:requiredSystemPropertyValue="+*samsung/a14*"
++                android:priority="985"
++                android:isStatic="true" />
++</manifest>
+diff --git a/Samsung/A14-SystemUI/res/values/dimens.xml b/Samsung/A14-SystemUI/res/values/dimens.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b3cd8cec1ff4bbf72c43113d8ebb7ec5f172e4e
+--- /dev/null
++++ b/Samsung/A14-SystemUI/res/values/dimens.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <dimen name="rounded_corner_content_padding">70px</dimen>
++    <dimen name="status_bar_padding_start">0px</dimen>
++    <dimen name="status_bar_padding_end">0px</dimen>
++    <dimen name="status_bar_clock_starting_padding">0px</dimen>
++</resources>
+diff --git a/Samsung/A14/Android.mk b/Samsung/A14/Android.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c6d99a45f5bd4a52907c610484baf7e0e7ef3d3
+--- /dev/null
++++ b/Samsung/A14/Android.mk
+@@ -0,0 +1,8 @@
++LOCAL_PATH := $(call my-dir)
++include $(CLEAR_VARS)
++LOCAL_MODULE_TAGS := optional
++LOCAL_PACKAGE_NAME := treble-overlay-samsung-a14
++LOCAL_MODULE_PATH := $(TARGET_OUT_PRODUCT)/overlay
++LOCAL_IS_RUNTIME_RESOURCE_OVERLAY := true
++LOCAL_PRIVATE_PLATFORM_APIS := true
++include $(BUILD_PACKAGE)
+diff --git a/Samsung/A14/AndroidManifest.xml b/Samsung/A14/AndroidManifest.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e634837bdae4bae3266d105fd04616a1aa129090
+--- /dev/null
++++ b/Samsung/A14/AndroidManifest.xml
+@@ -0,0 +1,10 @@
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++        package="me.phh.treble.overlay.samsung.a14"
++        android:versionCode="1"
++        android:versionName="1.0">
++        <overlay android:targetPackage="android"
++                android:requiredSystemPropertyName="ro.vendor.build.fingerprint"
++                android:requiredSystemPropertyValue="+*samsung/a14*"
++                android:priority="983"
++                android:isStatic="true" />
++</manifest>
+diff --git a/Samsung/A14/res/values/config.xml b/Samsung/A14/res/values/config.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae76589220b5ba88c5c53fccfdf8bb7293d7528b
+--- /dev/null
++++ b/Samsung/A14/res/values/config.xml
+@@ -0,0 +1,53 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <bool name="config_automatic_brightness_available">true</bool>
++    <integer-array name="config_autoBrightnessLevels">
++        <item>8</item>
++        <item>15</item>
++        <item>30</item>
++        <item>50</item>
++        <item>70</item>
++        <item>100</item>
++        <item>200</item>
++        <item>300</item>
++        <item>500</item>
++        <item>700</item>
++        <item>1000</item>
++        <item>2000</item>
++        <item>3000</item>
++        <item>4000</item>
++    </integer-array>
++    <integer-array name="config_autoBrightnessLcdBacklightValues">
++        <item>7</item>
++        <item>34</item>
++        <item>50</item>
++        <item>70</item>
++        <item>73</item>
++        <item>75</item>
++        <item>78</item>
++        <item>81</item>
++        <item>85</item>
++        <item>95</item>
++        <item>108</item>
++        <item>129</item>
++        <item>194</item>
++        <item>255</item>
++        <item>255</item>
++    </integer-array>
++    <integer name="config_screenBrightnessSettingMinimum">1</integer>
++    <integer name="config_screenBrightnessSettingMaximum">255</integer>
++    <integer name="config_screenBrightnessSettingDefault">128</integer>
++    <integer name="config_screenBrightnessDim">7</integer>
++    <item type="dimen" name="config_screenBrightnessSettingMinimumFloat">0.003921569</item>
++    <item type="dimen" name="config_screenBrightnessSettingMaximumFloat">1.0</item>
++    <item type="dimen" name="config_screenBrightnessSettingDefaultFloat">0.5019608</item>
++    <item type="dimen" name="config_screenBrightnessDimFloat">0.02745098</item>
++    <item type="dimen" name="config_letterboxHorizontalPositionMultiplier">0.5</item>
++    <item type="dimen" name="config_letterboxVerticalPositionMultiplier">0.5</item>
++    <dimen name="status_bar_height_portrait">4.069977mm</dimen>
++    <dimen name="rounded_corner_radius">21dp</dimen>
++    <dimen name="rounded_corner_radius_top">21dp</dimen>
++    <dimen name="rounded_corner_radius_bottom">21dp</dimen>
++    <string name="config_mainBuiltInDisplayCutout">M 0,0 H -25.6 V 22.75555555555556 H 25.6 V 0 H 0 Z @dp</string>
++    <bool name="config_supportAudioSourceUnprocessed">false</bool>
++</resources>
+diff --git a/Samsung/A14/res/xml/power_profile.xml b/Samsung/A14/res/xml/power_profile.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..02dd168bb24005fccb355d711afb5c361c389752
+--- /dev/null
++++ b/Samsung/A14/res/xml/power_profile.xml
+@@ -0,0 +1,125 @@
++<?xml version="1.0" encoding="utf-8"?>
++<device name="Android">
++    <item name="none">0</item>
++    <item name="screen.on">68</item>
++    <item name="screen.full">279.4</item>
++    <item name="audio">26.8</item>
++    <item name="video">25</item>
++    <item name="camera.avg">164.25</item>
++    <item name="camera.flashlight">48.52</item>
++    <item name="radio.scanning">55.2</item>
++    <array name="radio.on">
++        <value>1.88</value>
++        <value>1.88</value>
++    </array>
++    <item name="modem.controller.sleep">0</item>
++    <item name="modem.controller.idle">83</item>
++    <item name="modem.controller.rx">92</item>
++    <array name="modem.controller.tx">
++        <value>132</value>
++        <value>157</value>
++        <value>214</value>
++        <value>331</value>
++        <value>398</value>
++    </array>
++    <item name="modem.controller.voltage">3700</item>
++    <item name="wifi.controller.idle">1</item>
++    <item name="wifi.controller.rx">38</item>
++    <item name="wifi.controller.tx">345</item>
++    <array name="wifi.controller.tx_levels">
++        <value>0</value>
++    </array>
++    <item name="wifi.controller.voltage">3600</item>
++    <array name="wifi.batchedscan">
++        <value>.0002</value>
++        <value>.002</value>
++        <value>.02</value>
++        <value>.2</value>
++        <value>2</value>
++    </array>
++    <item name="gps.on">49</item>
++    <item name="bluetooth.controller.idle">1</item>
++    <item name="bluetooth.controller.rx">15</item>
++    <item name="bluetooth.controller.tx">55</item>
++    <item name="bluetooth.controller.voltage">3600</item>
++    <item name="cpu.suspend">3.37</item>
++    <item name="cpu.idle">15.2</item>
++    <array name="cpu.clusters.cores">
++        <value>4</value>
++        <value>4</value>
++    </array>
++    <array name="cpu.core_speeds.cluster0">
++        <value>546000</value>
++        <value>650000</value>
++        <value>806000</value>
++        <value>949000</value>
++        <value>1053000</value>
++        <value>1157000</value>
++        <value>1300000</value>
++        <value>1456000</value>
++        <value>1586000</value>
++        <value>1742000</value>
++        <value>1846000</value>
++        <value>2002000</value>
++    </array>
++    <array name="cpu.core_power.cluster0">
++        <value>16.6</value>
++        <value>18.2</value>
++        <value>21.4</value>
++        <value>24.1</value>
++        <value>27.0</value>
++        <value>30.5</value>
++        <value>39.6</value>
++        <value>46.7</value>
++        <value>53.4</value>
++        <value>65.7</value>
++        <value>76.8</value>
++        <value>95.7</value>
++    </array>
++    <array name="cpu.core_speeds.cluster1">
++        <value>546000</value>
++        <value>650000</value>
++        <value>806000</value>
++        <value>949000</value>
++        <value>1053000</value>
++        <value>1157000</value>
++        <value>1300000</value>
++        <value>1456000</value>
++        <value>1586000</value>
++        <value>1742000</value>
++        <value>1846000</value>
++        <value>2002000</value>
++    </array>
++    <array name="cpu.core_power.cluster1">
++        <value>16.6</value>
++        <value>18.2</value>
++        <value>21.4</value>
++        <value>24.1</value>
++        <value>27.0</value>
++        <value>30.5</value>
++        <value>39.6</value>
++        <value>46.7</value>
++        <value>53.4</value>
++        <value>65.7</value>
++        <value>76.8</value>
++        <value>95.7</value>
++    </array>
++    <array name="gpu.active">
++        <value>42.9</value>
++        <value>50.1</value>
++        <value>69.8</value>
++        <value>91.9</value>
++        <value>123.6</value>
++        <value>159.5</value>
++    </array>
++    <array name="gpu.speeds">
++        <value>377000</value>
++        <value>433000</value>
++        <value>598000</value>
++        <value>754000</value>
++        <value>865000</value>
++        <value>1001000</value>
++    </array>
++    <item name="battery.capacity">4900</item>
++    <item name="battery.typical.capacity">5000</item>
++</device>
+\ No newline at end of file
 diff --git a/Telephony/LANGSDORFF-IMS/Android.mk b/Telephony/LANGSDORFF-IMS/Android.mk
 new file mode 100644
 index 0000000000000000000000000000000000000000..512ea7899826bbbf407ff3435d88f332de79fd28
@@ -78,10 +430,17 @@ index 0000000000000000000000000000000000000000..7237ece236ead9e29ca4ad776944f826
 +	<string name="config_ims_mmtel_package">com.langsdorff.flossims</string>
 +</resources>
 diff --git a/TrebleApp/Android.mk b/TrebleApp/Android.mk
-index d3025194dd1668a6f02df1c594d78619e98ffffa..0038575195db92798ac3143ccab6c3e5811500ac 100644
+index d3025194dd1668a6f02df1c594d78619e98ffffa..289ec8e62da7128aa515ef0eefe653c0b3bb3d28 100644
 --- a/TrebleApp/Android.mk
 +++ b/TrebleApp/Android.mk
-@@ -9,7 +9,6 @@ LOCAL_MODULE_SUFFIX := .apk
+@@ -3,13 +3,12 @@ LOCAL_PATH := $(my-dir)
+ include $(CLEAR_VARS)
+ 
+ LOCAL_MODULE := TrebleApp
+-LOCAL_SRC_FILES := app.apk
++LOCAL_SRC_FILES := ../../../treble_app/TrebleApp.apk
+ LOCAL_MODULE_CLASS := APPS
+ LOCAL_MODULE_SUFFIX := .apk
  LOCAL_BUILT_MODULE_STEM := package.apk
  LOCAL_CERTIFICATE := platform
  LOCAL_PRIVILEGED_MODULE := true
@@ -39847,7 +40206,7 @@ z&FNs(LGYPT6%@X+n2*u1a(LGW_=|t!!|lC(_I|uE1pZdXF1RgB;2(1eqldQc+@Wo7
 aM5J3NSWpATg7&Pgqi#AGzA?0bFaHnruPM3!
 
 diff --git a/overlay.mk b/overlay.mk
-index 59a19da7835b4ee9b99d1ff38dbf1707957fc5ba..1c4ef41b343a1e077a25ec3c7d0b7bb062a87ec9 100644
+index 59a19da7835b4ee9b99d1ff38dbf1707957fc5ba..d325fca486ee814dd91b70684e352ff5a4639bd3 100644
 --- a/overlay.mk
 +++ b/overlay.mk
 @@ -1,6 +1,4 @@
@@ -39857,3 +40216,21 @@ index 59a19da7835b4ee9b99d1ff38dbf1707957fc5ba..1c4ef41b343a1e077a25ec3c7d0b7bb0
  	TrebleApp \
  	treble-overlay-Hisense-HLTE556N \
  	treble-overlay-NavBar \
+@@ -51,6 +49,8 @@ PRODUCT_PACKAGES += \
+ 	treble-overlay-huawei-MAR \
+ 	treble-overlay-huawei-PIC \
+ 	treble-overlay-huawei-POT \
++	treble-overlay-huawei-PPAH \
++	treble-overlay-huawei-PPAH-SystemUI \
+ 	treble-overlay-huawei-PRA \
+ 	treble-overlay-huawei-RNE \
+ 	treble-overlay-huawei-SHT \
+@@ -239,6 +239,8 @@ PRODUCT_PACKAGES += \
+ 	treble-overlay-samsung-a02q-systemui \
+ 	treble-overlay-samsung-a03 \
+ 	treble-overlay-samsung-a10s \
++	treble-overlay-samsung-a14 \
++	treble-overlay-samsung-a14-systemui \
+ 	treble-overlay-samsung-a20 \
+ 	treble-overlay-samsung-a20s \
+ 	treble-overlay-samsung-a20s-systemui \

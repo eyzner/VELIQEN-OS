@@ -1058692,12 +1058692,12 @@ index 50844c7f24126d71e37c9ef0d95a98740a6af9f4..58ba8ecf8ce935b726c5d78d49fcf8d8
 +    </sensitivePN>
  </sensitivePNS>
 diff --git a/release/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto b/release/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto
-index 8d173bc0645c5577291559d20a12ce69baeee797..ebdbe0b79704d0f9ac4e6fb205e57a7e90757fe7 100644
+index 8d173bc0645c5577291559d20a12ce69baeee797..36614333b8dcb62349efd00350d8ba89674ffa34 100644
 --- a/release/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto
 +++ b/release/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto
 @@ -1,4 +1,4 @@
  name: "RELEASE_PLATFORM_SECURITY_PATCH"
  value {
 -  string_value: "2026-10-01"
-+  string_value: "2026-11-01"
++  string_value: "2026-12-01"
  }

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<manifest>
+  <remote name="gsi_deps_cw" fetch="https://github.com/cawilliamson/" />
+  <project path="prebuilts/vndk/v28" name="platform/prebuilts/vndk/v28" remote="aosp" revision="204f1bad00aaf480ba33233f7b8c2ddaa03155dd" clone-depth="1" />
+  <project path="prebuilts/vndk/v29" name="platform/prebuilts/vndk/v29" remote="aosp" revision="bef5d37dda9360940964f097d612c8032e140961" clone-depth="1" />
+  <project path="packages/apps/QcRilAm" name="android_packages_apps_QcRilAm" remote="gsi_deps_cw" revision="main" clone-depth="1" />
+  <project path="vendor/lptools" name="android_vendor_lptools" remote="gsi_deps_cw" revision="main" clone-depth="1" />
+  <project path="vendor/hardware_overlay" name="android_vendor_hardware_overlay" remote="gsi_deps_cw" revision="main" clone-depth="1" />
+  <project path="vendor/interfaces" name="android_vendor_interfaces" remote="gsi_deps_cw" revision="android-17.0" clone-depth="1" />
+  <project path="vendor/magisk" name="android_vendor_magisk" remote="gsi_deps_cw" revision="main" clone-depth="1" />
+</manifest>

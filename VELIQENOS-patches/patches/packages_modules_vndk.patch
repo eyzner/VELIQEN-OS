@@ -1,5 +1,5 @@
 diff --git a/apex/Android.bp b/apex/Android.bp
-index baf8d19ec088a6aaa456ac43e4aefba9c3dc6580..dde9e8edc5694b9af3b36ed5d169a18bdf689828 100644
+index baf8d19ec088a6aaa456ac43e4aefba9c3dc6580..d88037394d2ba8880de87d6d35893bf5e5513235 100644
 --- a/apex/Android.bp
 +++ b/apex/Android.bp
 @@ -63,3 +63,24 @@ apex_vndk {
@@ -15,15 +15,15 @@ index baf8d19ec088a6aaa456ac43e4aefba9c3dc6580..dde9e8edc5694b9af3b36ed5d169a18b
 +}
 +
 +apex_vndk {
-+    name: "com.android.vndk.v29",
++    name: "com.android.vndk.v30",
 +    defaults: ["vndk-apex-defaults"],
-+    vndk_version: "29",
++    vndk_version: "30",
 +    system_ext_specific: true,
 +}
 +
 +apex_vndk {
-+    name: "com.android.vndk.v30",
++    name: "com.android.vndk.v29",
 +    defaults: ["vndk-apex-defaults"],
-+    vndk_version: "30",
++    vndk_version: "29",
 +    system_ext_specific: true,
 +}

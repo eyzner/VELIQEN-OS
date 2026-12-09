@@ -13334,27 +13334,3 @@ index 0000000000000000000000000000000000000000..8a9e2c5afab29765af10b9fd792586e1
 +<resources>
 +    <item type="mipmap" name="ic_veliqen_calculator">@drawable/vq_hq_calculator</item>
 +</resources>
-diff --git a/res/values-fr/strings.xml b/res/values-fr/strings.xml
-index fb47bd7d53bfcb5f8c656f8982dd0b3641fd4500..f4895e13e8d777e313af2f501b19ad7d99e1b942 100644
---- a/res/values-fr/strings.xml
-+++ b/res/values-fr/strings.xml
-@@ -12,6 +12,7 @@
-     <string name="desc_const_e">nombre d\'Euler</string>
-     <string name="desc_const_pi">pi</string>
-     <string name="desc_dec_point">virgule</string>
-+    <string name="desc_paren">parenthèses</string>
-     <string name="desc_lparen">parenthèse gauche</string>
-     <string name="desc_rparen">parenthèse droite</string>
-     <string name="desc_fun_cos">cosinus</string>
-diff --git a/res/values-ru/strings.xml b/res/values-ru/strings.xml
-index ba5780dc5d4b1962afae73d41ae08d0ef484669d..f00330fe2f9e17e91cecc52b93757728d6270a68 100644
---- a/res/values-ru/strings.xml
-+++ b/res/values-ru/strings.xml
-@@ -12,6 +12,7 @@
-     <string name="desc_const_e">число Эйлера</string>
-     <string name="desc_const_pi">число \"пи\"</string>
-     <string name="desc_dec_point">десятичный разделитель</string>
-+    <string name="desc_paren">скобки</string>
-     <string name="desc_lparen">открывающая скобка</string>
-     <string name="desc_rparen">закрывающая скобка</string>
-     <string name="desc_fun_cos">косинус</string>

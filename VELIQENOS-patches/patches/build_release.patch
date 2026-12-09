@@ -1,0 +1,24 @@
+diff --git a/aconfig/bp4a/android.view.accessibility/navbar_flip_order_option_flag_values.textproto b/aconfig/bp4a/android.view.accessibility/navbar_flip_order_option_flag_values.textproto
+new file mode 100644
+index 0000000000000000000000000000000000000000..af51ebd0a2d61144d5b52cc699780523a2f20a4f
+--- /dev/null
++++ b/aconfig/bp4a/android.view.accessibility/navbar_flip_order_option_flag_values.textproto
+@@ -0,0 +1,6 @@
++flag_value {
++  package: "android.view.accessibility"
++  name: "navbar_flip_order_option"
++  state: ENABLED
++  permission: READ_ONLY
++}
+diff --git a/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto b/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto
+index 234da30b72d7f99e2fc772dc1ffd4fef92799c12..f98b2004aead9600410babd6f290a005e724c2d3 100644
+--- a/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto
++++ b/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto
+@@ -1,6 +1,6 @@
+ flag_value {
+   package: "com.android.graphics.libui.flags"
+   name: "require_gralloc4_or_newer"
+-  state: ENABLED
++  state: DISABLED
+   permission: READ_ONLY
+ }

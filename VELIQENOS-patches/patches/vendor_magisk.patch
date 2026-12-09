@@ -1,8 +1,19 @@
 diff --git a/Magisk/native/jni/systemproperties/prop_area.cpp b/Magisk/native/jni/systemproperties/prop_area.cpp
-index b834935694ea6bb0b13e817f989dee4ff5102316..d6173438ab7b3ffe288f57219706c4ed3652db8b 100644
+index b834935694ea6bb0b13e817f989dee4ff5102316..be24227d6c17e5fcd6d61f22bbf8e20c501e96fd 100644
 --- a/Magisk/native/jni/systemproperties/prop_area.cpp
 +++ b/Magisk/native/jni/systemproperties/prop_area.cpp
-@@ -147,7 +147,7 @@ prop_area* prop_area::map_prop_area(const char* filename) {
+@@ -37,6 +37,10 @@
+ 
+ #include <new>
+ 
++#ifndef __BIONIC_ALIGN
++#define __BIONIC_ALIGN(__value, __alignment) (((__value) + (__alignment) - 1) & ~((__alignment) - 1))
++#endif
++
+ #include <async_safe/log.h>
+ 
+ #include "system_properties/prop_area.h"
+@@ -147,7 +151,7 @@ prop_area* prop_area::map_prop_area(const char* filename) {
  }
  
  void* prop_area::allocate_obj(const size_t size, uint_least32_t* const off) {

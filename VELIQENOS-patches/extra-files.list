@@ -8,7 +8,6 @@ packages/apps/VeliqenCalendar
 packages/apps/VeliqenDesk
 packages/apps/VeliqenGuide
 packages/apps/VeliqenWeather
-prebuilts/vndk/v30
 vendor/veliqen-launcher
 .veliqen-patches
 README-VELIQEN-ru.md
@@ -76,16 +75,4 @@ device/phh/treble/treble_arm_bvN.mk
 device/phh/treble/treble_arm_bvS.mk
 device/phh/treble/treble_arm_byN.mk
 device/phh/treble/treble_arm_byS.mk
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4339a0_ag/fw_bcm4339a0_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm43436b0/fw_bcm43436b0.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm43438a0/fw_bcm43438a0.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm43455c0_ag/fw_bcm43455c0_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm43456c5_ag/fw_bcm43456c5_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4356a2_ag/fw_bcm4356a2_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4356a2_ag/fw_bcm4356a2_ag_apsta.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4356a2_ag/fw_bcm4356a2_ag_p2p.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4358u_ag/fw_bcm4358u_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4359c0_ag/fw_bcm4359c0_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4359c51a2_ag/fw_bcm4359c51a2_ag.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm4359c51a2_ag/fw_bcm4359c51a2_ag_apsta.bin
-hardware/broadcom/wlan/bcmdhd/firmware/bcm43751a1_ag/fw_bcm43751a1_ag.bin
+treble_app/TrebleApp.apk

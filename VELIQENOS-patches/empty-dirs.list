@@ -19,3 +19,5 @@ packages/apps/Launcher3/src/com/android/launcher3/veliqen/home
 packages/apps/SetupWizard/app/src/main/res/drawable-land-nodpi
 packages/apps/SetupWizard/app/src/main/res/values-pt
 packages/apps/SetupWizard/app/src/main/res/values-b+sr+Latn
+vendor/hardware_overlay/IMSSTACK/res/values
+vendor/hardware_overlay/Telephony/IMSSTACK/res/values

@@ -13390,17 +13390,6 @@ index 0000000000000000000000000000000000000000..eee0cb10da018c7b095cbfe24b6ac3c7
 +<resources>
 +    <item type="mipmap" name="ic_veliqen_messages">@drawable/vq_hq_messages</item>
 +</resources>
-diff --git a/res/values-es/cm_strings.xml b/res/values-es/cm_strings.xml
-index 4b87505f03261fbc0ba7b994af1399e64dbabded..921eade838779ac55d2ece1ee18b85c7905aedf7 100644
---- a/res/values-es/cm_strings.xml
-+++ b/res/values-es/cm_strings.xml
-@@ -18,5 +18,5 @@
-     <string name="swipe_to_delete_conversation_pref_title">Deslizar para eliminar</string>
-     <string name="swipe_to_delete_conversation_pref_summary">Desliza a la derecha para borrar una conversación</string>
-     <string name="notification_channel_messages_title">Mensajes</string>
--    <string name="start_chat">Iniciar charla</string>
-+    <string name="start_chat">Iniciar chat</string>
- </resources>
 diff --git a/res/values-night/colors.xml b/res/values-night/colors.xml
 index 7056b13250a036d2615e47f72d0add52a2f715c8..577be87cc8ec30d676c393e5ee0bc8ea9b997557 100644
 --- a/res/values-night/colors.xml

@@ -1,16 +1,48 @@
 #!/bin/bash
+# VELIQEN OS changes over LineageOS 24 (lineage-24.0), 2026-12-09.
+#
 # Usage: ./apply.sh /path/to/lineage-24.0/tree
-# 1) applies per-project patches (git apply --3way)
-# 2) unpacks extra-files.tar (dirs outside git, gitignored files)
-# 3) recreates empty directories git cannot store
-# 4) checks signing keys (not included in this archive)
-T=${1:?tree path}; D=$(cd "$(dirname "$0")" && pwd); fail=0
-tail -n +2 "$D/SUMMARY.tsv" | while IFS=$'\t' read -r p b f i d patch; do
-  [ -d "$T/$p" ] || { echo "SKIP (no project) $p"; continue; }
-  if git -C "$T/$p" apply --3way --whitespace=nowarn "$D/$patch"; then echo "OK   $p"; else echo "FAIL $p"; fi
+#
+# Exact base tree for these patches:
+#   manifests/lineage-24.0-base-pinned.xml  every project pinned to the commit the patches were taken from
+#   manifests/veliqen-extra-repos.xml       treble_app, vendor/gapps, prebuilts/vndk/v30 (copy to .repo/local_manifests/)
+#   manifests/treble-port.xml, treble-deps.xml  the local manifests VELIQEN adds to LineageOS (branch form)
+#
+# Steps:
+#  1) applies per-project patches (git apply --3way)
+#  2) unpacks extra-files.tar (dirs outside git, gitignored files)
+#  3) recreates empty directories git cannot store
+#  4) checks signing keys (not included)
+T=${1:?usage: $0 /path/to/lineage-24.0/tree}
+D=$(cd "$(dirname "$0")" && pwd)
+REL=patches-2026-12-09
+
+missing=0
+for f in extra-files.tar patches/packages_apps_Launcher3.patch; do
+  if [ ! -s "$D/$f" ]; then
+    echo "!! $f is missing (over GitHub's 100 MB limit, it is in release $REL):"
+    echo "   gh release download $REL -R eyzner/VELIQEN-OS -p $(basename "$f") -D \"$D/$(dirname "$f")\""
+    missing=1
+  fi
 done
+[ "$missing" = 0 ] || exit 1
+
+ok=0; fail=0; skip=0
+while IFS=$'\t' read -r p b f i d patch; do
+  if [ ! -d "$T/$p" ]; then echo "SKIP (no project) $p"; skip=$((skip+1)); continue; fi
+  if git -C "$T/$p" apply --3way --whitespace=nowarn "$D/$patch"; then
+    echo "OK   $p"; ok=$((ok+1))
+  else
+    echo "FAIL $p"; fail=$((fail+1))
+  fi
+done < <(tail -n +2 "$D/SUMMARY.tsv")
+
 tar -xf "$D/extra-files.tar" -C "$T" && echo "OK   extra-files.tar"
 while read -r d; do mkdir -p "$T/$d"; done < "$D/empty-dirs.list" && echo "OK   empty dirs"
+
+echo
+echo "patches: $ok ok, $fail failed, $skip skipped"
+
 if [ ! -f "$T/vendor/aizner/release-keys/releasekey.pk8" ]; then
   cat <<'MSG'
 
@@ -21,3 +53,4 @@ if [ ! -f "$T/vendor/aizner/release-keys/releasekey.pk8" ]; then
        ../../../development/tools/make_key $k '/CN=VELIQEN/'; done
 MSG
 fi
+[ "$fail" = 0 ]

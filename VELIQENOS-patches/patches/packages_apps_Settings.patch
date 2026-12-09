@@ -1,5 +1,17 @@
+diff --git a/Android.bp b/Android.bp
+index 7f51f2e7c61c50de0e0e486d14aa00da40cb67a2..26db6981eea8d8c6292fdd782d40aa0b60249626 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -148,7 +148,6 @@ android_library {
+     },
+ 
+     libs: [
+-        "framework-virtualization.stubs.system",
+         "telephony-common",
+         "ims-common",
+     ],
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..c2ab088e1b3902022cbb71172dd37101eed34478 100644
+index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..7ff9afc262932760ae787eea3ecfa84914692aed 100644
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
 @@ -1,64 +1,56 @@
@@ -8532,7 +8544,7 @@ index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..c2ab088e1b3902022cbb71172dd37101
              <intent-filter>
                  <action android:name="android.app.appfunctions.AppFunctionService"/>
              </intent-filter>
-@@ -6312,5 +4003,46 @@
+@@ -6312,5 +4003,54 @@
  
          <!-- This is the longest AndroidManifest.xml ever. -->
  
@@ -8548,6 +8560,14 @@ index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..c2ab088e1b3902022cbb71172dd37101
 +            <meta-data android:name="android.app.device_admin" android:resource="@xml/veliqen_guarddo_device_admin"/>
 +            <intent-filter>
 +                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
++            </intent-filter>
++        </receiver>
++        <receiver android:name=".veliqen.VeliqenPowerScheduleReceiver" android:exported="false" android:directBootAware="true">
++            <intent-filter>
++                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
++                <action android:name="android.intent.action.BOOT_COMPLETED"/>
++                <action android:name="android.intent.action.TIME_SET"/>
++                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
 +            </intent-filter>
 +        </receiver>
 +            <!-- VELIQEN OS: read-only version check, no OTA installation permissions. -->
@@ -238992,6 +239012,29 @@ index 0000000000000000000000000000000000000000..8583c98dc9fa49c401e3bdb39044b161
 +        android:layout_weight="1" />
 +
 +</LinearLayout>
+diff --git a/res/layout/wifi_network_config.xml b/res/layout/wifi_network_config.xml
+index 7b3c028111421163a606aebb4b924a5715d560da..aff4871aeb2b4b7245395a4fa18c14491e3695cd 100644
+--- a/res/layout/wifi_network_config.xml
++++ b/res/layout/wifi_network_config.xml
+@@ -233,6 +233,18 @@
+                     android:prompt="@string/wifi_eap_ocsp"/>
+             </LinearLayout>
+ 
++            <LinearLayout android:id="@+id/no_ca_cert_warning"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:visibility="gone"
++                    style="@style/wifi_item" >
++                <TextView
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        style="@style/wifi_item_warning"
++                        android:text="@string/wifi_do_not_validate_eap_server_warning" />
++            </LinearLayout>
++
+             <LinearLayout android:id="@+id/l_domain"
+                           android:layout_width="match_parent"
+                           android:layout_height="wrap_content"
 diff --git a/res/mipmap-hdpi/ic_veliqen_kids_mode.png b/res/mipmap-hdpi/ic_veliqen_kids_mode.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..ee826639f159f05f620f80e8ba7c2d7e1f0d9eba
@@ -245810,18 +245853,6 @@ index 0000000000000000000000000000000000000000..da31250bb250daff0187c680f2add00f
 +    <item type="mipmap" name="ic_veliqen_kids_mode">@drawable/vq_hq_kids_mode</item>
 +    <item type="mipmap" name="ic_veliqen_settings">@drawable/vq_hq_settings</item>
 +</resources>
-diff --git a/res/values-az/cm_strings.xml b/res/values-az/cm_strings.xml
-index 3ddf4a003ec93ea8b8c7d42318043e0fbe0d2f63..138f85c2ef40b973edebfc37cc498aae34b63a4b 100644
---- a/res/values-az/cm_strings.xml
-+++ b/res/values-az/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Maksimum tutum</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Quraşdırma zamanı telefonu qatlayın</string>
-+    <string name="face_enrolling_close_to_continue_description">\"Üzlə kilid açma\"nı qurmaq və ya istifadə etmək üçün telefon qatlanmış olmalıdır</string>
-+    <string name="face_enrolling_do_it_later">Daha sonra et</string>
- </resources>
 diff --git a/res/values-b+sr+Latn/veliqen_microg.xml b/res/values-b+sr+Latn/veliqen_microg.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..74e60570f982d1c90558e2bcb094e0230b82371e
@@ -245865,114 +245896,6 @@ index 0000000000000000000000000000000000000000..e322357881f76f4f553db14fc5033dec
 +    <string name="vq_native_warning_message">Promena ovih podešavanja može da onemogući rad operativnog sistema. Uključite opciju samo ako znate čemu služi ili pratite uputstvo za svoj uređaj.</string>
 +    <string name="vq_native_warning_continue">Nastavi</string>
 +</resources>
-diff --git a/res/values-ca/cm_strings.xml b/res/values-ca/cm_strings.xml
-index 2951ed0a01a8c9a14317477f00ed13921b5a53fc..1d3c8b775f9ffbf22e9c1be8570a2ce8e84fe6bc 100644
---- a/res/values-ca/cm_strings.xml
-+++ b/res/values-ca/cm_strings.xml
-@@ -103,4 +103,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Capacitat màxima</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Plegueu el telèfon durant la configuració</string>
-+    <string name="face_enrolling_close_to_continue_description">El telèfon ha d\'estar plegat per configurar o utilitzar el desbloqueig facial</string>
-+    <string name="face_enrolling_do_it_later">Fes-ho més tard</string>
- </resources>
-diff --git a/res/values-ckb/cm_strings.xml b/res/values-ckb/cm_strings.xml
-index 5b26c50698491e642a2ac69fa695331faa719bd3..399be06a0d2f144f71b60eed8cb3ee30e62caf91 100644
---- a/res/values-ckb/cm_strings.xml
-+++ b/res/values-ckb/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d میلی ئەمپێر کاتژمێر (mAh)</string>
-     <string name="battery_maximum_capacity">زۆرترین توانست</string>
-     <string name="battery_maximum_capacity_summary">%1$d میلی ئەمپێر کاتژمێر (mAh) (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">چەماندنەوەی مۆبایل لە کاتی ڕێکخستندا</string>
-+    <string name="face_enrolling_close_to_continue_description">پێویستە مۆبایلەکە بچەمێنرێتەوە بۆ ڕێکخستن یان بەکارهێنانی کردنەوەی قوفڵ بە دەموچاو</string>
-+    <string name="face_enrolling_do_it_later">دواتر بیکە</string>
- </resources>
-diff --git a/res/values-el/cm_strings.xml b/res/values-el/cm_strings.xml
-index 2dc6b43aadf7dbe8660e70456381ce697638d738..22f9e840c43dd2d698a172f4bdd0d99ab4847055 100644
---- a/res/values-el/cm_strings.xml
-+++ b/res/values-el/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Μέγιστη χωρητικότητα</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Διπλώστε το τηλέφωνο κατά την εγκατάσταση</string>
-+    <string name="face_enrolling_close_to_continue_description">Το τηλέφωνο πρέπει να διπλωθεί για να ρυθμίσετε ή να χρησιμοποιήσετε το Ξεκλείδωμα Προσώπου</string>
-+    <string name="face_enrolling_do_it_later">Κάντε το αργότερα</string>
- </resources>
-diff --git a/res/values-es/cm_strings.xml b/res/values-es/cm_strings.xml
-index ea7cd0afb003e9b3e41bf87099fda715582d5bce..c83c8dbe61854cf91c6025282dca5af2cee5838e 100644
---- a/res/values-es/cm_strings.xml
-+++ b/res/values-es/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Capacidad máxima</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Plegar teléfono durante la configuración</string>
-+    <string name="face_enrolling_close_to_continue_description">El teléfono debe estar plegado para configurar o usar el desbloqueo facial.</string>
-+    <string name="face_enrolling_do_it_later">Hacerlo más tarde</string>
- </resources>
-diff --git a/res/values-fa/cm_strings.xml b/res/values-fa/cm_strings.xml
-index 39fc131b1b5a77d6d8819453980cb903c570d5bf..0ec4bd04c9f6802ff38081a3a5808ae8f87a3bd2 100644
---- a/res/values-fa/cm_strings.xml
-+++ b/res/values-fa/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d میلی آمپر</string>
-     <string name="battery_maximum_capacity">حداکثر ظرفیت</string>
-     <string name="battery_maximum_capacity_summary">%1$d میلی آمپر (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">در حین راه‌اندازی گوشی را تا کنید</string>
-+    <string name="face_enrolling_close_to_continue_description">برای راه‌اندازی یا استفاده از بازکردن قفل با چهره، گوشی باید تا شده باشد</string>
-+    <string name="face_enrolling_do_it_later">بعداً انجام شود</string>
- </resources>
-diff --git a/res/values-ga-rIE/cm_strings.xml b/res/values-ga-rIE/cm_strings.xml
-index c4575de5c9771a390c77aba00e70d089734cd72a..8f87471f8c08157c8060ed39265b5f512e2e528b 100644
---- a/res/values-ga-rIE/cm_strings.xml
-+++ b/res/values-ga-rIE/cm_strings.xml
-@@ -105,4 +105,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Cumas uasta</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Fill an fón le linn an tsocraithe</string>
-+    <string name="face_enrolling_close_to_continue_description">Ní mór an fón a bheith fillte chun Díghlasáil Aghaidhe a shocrú nó a úsáid</string>
-+    <string name="face_enrolling_do_it_later">Déan é níos déanaí</string>
- </resources>
-diff --git a/res/values-hu/cm_strings.xml b/res/values-hu/cm_strings.xml
-index a6b160b6e8b31152993aaf11d0f055f52495365d..b4ebdfa6809d5e154fa1517e7a4e1ce6addf8ece 100644
---- a/res/values-hu/cm_strings.xml
-+++ b/res/values-hu/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Maximum kapacitás</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Beállítás csak összecsukva</string>
-+    <string name="face_enrolling_close_to_continue_description">Az arcfelismeréses feloldás beállításához vagy használatához a telefont össze kell hajtani.</string>
-+    <string name="face_enrolling_do_it_later">Későbbre halasztás</string>
- </resources>
-diff --git a/res/values-iw/cm_strings.xml b/res/values-iw/cm_strings.xml
-index d60767d31e60ab279c7e83eb14d67f760ce6fd9b..7eed45c79dd024648a77c4a69c7616aa1526a401 100644
---- a/res/values-iw/cm_strings.xml
-+++ b/res/values-iw/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d מיליאמפר/שעה</string>
-     <string name="battery_maximum_capacity">קיבולת מרבית</string>
-     <string name="battery_maximum_capacity_summary">%1$d מיליאמפר/שעה  (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">יש לקפל את הטלפון במהלך ההגדרה</string>
-+    <string name="face_enrolling_close_to_continue_description">הטלפון מוכרח להיות מקופל כדי להגדיר או להשתמש בפתיחה על ידי זיהוי פנים</string>
-+    <string name="face_enrolling_do_it_later">אחר כך</string>
- </resources>
-diff --git a/res/values-ja/cm_strings.xml b/res/values-ja/cm_strings.xml
-index 77a98f729eac084a17da42ddd1b13b252f7950bd..30581109cf67654b430af536e47ac329db7df88c 100644
---- a/res/values-ja/cm_strings.xml
-+++ b/res/values-ja/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">最大容量</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">セットアップ中はデバイスを折りたたんでください</string>
-+    <string name="face_enrolling_close_to_continue_description">顔認証を設定または使用するには、デバイスを折りたたむ必要があります。</string>
-+    <string name="face_enrolling_do_it_later">後で行う</string>
- </resources>
 diff --git a/res/values-night/veliqen_settings_colors.xml b/res/values-night/veliqen_settings_colors.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..4a7b432ffd19acf1b6c21a6235c165eeed640798
@@ -245998,54 +245921,6 @@ index 0000000000000000000000000000000000000000..09e8cd890fa07f0db24f84bdbf8bebc0
 +++ b/res/values-night/vq_treble_icon.xml
 @@ -0,0 +1 @@
 +<resources><color name="vq_treble_icon">#A5ADB3</color></resources>
-diff --git a/res/values-pl/cm_strings.xml b/res/values-pl/cm_strings.xml
-index a2850559f85ce0a7507f3c2783ccad29ef04dd57..aa57a05befae885c1cf08fbece3a3b8965358275 100644
---- a/res/values-pl/cm_strings.xml
-+++ b/res/values-pl/cm_strings.xml
-@@ -104,4 +104,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Maksymalna pojemność</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Złóż telefon podczas konfiguracji</string>
-+    <string name="face_enrolling_close_to_continue_description">Telefon musi być złożony, aby skonfigurować lub korzystać z funkcji odblokowywania twarzą</string>
-+    <string name="face_enrolling_do_it_later">Wykonam to później</string>
- </resources>
-diff --git a/res/values-pt-rBR/cm_strings.xml b/res/values-pt-rBR/cm_strings.xml
-index 99137d39fc4faf6dc00bbd32f7596297bc7005cc..ca13c8b0f3c604ce1fbb6ad61799b9acb0375224 100644
---- a/res/values-pt-rBR/cm_strings.xml
-+++ b/res/values-pt-rBR/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Capacidade máxima</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Dobre o celular durante a configuração </string>
-+    <string name="face_enrolling_close_to_continue_description">O celular deve estar dobrado para configurar ou usar o desbloqueio facial</string>
-+    <string name="face_enrolling_do_it_later">Fazer depois</string>
- </resources>
-diff --git a/res/values-pt-rPT/cm_strings.xml b/res/values-pt-rPT/cm_strings.xml
-index a25dff6b87a93eea6a1ecc201f5f0330aef28c7c..41c73e2cd81a4bf1d18f239919c60c90fba9e7d8 100644
---- a/res/values-pt-rPT/cm_strings.xml
-+++ b/res/values-pt-rPT/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Capacidade máxima</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Feche o telemóvel durante a configuração</string>
-+    <string name="face_enrolling_close_to_continue_description">O telemóvel deve ser fechado para configurar ou usar o Desbloqueio facial</string>
-+    <string name="face_enrolling_do_it_later">Fazer mais tarde</string>
- </resources>
-diff --git a/res/values-ro/cm_strings.xml b/res/values-ro/cm_strings.xml
-index 58bbe7c7429132dfdee5cfc65d314ad5b20b3615..c41be881427d585306de4dbc5656ca27d752a5cf 100644
---- a/res/values-ro/cm_strings.xml
-+++ b/res/values-ro/cm_strings.xml
-@@ -103,4 +103,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Capacitate maximă</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Pliați telefonul în timpul configurării</string>
-+    <string name="face_enrolling_close_to_continue_description">Telefonul trebuie împăturit pentru a seta sau a utiliza deblocare folosind fața</string>
-+    <string name="face_enrolling_do_it_later">Mai târziu</string>
- </resources>
 diff --git a/res/values-ru/ar_signin_entry.xml b/res/values-ru/ar_signin_entry.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..c7338c07661a1c545f0825f3ac09118f34c4b6c1
@@ -246057,18 +245932,6 @@ index 0000000000000000000000000000000000000000..c7338c07661a1c545f0825f3ac09118f
 +    <string name="ar_signin_entry_title">Раздельный вход</string>
 +    <string name="ar_signin_entry_summary">Выберите второго пользователя Android и назначьте отпечаток для перехода</string>
 +</resources>
-diff --git a/res/values-ru/cm_strings.xml b/res/values-ru/cm_strings.xml
-index c964c342328b6bf0a62238f9e15fa217b25c2ef3..1745606ebd7116c95a8302ca5ba642181c7650ee 100644
---- a/res/values-ru/cm_strings.xml
-+++ b/res/values-ru/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Максимальная емкость</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Сложить устройство во время настройки</string>
-+    <string name="face_enrolling_close_to_continue_description">Устройство должно быть сложено, чтобы настроить или использовать функцию разблокировки лицом</string>
-+    <string name="face_enrolling_do_it_later">Отложить</string>
- </resources>
 diff --git a/res/values-ru/shepard_setup_network.xml b/res/values-ru/shepard_setup_network.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..c5b4113e24d0970561de22fee739eff09b381c09
@@ -246425,6 +246288,33 @@ index 0000000000000000000000000000000000000000..24b46d2af4ee66b3f06a1724e727c956
 +    <string name="veliqen_pocket_mode_title">Режим в кармане</string>
 +    <string name="veliqen_pocket_mode_summary">Блокировать касания экрана, пока закрыт датчик приближения</string>
 +</resources>
+diff --git a/res/values-ru/veliqen_power_schedule_strings.xml b/res/values-ru/veliqen_power_schedule_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a57a74b023706e3b72597f79b081e30a57540c5
+--- /dev/null
++++ b/res/values-ru/veliqen_power_schedule_strings.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_schedule_title">Расписание</string>
++    <string name="vq_schedule_restart_title">Перезапуск по расписанию</string>
++    <string name="vq_schedule_restart_summary">После перезапуска данные остаются зашифрованными, пока не введён код блокировки</string>
++    <string name="vq_schedule_restart_time">Время перезапуска</string>
++    <string name="vq_schedule_days">Повтор</string>
++    <string name="vq_schedule_power_title">Выключение и включение по расписанию</string>
++    <string name="vq_schedule_power_summary">Выключает телефон на ночь и включает утром</string>
++    <string name="vq_schedule_power_off_time">Время выключения</string>
++    <string name="vq_schedule_power_on_time">Время включения</string>
++    <string name="vq_schedule_power_days">Выключать</string>
++    <string name="vq_schedule_note">Телефон не перезапустится и не выключится во время звонка или пока он разблокирован и используется: следующая попытка будет через 15 минут. Включение по времени работает только на телефонах, которые умеют просыпаться по будильнику RTC.</string>
++    <string name="vq_schedule_power_on_failed">В прошлый раз не удалось поставить будильник включения: скорее всего, этот телефон не умеет включаться сам. Включайте его кнопкой питания.</string>
++    <string name="vq_schedule_next">Следующий раз: %1$s</string>
++    <string-array name="vq_schedule_days_entries">
++        <item>Каждый день</item>
++        <item>По будням</item>
++        <item>По выходным</item>
++    </string-array>
++</resources>
 diff --git a/res/values-ru/veliqen_private_space.xml b/res/values-ru/veliqen_private_space.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..b6e1d1a01fab1c8ce7d3f6ef70278cedd608c75c
@@ -246591,18 +246481,6 @@ index 0000000000000000000000000000000000000000..f6e5bf6ec0cb3823c2ab717c11998d5a
 +    <string name="vq_native_warning_message">Изменение этих настроек может привести к неработоспособности ОС. Включайте параметры, только если понимаете их назначение или следуете инструкции для своего устройства.</string>
 +    <string name="vq_native_warning_continue">Продолжить</string>
 +</resources>
-diff --git a/res/values-sl/cm_strings.xml b/res/values-sl/cm_strings.xml
-index e731937a2aa09939ef8acce6f8e5689f6f60ab1d..ab176f7baca29d0302ca3168eec6b75b3b5f9d38 100644
---- a/res/values-sl/cm_strings.xml
-+++ b/res/values-sl/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Največja zmogljivost</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Preložite telefon med nastavitvijo</string>
-+    <string name="face_enrolling_close_to_continue_description">Telefon mora biti preložen, za nastavitev ali uporabo odklepa z obrazom</string>
-+    <string name="face_enrolling_do_it_later">Naredi pozneje</string>
- </resources>
 diff --git a/res/values-sr-rRS/veliqen_resolution.xml b/res/values-sr-rRS/veliqen_resolution.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..51de7d85ae3d28bfca03b8e45160705ad70ba752
@@ -246776,42 +246654,6 @@ index 0000000000000000000000000000000000000000..78822cfca2b40248476186d2c9cb1142
 +    <string name="vq_native_warning_message">Промена ових подешавања може да онемогући рад оперативног система. Укључите опцију само ако знате чему служи или пратите упутство за свој уређај.</string>
 +    <string name="vq_native_warning_continue">Настави</string>
 +</resources>
-diff --git a/res/values-ug/cm_strings.xml b/res/values-ug/cm_strings.xml
-index 5023ce22b055549aea08793c714e834ecd6a5e62..74659df076b255d1f7eac4b442a2369673d80d42 100644
---- a/res/values-ug/cm_strings.xml
-+++ b/res/values-ug/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">ئەڭ چوڭ سىغىمى</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">تەڭشەش جەريانىدا تېلېفون قاتلاش</string>
-+    <string name="face_enrolling_close_to_continue_description">تەڭشەش ياكى چىرايدا قۇلۇپ ئېچىشتا تېلېفون چوقۇم قاتلىنىشى كېرەك.</string>
-+    <string name="face_enrolling_do_it_later">كېيىن بىر گەپ بولار</string>
- </resources>
-diff --git a/res/values-vi/cm_strings.xml b/res/values-vi/cm_strings.xml
-index d3ad36b4f3298370a00b961fde9ad0f2ecd67809..f50fb0150c5a3e3f704efc0ad43f4aaf9c6a93cc 100644
---- a/res/values-vi/cm_strings.xml
-+++ b/res/values-vi/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">Công suất tối đa</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">Gập điện thoại trong khi thiết lập</string>
-+    <string name="face_enrolling_close_to_continue_description">Điện thoại phải được gập lại để thiết lập hoặc sử dụng tính năng Mở khóa bằng khuôn mặt</string>
-+    <string name="face_enrolling_do_it_later">Thực hiện sau</string>
- </resources>
-diff --git a/res/values-zh-rCN/cm_strings.xml b/res/values-zh-rCN/cm_strings.xml
-index c1103b1e6d9534748da8bc6e7cf4ccc63f121117..b724f5a48816ca9bd4a25827037a281902da5188 100644
---- a/res/values-zh-rCN/cm_strings.xml
-+++ b/res/values-zh-rCN/cm_strings.xml
-@@ -102,4 +102,7 @@
-     <string name="battery_design_capacity_summary">%1$d mAh</string>
-     <string name="battery_maximum_capacity">最大容量</string>
-     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
-+    <string name="face_enrolling_close_to_continue">设置过程中折叠手机</string>
-+    <string name="face_enrolling_close_to_continue_description">手机必须折叠才能设置或使用面部解锁功能</string>
-+    <string name="face_enrolling_do_it_later">以后再说</string>
- </resources>
 diff --git a/res/values/ar_signin_entry.xml b/res/values/ar_signin_entry.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..209391649e196988399505f1761fd2e4f5ad53db
@@ -246823,18 +246665,6 @@ index 0000000000000000000000000000000000000000..209391649e196988399505f1761fd2e4
 +    <string name="ar_signin_entry_title">Separate sign-in</string>
 +    <string name="ar_signin_entry_summary">Choose another Android user and assign a fingerprint for switching</string>
 +</resources>
-diff --git a/res/values/dimens.xml b/res/values/dimens.xml
-index 43af2a060aa177aacdf8c2cc89c7183aa78f26ef..af8c624c749088345fb15d4983b61a177b7d5740 100644
---- a/res/values/dimens.xml
-+++ b/res/values/dimens.xml
-@@ -605,5 +605,7 @@
-     <dimen name="bluetooth_battery_indicator_charging_icon_height">16dp</dimen>
- 
-     <dimen name="setup_compat_footer_button_radius">@dimen/sud_glif_expressive_footer_button_radius</dimen>
-+    <dimen name="setup_design_card_view_intrinsic_width">0dp</dimen>
-+    <dimen name="setup_design_card_view_intrinsic_height">0dp</dimen>
-     <dimen name="setup_design_items_group_corner_radius">20dp</dimen>
- </resources>
 diff --git a/res/values/lineage_config.xml b/res/values/lineage_config.xml
 index c6aaf2d2556755271a080e008d2ab98dd51bc168..ba347b63bf879d40a5cd1d46cc3394712999608b 100644
 --- a/res/values/lineage_config.xml
@@ -246862,6 +246692,41 @@ index 0000000000000000000000000000000000000000..12322409b7fcd784e77f374ad4470a70
 +    <string name="shepard_wifi_speaker" translatable="false">Shepard</string>
 +    <string name="shepard_wifi_question">Which network would you like to use?</string>
 +</resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index a84186b96bc4ca1e74cebec9aa1ed86e4cd819e0..235037196ffcf24db811750755c2f1e3c7f5757a 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -2654,6 +2654,10 @@
+     <string name="wifi_use_system_certs">Use system certificates</string>
+     <!-- Menu option for not providing an EAP user certificate -->
+     <string name="wifi_do_not_provide_eap_user_cert">Do not provide</string>
++    <!-- Menu option for not validating the EAP server -->
++    <string name="wifi_do_not_validate_eap_server">Do not validate</string>
++    <!-- Warning message displayed if user choses not to validate the EAP server -->
++    <string name="wifi_do_not_validate_eap_server_warning">No certificate specified. Your connection will not be private.</string>
+     <!-- Menu option for Trust On First Use[CHAR_LIMIT=64] -->
+     <string name="wifi_trust_on_first_use">Trust on First Use</string>
+     <!-- Warning message displayed if network name (ssid) is too long -->
+@@ -2783,9 +2787,9 @@
+     <!-- Hint text for the IP address -->
+     <string name="ethernet_ip_address_hint" translatable="false">192.168.1.128</string>
+     <!-- Hint text for DNS -->
+-    <string name="ethernet_dns1_hint" translatable="false">8.8.8.8</string>
++    <string name="ethernet_dns1_hint" translatable="false">9.9.9.9</string>
+     <!-- Hint text for DNS -->
+-    <string name="ethernet_dns2_hint" translatable="false">8.8.4.4</string>
++    <string name="ethernet_dns2_hint" translatable="false">149.112.112.112</string>
+     <!-- Hint text for the gateway -->
+     <string name="ethernet_gateway_hint" translatable="false">192.168.1.1</string>
+     <!-- Hint text for network prefix length -->
+@@ -11286,6 +11290,7 @@
+ 
+     <!-- Summary for the "screenshot" preference to determine whether assist can access the screenshot of your screen [CHAR LIMIT=NONE] -->
+     <string name="assist_access_screenshot_summary">Allow the assist app to access an image of the screen</string>
++    <string name="assist_screenshot_legacy_kernel_summary">Screenshot unavailable — device kernel does not support required graphics features</string>
+ 
+     <!-- Title for the "flash" preference to determine whether a flash is shown on screen when an assistant accesses the contents of the screeen. [CHAR LIMIT=40] -->
+     <string name="assist_flash_title">Flash screen</string>
 diff --git a/res/values/studio_network_skip.xml b/res/values/studio_network_skip.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..5837524c865123a4b16c5db2c9ec6e098d18f241
@@ -247268,6 +247133,38 @@ index 0000000000000000000000000000000000000000..b1fe1356254ee9b9b1bf28de18f2d5f3
 +<resources>
 +    <string name="veliqen_pocket_mode_title">Pocket mode</string>
 +    <string name="veliqen_pocket_mode_summary">Ignore screen touches while the proximity sensor is covered</string>
++</resources>
+diff --git a/res/values/veliqen_power_schedule_strings.xml b/res/values/veliqen_power_schedule_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d221e661b82b170c5011a30131eecfd2b3b7115f
+--- /dev/null
++++ b/res/values/veliqen_power_schedule_strings.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_schedule_title">Schedule</string>
++    <string name="vq_schedule_restart_title">Scheduled restart</string>
++    <string name="vq_schedule_restart_summary">After a restart your data stays encrypted until the lock screen code is entered</string>
++    <string name="vq_schedule_restart_time">Restart time</string>
++    <string name="vq_schedule_days">Repeat</string>
++    <string name="vq_schedule_power_title">Scheduled power off and on</string>
++    <string name="vq_schedule_power_summary">Turns the phone off at night and back on in the morning</string>
++    <string name="vq_schedule_power_off_time">Power off time</string>
++    <string name="vq_schedule_power_on_time">Power on time</string>
++    <string name="vq_schedule_power_days">Power off on</string>
++    <string name="vq_schedule_note">The phone won\'t restart or power off during a call or while it\'s unlocked and in use: it tries again 15 minutes later. Powering on by time works only on phones whose hardware can wake from an RTC alarm.</string>
++    <string name="vq_schedule_power_on_failed">Last time the power-on alarm couldn\'t be set: this phone probably can\'t power itself on, so turn it on with the power button.</string>
++    <string name="vq_schedule_next">Next: %1$s</string>
++    <string-array name="vq_schedule_days_entries">
++        <item>Every day</item>
++        <item>Weekdays</item>
++        <item>Weekends</item>
++    </string-array>
++    <string-array name="vq_schedule_days_values" translatable="false">
++        <item>every</item>
++        <item>weekdays</item>
++        <item>weekends</item>
++    </string-array>
 +</resources>
 diff --git a/res/values/veliqen_private_space.xml b/res/values/veliqen_private_space.xml
 new file mode 100644
@@ -248988,10 +248885,10 @@ index 0000000000000000000000000000000000000000..86a4f52bab372fb496e77861dfda9a6b
 +</device-admin>
 diff --git a/res/xml/veliqen_guarddo_settings.xml b/res/xml/veliqen_guarddo_settings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..8107139bd1ae5e18a2560ab2ac3dbb6569d9123d
+index 0000000000000000000000000000000000000000..0515afe0bcfa394ef1b8ade6ecd1d3e054f95adc
 --- /dev/null
 +++ b/res/xml/veliqen_guarddo_settings.xml
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,79 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:title="@string/vq_guarddo_title">
@@ -249025,6 +248922,51 @@ index 0000000000000000000000000000000000000000..8107139bd1ae5e18a2560ab2ac3dbb65
 +            android:targetPackage="com.veliqen.aizsecret.rules"
 +            android:targetClass="com.veliqen.aizsecret.rules.RulesActivity" />
 +    </Preference>
++
++    <PreferenceCategory
++        android:key="veliqen_schedule"
++        android:title="@string/vq_schedule_title">
++        <SwitchPreference
++            android:key="veliqen_schedule_restart"
++            android:title="@string/vq_schedule_restart_title"
++            android:summary="@string/vq_schedule_restart_summary"
++            android:persistent="false" />
++        <Preference
++            android:key="veliqen_schedule_restart_time"
++            android:title="@string/vq_schedule_restart_time"
++            android:persistent="false" />
++        <ListPreference
++            android:key="veliqen_schedule_restart_days"
++            android:title="@string/vq_schedule_days"
++            android:entries="@array/vq_schedule_days_entries"
++            android:entryValues="@array/vq_schedule_days_values"
++            android:summary="%s"
++            android:persistent="false" />
++        <SwitchPreference
++            android:key="veliqen_schedule_power"
++            android:title="@string/vq_schedule_power_title"
++            android:summary="@string/vq_schedule_power_summary"
++            android:persistent="false" />
++        <Preference
++            android:key="veliqen_schedule_power_off_time"
++            android:title="@string/vq_schedule_power_off_time"
++            android:persistent="false" />
++        <Preference
++            android:key="veliqen_schedule_power_on_time"
++            android:title="@string/vq_schedule_power_on_time"
++            android:persistent="false" />
++        <ListPreference
++            android:key="veliqen_schedule_power_days"
++            android:title="@string/vq_schedule_power_days"
++            android:entries="@array/vq_schedule_days_entries"
++            android:entryValues="@array/vq_schedule_days_values"
++            android:summary="%s"
++            android:persistent="false" />
++        <Preference
++            android:key="veliqen_schedule_note"
++            android:summary="@string/vq_schedule_note"
++            android:selectable="false" />
++    </PreferenceCategory>
 +</PreferenceScreen>
 diff --git a/res/xml/veliqen_lock_editor.xml b/res/xml/veliqen_lock_editor.xml
 new file mode 100644
@@ -249259,84 +249201,6 @@ index 1fb233d99a5ac1fb1c2c9f2e81caf0177b3a9727..a045e540771edc81c4e3b5242cff0531
                  +BlurSwitchPreference()
                  +PreferenceCategory(
                      key = "experimental_category",
-diff --git a/src/com/android/settings/accounts/AddAccountSettings.java b/src/com/android/settings/accounts/AddAccountSettings.java
-index 85e942b199058c68a9eaa025deec49b8d3190ea6..34f87f1a3521eac075c8773db22da9d5296804d0 100644
---- a/src/com/android/settings/accounts/AddAccountSettings.java
-+++ b/src/com/android/settings/accounts/AddAccountSettings.java
-@@ -16,6 +16,7 @@
- 
- package com.android.settings.accounts;
- 
-+import static android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE;
- import static android.content.Intent.EXTRA_USER;
- 
- import android.accounts.AccountManager;
-@@ -24,6 +25,7 @@ import android.accounts.AccountManagerFuture;
- import android.accounts.AuthenticatorException;
- import android.accounts.OperationCanceledException;
- import android.app.Activity;
-+import android.app.ActivityOptions;
- import android.app.PendingIntent;
- import android.content.ComponentName;
- import android.content.Context;
-@@ -94,6 +96,12 @@ public class AddAccountSettings extends Activity {
-                 //bundle.keySet();
-                 Intent intent = (Intent) bundle.get(AccountManager.KEY_INTENT);
-                 if (intent != null) {
-+                    if (!mIsVisible) {
-+                        Log.w(TAG, "Activity is not visible, dropping AddAccount intent launch.");
-+                        return;
-+                    } else {
-+                        Log.v(TAG, "Activity is visible, launching AddAccount intent launch.");
-+                    }
-                     done = false;
-                     Bundle addAccountOptions = new Bundle();
-                     addAccountOptions.putParcelable(KEY_CALLER_IDENTITY, mPendingIntent);
-@@ -103,8 +111,13 @@ public class AddAccountSettings extends Activity {
-                     intent.putExtras(addAccountOptions)
-                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
--                    startActivityForResultAsUser(
--                            new Intent(intent), ADD_ACCOUNT_REQUEST, mUserHandle);
-+                    ActivityOptions options = ActivityOptions.makeBasic()
-+                            .setPendingIntentCreatorBackgroundActivityStartMode(
-+                                     MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
-+                            .setPendingIntentBackgroundActivityStartMode(
-+                                    MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE);
-+                    startActivityForResultAsUser(new Intent(intent), ADD_ACCOUNT_REQUEST,
-+                            options.toBundle(), mUserHandle);
-                 } else {
-                     setResult(RESULT_OK);
-                     if (mPendingIntent != null) {
-@@ -130,6 +143,7 @@ public class AddAccountSettings extends Activity {
- 
-     private boolean mAddAccountCalled = false;
-     private UserHandle mUserHandle;
-+    private boolean mIsVisible = false;
- 
-     @Override
-     public void onCreate(Bundle savedInstanceState) {
-@@ -176,6 +190,20 @@ public class AddAccountSettings extends Activity {
-         }
-     }
- 
-+    @Override
-+    protected void onStart() {
-+        super.onStart();
-+        Log.v(TAG, "onStart");
-+        mIsVisible = true;
-+    }
-+
-+    @Override
-+    protected void onStop() {
-+        super.onStop();
-+        Log.v(TAG, "onStop");
-+        mIsVisible = false;
-+    }
-+
-     @Override
-     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-         switch (requestCode) {
 diff --git a/src/com/android/settings/appfunctions/executors/CatalystStateProviderConfig.kt b/src/com/android/settings/appfunctions/executors/CatalystStateProviderConfig.kt
 index a156d208924d3b96e7c50a79f6ef84d93d7146e2..ab0c68bb59fa37c1c161a9a162500d2f804ed427 100644
 --- a/src/com/android/settings/appfunctions/executors/CatalystStateProviderConfig.kt
@@ -249359,6 +249223,51 @@ index a156d208924d3b96e7c50a79f6ef84d93d7146e2..ab0c68bb59fa37c1c161a9a162500d2f
          PerScreenCatalystConfig(enabled = true, screenKey = ColorAndMotionScreen.KEY),
          PerScreenCatalystConfig(enabled = true, screenKey = ColorInversionScreen.KEY),
          PerScreenCatalystConfig(enabled = true, screenKey = ColorCorrectionApiFirstScreen.KEY),
+diff --git a/src/com/android/settings/applications/assist/AssistScreenshotPreferenceController.java b/src/com/android/settings/applications/assist/AssistScreenshotPreferenceController.java
+index 59479438c2552047999351350773b1df2f1e3939..37bd71f9de52cc2e25a582c908faebe2e3e8930d 100644
+--- a/src/com/android/settings/applications/assist/AssistScreenshotPreferenceController.java
++++ b/src/com/android/settings/applications/assist/AssistScreenshotPreferenceController.java
+@@ -26,6 +26,7 @@ import androidx.preference.PreferenceScreen;
+ import androidx.preference.TwoStatePreference;
+ 
+ import com.android.internal.app.AssistUtils;
++import com.android.settings.R;
+ import com.android.settings.core.PreferenceControllerMixin;
+ import com.android.settingslib.core.AbstractPreferenceController;
+ import com.android.settingslib.core.lifecycle.Lifecycle;
+@@ -116,6 +117,32 @@ public class AssistScreenshotPreferenceController extends AbstractPreferenceCont
+         final boolean contextChecked = Settings.Secure.getInt(mContext.getContentResolver(),
+                 Settings.Secure.ASSIST_STRUCTURE_ENABLED, 1) != 0;
+         mPreference.setEnabled(contextChecked);
++
++        // Kernels below 4.14 do not implement sync-fence / dma-buf semantics required
++        // by GPU-based screenshot capture. Show a warning and disable the toggle.
++        if (isLegacyKernel()) {
++            mPreference.setEnabled(false);
++            mPreference.setSummary(R.string.assist_screenshot_legacy_kernel_summary);
++        }
++    }
++
++    private static volatile Boolean sIsLegacyKernel;
++
++    private static boolean isLegacyKernel() {
++        if (sIsLegacyKernel != null) return sIsLegacyKernel;
++        String kv = System.getProperty("os.version");
++        if (kv == null || kv.isEmpty()) return sIsLegacyKernel = false;
++        try {
++            int firstDot = kv.indexOf('.');
++            if (firstDot < 0) return sIsLegacyKernel = false;
++            int major = Integer.parseInt(kv.substring(0, firstDot));
++            int secondDot = kv.indexOf('.', firstDot + 1);
++            String minorStr = (secondDot < 0) ? kv.substring(firstDot + 1) : kv.substring(firstDot + 1, secondDot);
++            int minor = Integer.parseInt(minorStr);
++            return sIsLegacyKernel = (major < 4 || (major == 4 && minor < 14));
++        } catch (NumberFormatException e) {
++            return sIsLegacyKernel = false;
++        }
+     }
+ 
+     class SettingObserver extends AssistSettingObserver {
 diff --git a/src/com/android/settings/applications/manageapplications/CloneBackend.java b/src/com/android/settings/applications/manageapplications/CloneBackend.java
 index 406c9304386bf01e2eb12dd26c5a5508e85c9d78..0adbe2ed07378ef4f336ea61eba54f61e2970243 100644
 --- a/src/com/android/settings/applications/manageapplications/CloneBackend.java
@@ -249390,6 +249299,55 @@ index 406c9304386bf01e2eb12dd26c5a5508e85c9d78..0adbe2ed07378ef4f336ea61eba54f61
                  if (ManageApplications.DEBUG) {
                      Log.e(TAG, "Package " + packageName + " doesn't exist.");
                  }
+diff --git a/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollEnrolling.java b/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollEnrolling.java
+index d4384842006587ca26ded8fa40ca992b9debcbc4..67defbc20b45c68f1b45671b01cad81503a94b19 100644
+--- a/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollEnrolling.java
++++ b/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollEnrolling.java
+@@ -868,6 +868,9 @@ public class FingerprintEnrollEnrolling extends BiometricsEnrollEnrolling {
+ 
+     @Override
+     public void onEnrollmentError(int errMsgId, CharSequence errString) {
++        android.util.Log.e("PHH-Enroll", "heyo " + errMsgId + ", " + errString , new Exception());
++        if (errMsgId == 5) return;
++
+         onCancelEnrollment(errMsgId);
+         dismissTouchDialogIfSfps();
+     }
+diff --git a/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensor.java b/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensor.java
+index 71a811ff34fb6cf5cdfb7b9c88bc268fddb6d91d..cfdd2a2b5fa4ecfc586ed5688572f2e80e803a24 100644
+--- a/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensor.java
++++ b/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensor.java
+@@ -378,6 +378,7 @@ public class FingerprintEnrollFindSensor extends BiometricEnrollBase implements
+ 
+     @Override
+     public void onEnrollmentError(int errMsgId, CharSequence errString) {
++	android.util.Log.e("PHH-Enroll", "heyo " + errMsgId + ", " + errString + ", " + mNextClicked, new Exception());
+         if (mNextClicked && errMsgId == FingerprintManager.FINGERPRINT_ERROR_CANCELED) {
+             proceedToEnrolling(false /* cancelEnrollment */);
+         } else {
+diff --git a/src/com/android/settings/biometrics/fingerprint/UdfpsEnrollEnrollingView.java b/src/com/android/settings/biometrics/fingerprint/UdfpsEnrollEnrollingView.java
+index 3f9790d1f351da69d267601735fdda7110f337db..d84ca9fbb0531adbdc42629b6227a3cadf9be8e3 100644
+--- a/src/com/android/settings/biometrics/fingerprint/UdfpsEnrollEnrollingView.java
++++ b/src/com/android/settings/biometrics/fingerprint/UdfpsEnrollEnrollingView.java
+@@ -106,6 +106,18 @@ public class UdfpsEnrollEnrollingView extends GlifLayout {
+         super.onFinishInflate();
+         mHeaderView = findViewById(com.google.android.setupdesign.R.id.sud_landscape_header_area);
+         mUdfpsEnrollView = findViewById(R.id.udfps_animation_view);
++        disableUdfpsViewClipping();
++    }
++
++    // Low sensors sit partly below the footer bar top, where the template clips the content.
++    private void disableUdfpsViewClipping() {
++        View view = mUdfpsEnrollView;
++        while (view != null && view != this && view.getParent() instanceof ViewGroup) {
++            final ViewGroup parent = (ViewGroup) view.getParent();
++            parent.setClipChildren(false);
++            parent.setClipToPadding(false);
++            view = parent;
++        }
+     }
+ 
+     @Override
 diff --git a/src/com/android/settings/connecteddevice/usb/DeskUsbSheetActivity.java b/src/com/android/settings/connecteddevice/usb/DeskUsbSheetActivity.java
 new file mode 100644
 index 0000000000000000000000000000000000000000..33bbc2f03c1358c67fe9a56f8f84c531fdb13f65
@@ -249625,6 +249583,24 @@ index 0000000000000000000000000000000000000000..33bbc2f03c1358c67fe9a56f8f84c531
 +        return Math.round(size * getResources().getDisplayMetrics().density);
 +    }
 +}
+diff --git a/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java b/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
+index 16ea602bc4f4095a33e91acebf2809502181c2da..262afbcbb31e9cb6e7b6314b6873b4dc7cc36ad3 100644
+--- a/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
++++ b/src/com/android/settings/connecteddevice/usb/UsbConnectionBroadcastReceiver.java
+@@ -93,6 +93,13 @@ public class UsbConnectionBroadcastReceiver extends BroadcastReceiver implements
+             mFunctions = functions;
+             mDataRole = mUsbBackend.getDataRole();
+             mPowerRole = mUsbBackend.getPowerRole();
++                //If we have no USB HAL, mDataRole is invalid
++                //But we can't be connected AND have none data_role, so it's safe.
++		//It would be better to fix UsbManager when no HAL is available, but that's more work
++                if(mDataRole == UsbPortStatus.DATA_ROLE_NONE &&
++                        intent.getExtras().getBoolean(UsbManager.USB_CONNECTED) &&
++                        !intent.getExtras().getBoolean(UsbManager.USB_HOST_CONNECTED))
++                    mDataRole = UsbPortStatus.DATA_ROLE_DEVICE;
+         } else if (UsbManager.ACTION_USB_PORT_CHANGED.equals(intent.getAction())) {
+             UsbPortStatus portStatus = intent.getExtras()
+                     .getParcelable(UsbManager.EXTRA_PORT_STATUS);
 diff --git a/src/com/android/settings/core/RoundCornerPreferenceAdapter.java b/src/com/android/settings/core/RoundCornerPreferenceAdapter.java
 index 6c46d294c55592e27b535232128e0762daf8d20a..dbaffee6ac2cfa66388beebfcc639c5bbd41cee3 100644
 --- a/src/com/android/settings/core/RoundCornerPreferenceAdapter.java
@@ -249752,20 +249728,20 @@ index 0b24bcb2c80a850cd89b00edbc7031ef35a86178..b81321136cda2a5d7c1a0b44f0f75f38
          // Icon provided by the content provider overrides any static icon.
          if (tile.getMetaData() != null
                  && tile.getMetaData().containsKey(META_DATA_PREFERENCE_ICON_URI)) {
-diff --git a/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt b/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt
-index 8a8c73197708731c9013002bd6ed1e9ef8d5c239..442bd24deb23ca4818bb91ce88cbf25397d899d2 100644
---- a/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt
-+++ b/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt
-@@ -130,6 +130,9 @@ class BluetoothDevelopmentSettingsFragment :
+diff --git a/src/com/android/settings/development/OemUnlockPreferenceController.java b/src/com/android/settings/development/OemUnlockPreferenceController.java
+index 73b4798b02e3004300172791a70817549fc82d2c..7806d1db68258c68bfd8cb95371444f8e9ec3ef5 100644
+--- a/src/com/android/settings/development/OemUnlockPreferenceController.java
++++ b/src/com/android/settings/development/OemUnlockPreferenceController.java
+@@ -84,7 +84,8 @@ public class OemUnlockPreferenceController extends DeveloperOptionsPreferenceCon
+ 
+     @Override
+     public boolean isAvailable() {
+-        return mOemLockManager != null;
++        // GSI requires an unlocked bootloader; hide to prevent accidental relock
++        return false;
      }
  
-     override fun onRebootDialogConfirmed() {
-+        use(BluetoothA2dpHwOffloadPreferenceController::class.java)?.onRebootDialogConfirmed()
-+        use(BluetoothLeAudioHwOffloadPreferenceController::class.java)?.onRebootDialogConfirmed()
-+        use(BluetoothLeAudioModePreferenceController::class.java)?.onRebootDialogConfirmed()
-         context?.getSystemService(PowerManager::class.java)?.reboot(null)
-     }
- 
+     @Override
 diff --git a/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java b/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
 index 4b5d22bf9ca2e99b0452140ff471b7888c952515..c2c06c45deb1dcf8af9ed87d140ccb995d2e9db8 100644
 --- a/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
@@ -252801,23 +252777,6 @@ index 0e8da9568fd7f32fc264cc100dc0baf92452bd18..0f40aaccfcc488585a6012a9bdd59371
      private static Object[] createIndexableRawColumnObjects(SearchIndexableRaw raw) {
          final Object[] ref = new Object[INDEXABLES_RAW_COLUMNS.length];
          ref[COLUMN_INDEX_RAW_TITLE] = raw.title;
-diff --git a/src/com/android/settings/security/ContentProtectionTogglePreferenceController.java b/src/com/android/settings/security/ContentProtectionTogglePreferenceController.java
-index 11e7708f56be868fd5e78b0576a4305eae91e892..6a4f3619062aa617338af659d9808c4fca08f519 100644
---- a/src/com/android/settings/security/ContentProtectionTogglePreferenceController.java
-+++ b/src/com/android/settings/security/ContentProtectionTogglePreferenceController.java
-@@ -103,6 +103,12 @@ public class ContentProtectionTogglePreferenceController extends TogglePreferenc
-                         != DevicePolicyManager.CONTENT_PROTECTION_NOT_CONTROLLED_BY_POLICY) {
-             return false;
-         }
-+
-+        final UserManager userManager = mContext.getSystemService(UserManager.class);
-+        if (userManager == null || !userManager.isAdminUser()) {
-+            return false;
-+        }
-+
-         Settings.Global.putInt(
-                 mContentResolver, KEY_CONTENT_PROTECTION_PREFERENCE, isChecked ? 1 : -1);
-         return true;
 diff --git a/src/com/android/settings/slices/CustomSliceRegistry.java b/src/com/android/settings/slices/CustomSliceRegistry.java
 index c781d535cab54e13db2277e349c3457bb1dce859..ecd55104d238b4548b4e07d63f2b83e0e4041f2e 100644
 --- a/src/com/android/settings/slices/CustomSliceRegistry.java
@@ -255159,10 +255118,10 @@ index 0000000000000000000000000000000000000000..a45d61d88f1149318d639d57e6cb3c7b
 +}
 diff --git a/src/com/android/settings/veliqen/VeliqenGuardDoFragment.java b/src/com/android/settings/veliqen/VeliqenGuardDoFragment.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb819355edaf08
+index 0000000000000000000000000000000000000000..6e83b9dd0efd3454856a75bd466394ed574d4ca2
 --- /dev/null
 +++ b/src/com/android/settings/veliqen/VeliqenGuardDoFragment.java
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,357 @@
 +/*
 + * Copyright (C) 2026 The VELIQEN OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -255172,15 +255131,21 @@ index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb8193
 +import android.app.Activity;
 +import android.app.AlertDialog;
 +import android.app.KeyguardManager;
++import android.app.TimePickerDialog;
 +import android.app.admin.DevicePolicyManager;
 +import android.app.settings.SettingsEnums;
 +import android.content.ComponentName;
 +import android.content.Context;
 +import android.content.Intent;
++import android.content.SharedPreferences;
 +import android.os.Bundle;
++import android.text.format.DateFormat;
++import android.text.format.DateUtils;
 +import android.widget.Toast;
 +
++import androidx.preference.ListPreference;
 +import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
 +import androidx.preference.SwitchPreference;
 +
 +import com.android.settings.R;
@@ -255188,6 +255153,7 @@ index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb8193
 +import com.android.settingslib.core.AbstractPreferenceController;
 +
 +import java.util.ArrayList;
++import java.util.Calendar;
 +import java.util.List;
 +
 +/** Opt-in UI for Android's persistent failed-primary-credential wipe policy. */
@@ -255203,6 +255169,7 @@ index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb8193
 +    private ComponentName mAdmin;
 +    private SwitchPreference mEnablePreference;
 +    private boolean mPendingAdmin;
++    private SharedPreferences mSchedule;
 +
 +    @Override
 +    public int getMetricsCategory() {
@@ -255242,6 +255209,7 @@ index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb8193
 +            return true;
 +        });
 +        refreshState();
++        setUpSchedule();
 +    }
 +
 +    @Override
@@ -255253,6 +255221,7 @@ index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb8193
 +        } else {
 +            refreshState();
 +        }
++        refreshSchedule();
 +    }
 +
 +    @Override
@@ -255390,6 +255359,124 @@ index 0000000000000000000000000000000000000000..3085317f77251374bac4eba045cb8193
 +        if (getContext() != null) {
 +            Toast.makeText(getContext(), resourceId, Toast.LENGTH_LONG).show();
 +        }
++    }
++
++    private void setUpSchedule() {
++        PreferenceCategory category = findPreference("veliqen_schedule");
++        if (category == null) return;
++        if (!VeliqenPowerSchedule.available(getContext())) {
++            getPreferenceScreen().removePreference(category);
++            return;
++        }
++        mSchedule = VeliqenPowerSchedule.prefs(getContext());
++        bindSwitch("veliqen_schedule_restart", VeliqenPowerSchedule.RESTART);
++        bindSwitch("veliqen_schedule_power", VeliqenPowerSchedule.POWER);
++        bindTime("veliqen_schedule_restart_time", VeliqenPowerSchedule.RESTART_TIME,
++                VeliqenPowerSchedule.DEFAULT_RESTART);
++        bindTime("veliqen_schedule_power_off_time", VeliqenPowerSchedule.POWER_OFF_TIME,
++                VeliqenPowerSchedule.DEFAULT_POWER_OFF);
++        bindTime("veliqen_schedule_power_on_time", VeliqenPowerSchedule.POWER_ON_TIME,
++                VeliqenPowerSchedule.DEFAULT_POWER_ON);
++        bindDays("veliqen_schedule_restart_days", VeliqenPowerSchedule.RESTART_DAYS);
++        bindDays("veliqen_schedule_power_days", VeliqenPowerSchedule.POWER_DAYS);
++        refreshSchedule();
++    }
++
++    private void bindSwitch(String key, String setting) {
++        SwitchPreference preference = findPreference(key);
++        if (preference == null) return;
++        preference.setOnPreferenceChangeListener((p, value) -> {
++            mSchedule.edit().putBoolean(setting, (Boolean) value).commit();
++            scheduleChanged();
++            return true;
++        });
++    }
++
++    private void bindTime(String key, String setting, int fallback) {
++        Preference preference = findPreference(key);
++        if (preference == null) return;
++        preference.setOnPreferenceClickListener(p -> {
++            int minutes = mSchedule.getInt(setting, fallback);
++            new TimePickerDialog(getContext(), (view, hour, minute) -> {
++                mSchedule.edit().putInt(setting, hour * 60 + minute).commit();
++                scheduleChanged();
++            }, minutes / 60, minutes % 60, DateFormat.is24HourFormat(getContext())).show();
++            return true;
++        });
++    }
++
++    private void bindDays(String key, String setting) {
++        ListPreference preference = findPreference(key);
++        if (preference == null) return;
++        preference.setOnPreferenceChangeListener((p, value) -> {
++            mSchedule.edit().putString(setting, (String) value).commit();
++            scheduleChanged();
++            return true;
++        });
++    }
++
++    private void scheduleChanged() {
++        VeliqenPowerSchedule.arm(getContext());
++        refreshSchedule();
++    }
++
++    private void refreshSchedule() {
++        if (mSchedule == null) return;
++        long now = System.currentTimeMillis();
++        boolean restart = mSchedule.getBoolean(VeliqenPowerSchedule.RESTART, false);
++        int restartTime = mSchedule.getInt(VeliqenPowerSchedule.RESTART_TIME,
++                VeliqenPowerSchedule.DEFAULT_RESTART);
++        String restartDays = mSchedule.getString(VeliqenPowerSchedule.RESTART_DAYS,
++                VeliqenPowerSchedule.EVERY_DAY);
++        showSwitch("veliqen_schedule_restart", restart, R.string.vq_schedule_restart_summary,
++                VeliqenPowerSchedule.next(now, restartTime, restartDays));
++        showTime("veliqen_schedule_restart_time", restart, restartTime, null);
++        showDays("veliqen_schedule_restart_days", restart, restartDays);
++
++        boolean power = mSchedule.getBoolean(VeliqenPowerSchedule.POWER, false);
++        int offTime = mSchedule.getInt(VeliqenPowerSchedule.POWER_OFF_TIME,
++                VeliqenPowerSchedule.DEFAULT_POWER_OFF);
++        String powerDays = mSchedule.getString(VeliqenPowerSchedule.POWER_DAYS,
++                VeliqenPowerSchedule.EVERY_DAY);
++        showSwitch("veliqen_schedule_power", power, R.string.vq_schedule_power_summary,
++                VeliqenPowerSchedule.next(now, offTime, powerDays));
++        showTime("veliqen_schedule_power_off_time", power, offTime, null);
++        boolean failed = mSchedule.contains(VeliqenPowerSchedule.POWER_ON_ARMED)
++                && !mSchedule.getBoolean(VeliqenPowerSchedule.POWER_ON_ARMED, true);
++        showTime("veliqen_schedule_power_on_time", power,
++                mSchedule.getInt(VeliqenPowerSchedule.POWER_ON_TIME,
++                        VeliqenPowerSchedule.DEFAULT_POWER_ON),
++                failed ? getString(R.string.vq_schedule_power_on_failed) : null);
++        showDays("veliqen_schedule_power_days", power, powerDays);
++    }
++
++    private void showSwitch(String key, boolean on, int summary, long next) {
++        SwitchPreference preference = findPreference(key);
++        if (preference == null) return;
++        preference.setChecked(on);
++        preference.setSummary(on && next > 0
++                ? getString(R.string.vq_schedule_next, DateUtils.formatDateTime(getContext(), next,
++                        DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_WEEKDAY
++                                | DateUtils.FORMAT_SHOW_TIME))
++                : getString(summary));
++    }
++
++    private void showTime(String key, boolean enabled, int minutes, String warning) {
++        Preference preference = findPreference(key);
++        if (preference == null) return;
++        Calendar time = Calendar.getInstance();
++        time.set(Calendar.HOUR_OF_DAY, minutes / 60);
++        time.set(Calendar.MINUTE, minutes % 60);
++        String text = DateFormat.getTimeFormat(getContext()).format(time.getTime());
++        preference.setSummary(warning == null ? text : text + "\n" + warning);
++        preference.setEnabled(enabled);
++    }
++
++    private void showDays(String key, boolean enabled, String days) {
++        ListPreference preference = findPreference(key);
++        if (preference == null) return;
++        preference.setValue(days);
++        preference.setEnabled(enabled);
 +    }
 +}
 diff --git a/src/com/android/settings/veliqen/VeliqenKidsModeActivity.java b/src/com/android/settings/veliqen/VeliqenKidsModeActivity.java
@@ -255610,6 +255697,211 @@ index 0000000000000000000000000000000000000000..52626b77d40a4dbadfc339831614903b
 +
 +    private void toast(int id){Toast.makeText(this,id,Toast.LENGTH_LONG).show();}
 +    @Override public void onBackPressed(){if(active()){if(!authenticated){finish();return;} }super.onBackPressed();}
++}
+diff --git a/src/com/android/settings/veliqen/VeliqenPowerSchedule.java b/src/com/android/settings/veliqen/VeliqenPowerSchedule.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c871d3703ea85ad8783d083b26d059e5a6bb7334
+--- /dev/null
++++ b/src/com/android/settings/veliqen/VeliqenPowerSchedule.java
+@@ -0,0 +1,163 @@
++/*
++ * Copyright (C) 2026 The VELIQEN OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.settings.veliqen;
++
++import android.app.AlarmManager;
++import android.app.KeyguardManager;
++import android.app.PendingIntent;
++import android.content.Context;
++import android.content.Intent;
++import android.content.SharedPreferences;
++import android.os.PowerManager;
++import android.os.SystemClock;
++import android.os.SystemProperties;
++import android.os.UserManager;
++import android.telecom.TelecomManager;
++import android.util.Log;
++
++import java.util.Calendar;
++
++/** Scheduled restart and scheduled power off/on, kept in device-protected storage. */
++public final class VeliqenPowerSchedule {
++    private static final String TAG = "VeliqenPowerSchedule";
++    private static final String PREFS = "veliqen_power_schedule";
++
++    static final String ACTION_RESTART = "com.android.settings.veliqen.action.SCHEDULED_RESTART";
++    static final String ACTION_POWER_OFF = "com.android.settings.veliqen.action.SCHEDULED_POWER_OFF";
++
++    static final String RESTART = "restart_enabled";
++    static final String RESTART_TIME = "restart_minutes";
++    static final String RESTART_DAYS = "restart_days";
++    static final String POWER = "power_enabled";
++    static final String POWER_OFF_TIME = "power_off_minutes";
++    static final String POWER_ON_TIME = "power_on_minutes";
++    static final String POWER_DAYS = "power_days";
++    static final String POWER_ON_ARMED = "power_on_armed";
++    private static final String RESTART_DONE = "restart_done";
++    private static final String POWER_DONE = "power_done";
++
++    static final String EVERY_DAY = "every";
++    static final String WEEKDAYS = "weekdays";
++    static final String WEEKENDS = "weekends";
++
++    static final int DEFAULT_RESTART = 4 * 60;
++    static final int DEFAULT_POWER_OFF = 23 * 60;
++    static final int DEFAULT_POWER_ON = 7 * 60;
++
++    private static final String PROP_POWER_ON_IN = "sys.veliqen.power_on.in";
++    private static final String PROP_POWER_ON_ARMED = "sys.veliqen.power_on.armed";
++    private static final long POSTPONE_MILLIS = 15 * 60 * 1000L;
++    private static final long MINUTE_MILLIS = 60 * 1000L;
++
++    private VeliqenPowerSchedule() {}
++
++    static SharedPreferences prefs(Context context) {
++        return context.createDeviceProtectedStorageContext()
++                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
++    }
++
++    static boolean available(Context context) {
++        UserManager users = context.getSystemService(UserManager.class);
++        return users != null && users.isSystemUser();
++    }
++
++    static long next(long from, int minutes, String days) {
++        Calendar at = Calendar.getInstance();
++        at.setTimeInMillis(from);
++        for (int day = 0; day < 8; day++) {
++            at.set(Calendar.HOUR_OF_DAY, minutes / 60);
++            at.set(Calendar.MINUTE, minutes % 60);
++            at.set(Calendar.SECOND, 0);
++            at.set(Calendar.MILLISECOND, 0);
++            if (at.getTimeInMillis() > from && onDay(at.get(Calendar.DAY_OF_WEEK), days)) {
++                return at.getTimeInMillis();
++            }
++            at.add(Calendar.DAY_OF_MONTH, 1);
++        }
++        return -1;
++    }
++
++    private static boolean onDay(int dayOfWeek, String days) {
++        boolean weekend = dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY;
++        if (WEEKDAYS.equals(days)) return !weekend;
++        if (WEEKENDS.equals(days)) return weekend;
++        return true;
++    }
++
++    static void arm(Context context) {
++        if (!available(context)) return;
++        SharedPreferences prefs = prefs(context);
++        long now = System.currentTimeMillis();
++        long restartFrom = Math.max(now, prefs.getLong(RESTART_DONE, 0) + MINUTE_MILLIS);
++        long powerFrom = Math.max(now, prefs.getLong(POWER_DONE, 0) + MINUTE_MILLIS);
++        schedule(context, ACTION_RESTART, prefs.getBoolean(RESTART, false)
++                ? next(restartFrom, prefs.getInt(RESTART_TIME, DEFAULT_RESTART),
++                        prefs.getString(RESTART_DAYS, EVERY_DAY))
++                : -1);
++        schedule(context, ACTION_POWER_OFF, prefs.getBoolean(POWER, false)
++                ? next(powerFrom, prefs.getInt(POWER_OFF_TIME, DEFAULT_POWER_OFF),
++                        prefs.getString(POWER_DAYS, EVERY_DAY))
++                : -1);
++    }
++
++    private static void schedule(Context context, String action, long at) {
++        AlarmManager alarms = context.getSystemService(AlarmManager.class);
++        PendingIntent intent = PendingIntent.getBroadcast(context, action.hashCode(),
++                new Intent(action).setClass(context, VeliqenPowerScheduleReceiver.class),
++                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++        alarms.cancel(intent);
++        if (at > 0) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent);
++    }
++
++    static void run(Context context, String action) {
++        if (!available(context)) return;
++        SharedPreferences prefs = prefs(context);
++        boolean restart = ACTION_RESTART.equals(action);
++        if (!prefs.getBoolean(restart ? RESTART : POWER, false)) return;
++        if (inUse(context)) {
++            Log.i(TAG, "Device in use, postponing " + action);
++            schedule(context, action, System.currentTimeMillis() + POSTPONE_MILLIS);
++            return;
++        }
++        long now = System.currentTimeMillis();
++        prefs.edit().putLong(restart ? RESTART_DONE : POWER_DONE, now).commit();
++        PowerManager power = context.getSystemService(PowerManager.class);
++        if (restart) {
++            Log.i(TAG, "Scheduled restart");
++            power.reboot(null);
++            return;
++        }
++        long on = next(now, prefs.getInt(POWER_ON_TIME, DEFAULT_POWER_ON), EVERY_DAY);
++        boolean armed = armPowerOn((on - now) / 1000);
++        prefs.edit().putBoolean(POWER_ON_ARMED, armed).commit();
++        Log.i(TAG, "Scheduled power off, power on armed: " + armed);
++        power.shutdown(false, PowerManager.SHUTDOWN_USER_REQUESTED, false);
++    }
++
++    private static boolean inUse(Context context) {
++        TelecomManager telecom = context.getSystemService(TelecomManager.class);
++        if (telecom != null && telecom.isInCall()) return true;
++        PowerManager power = context.getSystemService(PowerManager.class);
++        KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
++        return power.isInteractive() && keyguard != null && !keyguard.isKeyguardLocked();
++    }
++
++    private static boolean armPowerOn(long seconds) {
++        if (seconds <= 0) return false;
++        try {
++            SystemProperties.set(PROP_POWER_ON_ARMED, "");
++            SystemProperties.set(PROP_POWER_ON_IN, "+" + seconds);
++        } catch (RuntimeException e) {
++            Log.w(TAG, "Cannot request the power-on alarm", e);
++            return false;
++        }
++        for (int i = 0; i < 50; i++) {
++            String armed = SystemProperties.get(PROP_POWER_ON_ARMED, "");
++            if (!armed.isEmpty()) return "true".equals(armed);
++            SystemClock.sleep(100);
++        }
++        return false;
++    }
++}
+diff --git a/src/com/android/settings/veliqen/VeliqenPowerScheduleReceiver.java b/src/com/android/settings/veliqen/VeliqenPowerScheduleReceiver.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..5e5894091115370c7ebd2a134a7e6bd6e88c297d
+--- /dev/null
++++ b/src/com/android/settings/veliqen/VeliqenPowerScheduleReceiver.java
+@@ -0,0 +1,30 @@
++/*
++ * Copyright (C) 2026 The VELIQEN OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.settings.veliqen;
++
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++
++/** Runs scheduled restarts and power-offs, and re-arms them after boot and clock changes. */
++public final class VeliqenPowerScheduleReceiver extends BroadcastReceiver {
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        String action = intent.getAction();
++        if (VeliqenPowerSchedule.ACTION_RESTART.equals(action)
++                || VeliqenPowerSchedule.ACTION_POWER_OFF.equals(action)) {
++            PendingResult result = goAsync();
++            new Thread(() -> {
++                try {
++                    VeliqenPowerSchedule.run(context, action);
++                } finally {
++                    result.finish();
++                }
++            }, "VeliqenPowerSchedule").start();
++            return;
++        }
++        VeliqenPowerSchedule.arm(context);
++    }
 +}
 diff --git a/src/com/android/settings/veliqen/VeliqenPrivateSpaceActivity.java b/src/com/android/settings/veliqen/VeliqenPrivateSpaceActivity.java
 new file mode 100644
@@ -259569,122 +259861,267 @@ index 0000000000000000000000000000000000000000..ce6b18c5191acc8c997d58ac95b87042
 +        @Override public void setColorFilter(ColorFilter filter) {}
 +    }
 +}
-diff --git a/tests/robotests/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensorTest.java b/tests/robotests/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensorTest.java
-index 2055909e6fb73e6baa0d1bdaa2f748f494fc31b5..79817ba834725a500f23c77243088a42c68022e2 100644
---- a/tests/robotests/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensorTest.java
-+++ b/tests/robotests/src/com/android/settings/biometrics/fingerprint/FingerprintEnrollFindSensorTest.java
-@@ -207,6 +207,7 @@ public class FingerprintEnrollFindSensorTest {
-                 new ArrayList<ComponentInfoInternal>(),
-                 TYPE_STANDALONE,
-                 false /* halControlsIllumination */,
-+                false /* halHandlesDisplayTouches */,
-                 true /* resetLockoutRequiresHardwareAuthToken */,
-                 List.of(sensorLocationInternal));
-     }
-diff --git a/tests/robotests/src/com/android/settings/password/ChooseLockPatternTest.java b/tests/robotests/src/com/android/settings/password/ChooseLockPatternTest.java
-index e764fce424ce611504dfc1343da345cda4cffcd5..71a12257c88d2d0102f50df64fe3e3aca0099ffe 100644
---- a/tests/robotests/src/com/android/settings/password/ChooseLockPatternTest.java
-+++ b/tests/robotests/src/com/android/settings/password/ChooseLockPatternTest.java
-@@ -174,7 +174,8 @@ public class ChooseLockPatternTest {
-     }
+diff --git a/src/com/android/settings/wifi/WifiConfigController.java b/src/com/android/settings/wifi/WifiConfigController.java
+index 5d07f04f625c19b2ece142976f50a6d3ef520d68..e466f09707660d8029d2a29aaa2d79a099a36673 100644
+--- a/src/com/android/settings/wifi/WifiConfigController.java
++++ b/src/com/android/settings/wifi/WifiConfigController.java
+@@ -173,6 +173,7 @@ public class WifiConfigController implements TextWatcher,
+     private String mMultipleCertSetString;
+     private String mUseSystemCertsString;
+     private String mDoNotProvideEapUserCertString;
++    private String mDoNotValidateEapServerString;
  
-     private LockscreenCredential createPattern(String patternString) {
--        return LockscreenCredential.createPattern(LockPatternUtils.byteArrayToPattern(
--                patternString.getBytes()));
-+        final byte gridSize = LockPatternUtils.PATTERN_SIZE_DEFAULT;
-+        return LockscreenCredential.createPattern(
-+                LockPatternUtils.byteArrayToPattern(patternString.getBytes(), gridSize), gridSize);
-     }
- }
-diff --git a/tests/robotests/src/com/android/settings/password/ConfirmLockPatternTest.java b/tests/robotests/src/com/android/settings/password/ConfirmLockPatternTest.java
-index 30774b0a41aa7f5c9b7844cda7369b190879d4a5..35d587bc4425bbf97d7d7a12556f5906600ee033 100644
---- a/tests/robotests/src/com/android/settings/password/ConfirmLockPatternTest.java
-+++ b/tests/robotests/src/com/android/settings/password/ConfirmLockPatternTest.java
-@@ -373,7 +373,8 @@ public class ConfirmLockPatternTest {
-         assertThat(clearButton.getText().toString()).isEqualTo(
-                 mContext.getString(R.string.lockpattern_retry_button_text));
+     private Spinner mSecuritySpinner;
+     @VisibleForTesting Spinner mEapMethodSpinner;
+@@ -284,6 +285,8 @@ public class WifiConfigController implements TextWatcher,
+         mUseSystemCertsString = mContext.getString(R.string.wifi_use_system_certs);
+         mDoNotProvideEapUserCertString =
+             mContext.getString(R.string.wifi_do_not_provide_eap_user_cert);
++        mDoNotValidateEapServerString =
++            mContext.getString(R.string.wifi_do_not_validate_eap_server);
  
--        List<LockPatternView.Cell> pattern = List.of(LockPatternView.Cell.of(0, 0));
-+        List<LockPatternView.Cell> pattern =
-+                List.of(LockPatternView.Cell.of(0, 0, LockPatternUtils.PATTERN_SIZE_DEFAULT));
-         lockPatternView.setPattern(LockPatternView.DisplayMode.Correct, pattern);
-         clearButton.performClick();
-         assertThat(lockPatternView.isEmpty()).isTrue();
-@@ -443,7 +444,8 @@ public class ConfirmLockPatternTest {
+         if (Flags.androidVWifiApi() && mAccessPointSecurity == WifiEntry.SECURITY_WEP) {
+             LinearLayout wepWarningLayout =
+@@ -531,10 +534,11 @@ public class WifiConfigController implements TextWatcher,
+                 // Disallow submit if the user has not selected a CA certificate for an EAP network
+                 // configuration.
+                 enabled = false;
+-            } else if (mEapDomainView != null
++            } else if (caCertSelection.equals(mUseSystemCertsString)
++                    && mEapDomainView != null
+                     && mView.findViewById(R.id.l_domain).getVisibility() != View.GONE
+                     && TextUtils.isEmpty(mEapDomainView.getText().toString())) {
+-                // Disallow submit if the user chooses to use a certificate for EAP server
++                // Disallow submit if the user chooses to use a system certificate for EAP server
+                 // validation, but does not provide a domain.
+                 enabled = false;
+             }
+@@ -553,6 +557,7 @@ public class WifiConfigController implements TextWatcher,
      }
  
-     private void triggerOnPatternDetected(LockPatternView lockPatternView) {
--        List<LockPatternView.Cell> pattern = List.of(LockPatternView.Cell.of(0, 0));
-+        List<LockPatternView.Cell> pattern =
-+                List.of(LockPatternView.Cell.of(0, 0, LockPatternUtils.PATTERN_SIZE_DEFAULT));
-         lockPatternView.setPattern(LockPatternView.DisplayMode.Correct, pattern);
-         ReflectionHelpers.callInstanceMethod(lockPatternView, "notifyPatternDetected");
+     void showWarningMessagesIfAppropriate() {
++        mView.findViewById(R.id.no_ca_cert_warning).setVisibility(View.GONE);
+         mView.findViewById(R.id.no_user_cert_warning).setVisibility(View.GONE);
+         mView.findViewById(R.id.no_domain_warning).setVisibility(View.GONE);
+         mView.findViewById(R.id.ssid_too_long_warning).setVisibility(View.GONE);
+@@ -562,11 +567,18 @@ public class WifiConfigController implements TextWatcher,
+         }
+         if (mEapCaCertSpinner != null
+                 && mView.findViewById(R.id.l_ca_cert).getVisibility() != View.GONE) {
+-            if (mEapDomainView != null
++            String caCertSelection = (String) mEapCaCertSpinner.getSelectedItem();
++            if (caCertSelection.equals(mDoNotValidateEapServerString)) {
++                // Display warning if user chooses not to validate the EAP server with a
++                // user-supplied CA certificate in an EAP network configuration.
++                mView.findViewById(R.id.no_ca_cert_warning).setVisibility(View.VISIBLE);
++            } else if (caCertSelection.equals(mUseSystemCertsString)
++                    && mEapDomainView != null
+                     && mView.findViewById(R.id.l_domain).getVisibility() != View.GONE
+                     && TextUtils.isEmpty(mEapDomainView.getText().toString())) {
+-                // Display warning if user chooses to use a certificate without restricting the
+-                // server domain that these certificates can be used to validate.
++                // Display warning if user chooses to use pre-installed public CA certificates
++                // without restricting the server domain that these certificates can be used to
++                // validate.
+                 mView.findViewById(R.id.no_domain_warning).setVisibility(View.VISIBLE);
+             }
+         }
+@@ -703,7 +715,8 @@ public class WifiConfigController implements TextWatcher,
+                 config.enterpriseConfig.setCaCertificateAliases(null);
+                 config.enterpriseConfig.setCaPath(null);
+                 config.enterpriseConfig.setDomainSuffixMatch(mEapDomainView.getText().toString());
+-                if (caCert.equals(mUnspecifiedCertString)) {
++                if (caCert.equals(mUnspecifiedCertString)
++                        || caCert.equals(mDoNotValidateEapServerString)) {
+                     // ca_cert already set to null, so do nothing.
+                 } else if (caCert.equals(mUseSystemCertsString)) {
+                     config.enterpriseConfig.setCaPath(SYSTEM_CA_STORE_PATH);
+@@ -737,7 +750,8 @@ public class WifiConfigController implements TextWatcher,
+                 }
+ 
+                 // Only set OCSP option if there is a valid CA certificate.
+-                if (caCert.equals(mUnspecifiedCertString)) {
++                if (caCert.equals(mUnspecifiedCertString)
++                        || caCert.equals(mDoNotValidateEapServerString)) {
+                     config.enterpriseConfig.setOcsp(WifiEnterpriseConfig.OCSP_NONE);
+                 } else {
+                     config.enterpriseConfig.setOcsp(mEapOcspSpinner.getSelectedItemPosition());
+@@ -1049,7 +1063,7 @@ public class WifiConfigController implements TextWatcher,
+             loadCertificates(
+                     mEapCaCertSpinner,
+                     androidKeystoreAliasLoader.getCaCertAliases(),
+-                    null /* noCertificateString */,
++                    mDoNotValidateEapServerString /* noCertificateString */,
+                     false /* showMultipleCerts */,
+                     true /* showUsePreinstalledCertOption */);
+             loadCertificates(
+@@ -1133,7 +1147,7 @@ public class WifiConfigController implements TextWatcher,
+             } else {
+                 String[] caCerts = enterpriseConfig.getCaCertificateAliases();
+                 if (caCerts == null) {
+-                    setSelection(mEapCaCertSpinner, mUnspecifiedCertString);
++                    setSelection(mEapCaCertSpinner, mDoNotValidateEapServerString);
+                 } else if (caCerts.length == 1) {
+                     setSelection(mEapCaCertSpinner, caCerts[0]);
+                 } else {
+@@ -1144,7 +1158,7 @@ public class WifiConfigController implements TextWatcher,
+                     loadCertificates(
+                             mEapCaCertSpinner,
+                             androidKeystoreAliasLoader.getCaCertAliases(),
+-                            null /* noCertificateString */,
++                            mDoNotValidateEapServerString /* noCertificateString */,
+                             true /* showMultipleCerts */,
+                             true /* showUsePreinstalledCertOption */);
+                     setSelection(mEapCaCertSpinner, mMultipleCertSetString);
+@@ -1277,7 +1291,8 @@ public class WifiConfigController implements TextWatcher,
+ 
+         if (mView.findViewById(R.id.l_ca_cert).getVisibility() != View.GONE) {
+             String eapCertSelection = (String) mEapCaCertSpinner.getSelectedItem();
+-            if (eapCertSelection.equals(mUnspecifiedCertString)) {
++            if (eapCertSelection.equals(mDoNotValidateEapServerString)
++                    || eapCertSelection.equals(mUnspecifiedCertString)) {
+                 // Domain suffix matching is not relevant if the user hasn't chosen a CA
+                 // certificate yet, or chooses not to validate the EAP server.
+                 setDomainInvisible();
+@@ -1534,8 +1549,7 @@ public class WifiConfigController implements TextWatcher,
+                     }).collect(Collectors.toList()));
+         }
+ 
+-        if (!TextUtils.isEmpty(noCertificateString)
+-                && mAccessPointSecurity != AccessPoint.SECURITY_EAP_SUITE_B) {
++        if (mAccessPointSecurity != AccessPoint.SECURITY_EAP_SUITE_B) {
+             certs.add(noCertificateString);
+         }
+ 
+diff --git a/src/com/android/settings/wifi/WifiConfigController2.java b/src/com/android/settings/wifi/WifiConfigController2.java
+index bff18ab63736a9ab914bc8674a5b0c50e089930f..1ce6451476eff74d3dd9fede147f92cc28f42e09 100644
+--- a/src/com/android/settings/wifi/WifiConfigController2.java
++++ b/src/com/android/settings/wifi/WifiConfigController2.java
+@@ -186,6 +186,7 @@ public class WifiConfigController2 implements TextWatcher,
+     private String mUseSystemCertsString;
+     private String mTrustOnFirstUse;
+     private String mDoNotProvideEapUserCertString;
++    private String mDoNotValidateEapServerString;
+     @VisibleForTesting String mInstallCertsString;
+ 
+     private Spinner mSecuritySpinner;
+@@ -331,6 +332,8 @@ public class WifiConfigController2 implements TextWatcher,
+         mTrustOnFirstUse = mContext.getString(R.string.wifi_trust_on_first_use);
+         mDoNotProvideEapUserCertString =
+             mContext.getString(R.string.wifi_do_not_provide_eap_user_cert);
++        mDoNotValidateEapServerString =
++            mContext.getString(R.string.wifi_do_not_validate_eap_server);
+         mInstallCertsString = mContext.getString(R.string.wifi_install_credentials);
+ 
+         if (Flags.androidVWifiApi() && mWifiEntrySecurity == WifiEntry.SECURITY_WEP) {
+@@ -639,10 +642,11 @@ public class WifiConfigController2 implements TextWatcher,
+                 // Disallow submit if the user has not selected a CA certificate for an EAP network
+                 // configuration.
+                 enabled = false;
+-            } else if (mEapDomainView != null
++            } else if (caCertSelection.equals(mUseSystemCertsString)
++                    && mEapDomainView != null
+                     && mView.findViewById(R.id.l_domain).getVisibility() != View.GONE
+                     && TextUtils.isEmpty(mEapDomainView.getText().toString())) {
+-                // Disallow submit if the user chooses to use a certificate for EAP server
++                // Disallow submit if the user chooses to use a system certificate for EAP server
+                 // validation, but does not provide a domain.
+                 enabled = false;
+             }
+@@ -661,6 +665,7 @@ public class WifiConfigController2 implements TextWatcher,
      }
-diff --git a/tests/robotests/src/com/android/settings/security/ContentProtectionTogglePreferenceControllerTest.java b/tests/robotests/src/com/android/settings/security/ContentProtectionTogglePreferenceControllerTest.java
-index 02428a2dd7efd0d15d9b545191016dd203ca8890..12e1630b5986b4d68a9a5e4856a06f7ba9f0a12c 100644
---- a/tests/robotests/src/com/android/settings/security/ContentProtectionTogglePreferenceControllerTest.java
-+++ b/tests/robotests/src/com/android/settings/security/ContentProtectionTogglePreferenceControllerTest.java
-@@ -25,20 +25,18 @@ import static com.google.common.truth.Truth.assertThat;
- import static org.mockito.ArgumentMatchers.any;
- import static org.mockito.Mockito.never;
- import static org.mockito.Mockito.verify;
--import static org.mockito.Mockito.mock;
- import static org.mockito.Mockito.when;
  
- import android.app.admin.DevicePolicyIdentifiers;
- import android.app.admin.DevicePolicyManager;
--import android.app.admin.PolicyEnforcementInfo;
- import android.app.admin.EnforcingAdmin;
-+import android.app.admin.PolicyEnforcementInfo;
- import android.app.admin.UnknownAuthority;
- import android.content.ComponentName;
- import android.content.Context;
- import android.os.UserHandle;
- import android.platform.test.flag.junit.SetFlagsRule;
- import android.provider.Settings;
--import java.util.List;
+     void showWarningMessagesIfAppropriate() {
++        mView.findViewById(R.id.no_ca_cert_warning).setVisibility(View.GONE);
+         mView.findViewById(R.id.no_user_cert_warning).setVisibility(View.GONE);
+         mView.findViewById(R.id.no_domain_warning).setVisibility(View.GONE);
+         mView.findViewById(R.id.ssid_too_long_warning).setVisibility(View.GONE);
+@@ -670,11 +675,18 @@ public class WifiConfigController2 implements TextWatcher,
+         }
+         if (mEapCaCertSpinner != null
+                 && mView.findViewById(R.id.l_ca_cert).getVisibility() != View.GONE) {
+-            if (mEapDomainView != null
++            String caCertSelection = (String) mEapCaCertSpinner.getSelectedItem();
++            if (caCertSelection.equals(mDoNotValidateEapServerString)) {
++                // Display warning if user chooses not to validate the EAP server with a
++                // user-supplied CA certificate in an EAP network configuration.
++                mView.findViewById(R.id.no_ca_cert_warning).setVisibility(View.VISIBLE);
++            } else if (caCertSelection.equals(mUseSystemCertsString)
++                    && mEapDomainView != null
+                     && mView.findViewById(R.id.l_domain).getVisibility() != View.GONE
+                     && TextUtils.isEmpty(mEapDomainView.getText().toString())) {
+-                // Display warning if user chooses to use a certificate without restricting the
+-                // server domain that these certificates can be used to validate.
++                // Display warning if user chooses to use pre-installed public CA certificates
++                // without restricting the server domain that these certificates can be used to
++                // validate.
+                 mView.findViewById(R.id.no_domain_warning).setVisibility(View.VISIBLE);
+             }
+         }
+@@ -834,7 +846,8 @@ public class WifiConfigController2 implements TextWatcher,
+                 config.enterpriseConfig.setCaCertificateAliases(null);
+                 config.enterpriseConfig.setCaPath(null);
+                 config.enterpriseConfig.setDomainSuffixMatch(mEapDomainView.getText().toString());
+-                if (caCert.equals(mUnspecifiedCertString)) {
++                if (caCert.equals(mUnspecifiedCertString)
++                        || caCert.equals(mDoNotValidateEapServerString)) {
+                     // ca_cert already set to null, so do nothing.
+                 } else if (mIsTrustOnFirstUseSupported && caCert.equals(mTrustOnFirstUse)) {
+                     config.enterpriseConfig.enableTrustOnFirstUse(true);
+@@ -869,7 +882,8 @@ public class WifiConfigController2 implements TextWatcher,
+                 }
  
- import androidx.annotation.Nullable;
- import androidx.preference.PreferenceScreen;
-@@ -61,6 +59,8 @@ import org.mockito.junit.MockitoRule;
- import org.robolectric.RobolectricTestRunner;
- import org.robolectric.annotation.Config;
+                 // Only set certificate option if there is a valid CA certificate.
+-                if (caCert.equals(mUnspecifiedCertString)) {
++                if (caCert.equals(mUnspecifiedCertString)
++                        || caCert.equals(mDoNotValidateEapServerString)) {
+                     config.enterpriseConfig.setOcsp(WifiEnterpriseConfig.OCSP_NONE);
+                     config.enterpriseConfig.setMinimumTlsVersion(WifiEnterpriseConfig.TLS_V1_0);
+                 } else {
+@@ -1200,7 +1214,7 @@ public class WifiConfigController2 implements TextWatcher,
+             loadCertificates(
+                     mEapCaCertSpinner,
+                     mAndroidKeystoreAliasLoader.getCaCertAliases(),
+-                    null /* noCertificateString */,
++                    mDoNotValidateEapServerString /* noCertificateString */,
+                     false /* showMultipleCerts */,
+                     true /* showUsePreinstalledCertOption */);
+             loadCertificates(
+@@ -1284,7 +1298,7 @@ public class WifiConfigController2 implements TextWatcher,
+                             && enterpriseConfig.isTrustOnFirstUseEnabled()) {
+                         setSelection(mEapCaCertSpinner, mTrustOnFirstUse);
+                     } else {
+-                        setSelection(mEapCaCertSpinner, mUnspecifiedCertString);
++                        setSelection(mEapCaCertSpinner, mDoNotValidateEapServerString);
+                     }
+                 } else if (caCerts.length == 1) {
+                     setSelection(mEapCaCertSpinner, caCerts[0]);
+@@ -1293,7 +1307,7 @@ public class WifiConfigController2 implements TextWatcher,
+                     loadCertificates(
+                             mEapCaCertSpinner,
+                             mAndroidKeystoreAliasLoader.getCaCertAliases(),
+-                            null /* noCertificateString */,
++                            mDoNotValidateEapServerString /* noCertificateString */,
+                             true /* showMultipleCerts */,
+                             true /* showUsePreinstalledCertOption */);
+                     setSelection(mEapCaCertSpinner, mMultipleCertSetString);
+@@ -1538,7 +1552,8 @@ public class WifiConfigController2 implements TextWatcher,
+             String eapCertSelection = (String) mEapCaCertSpinner.getSelectedItem();
+             if (eapCertSelection.equals(mUnspecifiedCertString)
+                     || (mIsTrustOnFirstUseSupported
+-                            && eapCertSelection.equals(mTrustOnFirstUse))) {
++                            && eapCertSelection.equals(mTrustOnFirstUse))
++                    || eapCertSelection.equals(mDoNotValidateEapServerString)) {
+                 setMinTlsVerInvisible();
+                 // Domain suffix matching is not relevant if the user hasn't chosen a CA
+                 // certificate yet, or chooses not to validate the EAP server.
+@@ -1824,8 +1839,7 @@ public class WifiConfigController2 implements TextWatcher,
+                     }).collect(Collectors.toList()));
+         }
  
-+import java.util.List;
-+
- @RunWith(RobolectricTestRunner.class)
- @Config(shadows = {ShadowUtils.class,
-                    ShadowUserManager.class,
-@@ -522,6 +522,32 @@ public class ContentProtectionTogglePreferenceControllerTest {
-         assertThat(getContentProtectionGlobalSetting()).isEqualTo(-1);
-     }
+-        if (!TextUtils.isEmpty(noCertificateString)
+-                && mWifiEntrySecurity != WifiEntry.SECURITY_EAP_SUITE_B) {
++        if (mWifiEntrySecurity != WifiEntry.SECURITY_EAP_SUITE_B) {
+             certs.add(noCertificateString);
+         }
  
-+    @Test
-+    public void onSwitchChanged_switchChecked_nonAdminUser_doesNotChangeSetting() {
-+        Settings.Global.putInt(
-+                mContext.getContentResolver(), KEY_CONTENT_PROTECTION_PREFERENCE, 0);
-+        mShadowUserManager.setIsAdminUser(false);
-+        int initialSetting = getContentProtectionGlobalSetting();
-+
-+        boolean result = mController.setChecked(true);
-+
-+        assertThat(result).isFalse();
-+        assertThat(getContentProtectionGlobalSetting()).isEqualTo(initialSetting);
-+    }
-+
-+    @Test
-+    public void onSwitchChanged_switchUnchecked_nonAdminUser_doesNotChangeSetting() {
-+        Settings.Global.putInt(
-+                mContext.getContentResolver(), KEY_CONTENT_PROTECTION_PREFERENCE, 1);
-+        mShadowUserManager.setIsAdminUser(false);
-+        int initialSetting = getContentProtectionGlobalSetting();
-+
-+        boolean result = mController.setChecked(false);
-+
-+        assertThat(result).isFalse();
-+        assertThat(getContentProtectionGlobalSetting()).isEqualTo(initialSetting);
-+    }
-+
-     private void setUpEnforcingAdmin() {
-         mShadowDevicePolicyManager.setPolicyEnforcementInfoForPolicy(
-                 DevicePolicyIdentifiers.CONTENT_PROTECTION_POLICY,

@@ -16128,37 +16128,6 @@ index 0000000000000000000000000000000000000000..b1f4b2ce0917eeb795f1229895d6e430
 +<resources>
 +    <item type="mipmap" name="ic_veliqen_gallery">@drawable/vq_hq_gallery</item>
 +</resources>
-diff --git a/app/src/main/res/values-az/strings.xml b/app/src/main/res/values-az/strings.xml
-index 214629e1fafd975654c228906a4c958918141a3f..dd0c2f5c3d3c852b7f666124588710f2e64d4604 100644
---- a/app/src/main/res/values-az/strings.xml
-+++ b/app/src/main/res/values-az/strings.xml
-@@ -91,9 +91,9 @@
-     <string name="set_wallpaper_label">Divar kağızı</string>
-     <string name="set_wallpaper">Divar kağızını ayarla</string>
-     <string name="set_wallpaper_dialog_title">Divar kağızını ayarla</string>
--    <string name="set_wallpaper_home_screen">Əsas ekran</string>
-+    <string name="set_wallpaper_home_screen">Ana ekran</string>
-     <string name="set_wallpaper_lock_screen">Kilid ekranı</string>
--    <string name="set_wallpaper_both">Əsas ekran və Kilid ekranı</string>
-+    <string name="set_wallpaper_both">Ana ekran və Kilid ekranı</string>
-     <string name="warning_bin_time_period">Fayllar, 30 gün sonra həmişəlik silinəcək.</string>
-     <string name="motion_photo_show_video">Videonu göstər</string>
-     <string name="motion_photo_show_photo">Fotonu göstər</string>
-diff --git a/app/src/main/res/values-in/strings.xml b/app/src/main/res/values-in/strings.xml
-index 485af3ac11580ec43d7fb287b1f056c842ce9259..179459c3389ad2ae65d8814da59dddea8bd23891 100644
---- a/app/src/main/res/values-in/strings.xml
-+++ b/app/src/main/res/values-in/strings.xml
-@@ -6,8 +6,10 @@
- <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-     <string name="app_name">Galeri</string>
-     <string name="app_permissions_toast">Izin tidak diberikan oleh pengguna</string>
-+    <string name="reels_title">Reels</string>
-     <string name="albums_title">Album</string>
-     <string name="categories_title">Kategori</string>
-+    <string name="library_title">Pustaka</string>
-     <string name="album_favorites">Favorit</string>
-     <string name="album_trash">Sampah</string>
-     <string name="album_reels">Reels</string>
 diff --git a/app/src/main/res/values-night/veliqen_gallery_colors.xml b/app/src/main/res/values-night/veliqen_gallery_colors.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..6edff92ca857b499d3db13b896e1bf54e303b257

@@ -1,0 +1,28 @@
+diff --git a/lmkd.cpp b/lmkd.cpp
+index 4bac215d9a177827752534e64cbee913aeba4b21..c4a4afe4211d88fe4d01a600769356e8d1fb5d35 100644
+--- a/lmkd.cpp
++++ b/lmkd.cpp
+@@ -3615,8 +3615,8 @@ static bool init_psi_monitors() {
+     bool use_new_strategy =
+         GET_LMK_PROPERTY(bool, "use_new_strategy", low_ram_device || !use_minfree_levels);
+     if (!use_new_strategy && memcg_version() != MemcgVersion::kV1) {
+-        ALOGE("Old kill strategy can only be used with v1 cgroup hierarchy");
+-        return false;
++        ALOGW("Old kill strategy requested but cgroup v1 is unavailable, promoting to new strategy");
++        use_new_strategy = true;
+     }
+     /* In default PSI mode override stall amounts using system properties */
+     if (use_new_strategy) {
+@@ -3822,7 +3822,11 @@ static int init(void) {
+         // resource devices during boot up.
+         if (!delay_monitors_until_boot || property_get_bool("sys.boot_completed", false)) {
+             if (!init_monitors()) {
+-                return -1;
++                // [GSI] legacy vendor kernels can have neither the in-kernel
++                // lowmemorykiller interface nor psi (4.20+). exiting here makes
++                // init restart us in a tight loop for the whole boot; stay up
++                // and answer the control socket instead, degraded but alive.
++                ALOGE("Failed to initialize PSI monitors, continuing without them");
+             }
+         }
+         /* let the others know it does support reporting kills */

@@ -21939,17 +21939,6 @@ index 0000000000000000000000000000000000000000..5e36191b004d053034450da79280b265
 +<resources>
 +    <item type="mipmap" name="ic_veliqen_clock">@drawable/vq_hq_clock</item>
 +</resources>
-diff --git a/res/values-az/cm_strings.xml b/res/values-az/cm_strings.xml
-index 027a5e02cc517057cb6441af6006a02c21568dc1..6eb3db5306d5a0655b48e8ec609bc6060081463d 100644
---- a/res/values-az/cm_strings.xml
-+++ b/res/values-az/cm_strings.xml
-@@ -62,5 +62,5 @@
-     <string name="screensaver_change_settings">Ayarlar</string>
-     <string name="screensaver_change_settings_summary">Saatın ekran qoruyucu ayarlarını açır</string>
-     <string name="screensaver_daydream_settings">Ekran qoruyucunu seç/fəallaşdır</string>
--    <string name="screensaver_daydream_settings_summary">Əsas ekran qoruyucu ayarlarını açır</string>
-+    <string name="screensaver_daydream_settings_summary">Ana ekran qoruyucu ayarlarını açır</string>
- </resources>
 diff --git a/res/values-b+sr+Latn/vq_widget_strings.xml b/res/values-b+sr+Latn/vq_widget_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..707944ed88988acf87b1c220562a5797e6fda694
@@ -21962,31 +21951,6 @@ index 0000000000000000000000000000000000000000..707944ed88988acf87b1c220562a5797
 +    <string name="vq_widget_digital_name">VELIQEN Digitalni sat</string>
 +    <string name="vq_widget_description">Sat</string>
 +</resources>
-diff --git a/res/values-ru/cities.xml b/res/values-ru/cities.xml
-index aea306f6a62852b13ddd8398670b5dacaefd12a8..5a100454e3c1e5574a699fa4b78e1296afbe3536 100644
---- a/res/values-ru/cities.xml
-+++ b/res/values-ru/cities.xml
-@@ -178,7 +178,7 @@
-   <string name="C166">Б<xliff:g id="SEPARATOR">=</xliff:g>Брюссель<xliff:g id="TIMEZONE">|Europe/Brussels</xliff:g></string>
-   <string name="C167">Б<xliff:g id="SEPARATOR">=</xliff:g>Бухарест<xliff:g id="TIMEZONE">|Europe/Bucharest</xliff:g></string>
-   <string name="C168">Б<xliff:g id="SEPARATOR">=</xliff:g>Будапешт<xliff:g id="TIMEZONE">|Europe/Budapest</xliff:g></string>
--  <string name="C169">К<xliff:g id="SEPARATOR">=</xliff:g>Кишинёв<xliff:g id="TIMEZONE">|Europe/Chisinau</xliff:g></string>
-+  <string name="C169">C<xliff:g id="separator">=</xliff:g>Кишинев<xliff:g id="timezone">|Europe/Chisinau</xliff:g></string>
-   <string name="C170">К<xliff:g id="SEPARATOR">=</xliff:g>Копенгаген<xliff:g id="TIMEZONE">|Europe/Copenhagen</xliff:g></string>
-   <string name="C171">Д<xliff:g id="SEPARATOR">=</xliff:g>Дублин<xliff:g id="TIMEZONE">|Europe/Dublin</xliff:g></string>
-   <string name="C172">Г<xliff:g id="SEPARATOR">=</xliff:g>Гибралтар<xliff:g id="TIMEZONE">|Europe/Gibraltar</xliff:g></string>
-diff --git a/res/values-ru/strings.xml b/res/values-ru/strings.xml
-index b155b144c0c83cf812d692f6be166b766ac83353..4bdeffcd9d385b3b76381f5abf9a5dd2f1774c75 100644
---- a/res/values-ru/strings.xml
-+++ b/res/values-ru/strings.xml
-@@ -252,6 +252,7 @@
-     <string name="timer_reset_all">Сбросить все</string>
-     <string name="hours_minutes_seconds"><xliff:g id="HOURS">%1$d</xliff:g>:<xliff:g id="MINUTES">%2$02d</xliff:g>:<xliff:g id="SECONDS">%3$02d</xliff:g></string>
-     <string name="minutes_seconds"><xliff:g id="MINUTES">%1$d</xliff:g>:<xliff:g id="SECONDS">%2$02d</xliff:g></string>
-+    <string name="seconds"><xliff:g id="seconds" example="44">%d</xliff:g></string>
-     <string-array name="sw_share_strings" translatable="true">
-         <item>Да вы просто Шумахер!</item>
-         <item>Вы славно потрудились!</item>
 diff --git a/res/values-ru/vq_widget_strings.xml b/res/values-ru/vq_widget_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..4f6ae43e8d623cc744bdf3630ef554375742b888

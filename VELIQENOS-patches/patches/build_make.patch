@@ -1,3 +1,17 @@
+diff --git a/core/config.mk b/core/config.mk
+index b7f07af034b39d1b7a22510038526ac5057a0919..e0ff65ca28b5229ff9d5b95a5a05832a4f845722 100644
+--- a/core/config.mk
++++ b/core/config.mk
+@@ -915,6 +915,9 @@ BOARD_SEPOLICY_VERS := $(PLATFORM_SEPOLICY_VERSION)
+ 
+ # A list of SEPolicy versions, besides PLATFORM_SEPOLICY_VERSION, that the framework supports.
+ PLATFORM_SEPOLICY_COMPAT_VERSIONS := \
++    28.0 \
++    29.0 \
++    30.0 \
+     31.0 \
+     32.0 \
+     33.0 \
 diff --git a/core/package_internal.mk b/core/package_internal.mk
 index 7e613b50410c80ed810fc0d7a69481079fcf037b..ec7150e67b2c4d4b8aef62aa10a09813cbc3e6f7 100644
 --- a/core/package_internal.mk
@@ -48,6 +62,41 @@ index 67ab7a74338804a798d1e388bf73a4dd12ce255a..8d36102bd542a64a762fd65fc0f12607
 -    device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml
 +    $(if $(filter treble_arm64_bvN treble_arm64_bgN treble_arm64_bmN treble_arm64_bmN_mobi,$(TARGET_PRODUCT)),,device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml)
  endif
+diff --git a/target/product/base_system.mk b/target/product/base_system.mk
+index 88aed43f03cddea1295bfd58b7db6fff8be2195b..b84747b07404eb36968b7bad1c3d1cda6e44fa23 100644
+--- a/target/product/base_system.mk
++++ b/target/product/base_system.mk
+@@ -219,7 +219,6 @@ PRODUCT_PACKAGES += \
+     libvintf_jni \
+     libvulkan \
+     libwilhelm \
+-    llkd \
+     llndk_libs \
+     lmkd \
+     LocalTransport \
+diff --git a/target/product/generic/Android.bp b/target/product/generic/Android.bp
+index b2ee0fe7366cc0d399aeded31ac0d3ba184c5d1b..06de0218c5074351e1cf81aa78bef36b4039a828 100644
+--- a/target/product/generic/Android.bp
++++ b/target/product/generic/Android.bp
+@@ -1175,6 +1175,7 @@ system_image_defaults {
+ android_system_image {
+     name: "aosp_shared_system_image",
+     defaults: ["system_image_defaults"],
++    enabled: false,
+     dirs: android_rootdirs,
+     symlinks: android_symlinks,
+     type: "erofs",
+diff --git a/target/product/gsi/gsi_skip_mount.cfg b/target/product/gsi/gsi_skip_mount.cfg
+index 28f4349666681413e6f9f1e5f4624c03b5b0e693..612c3bc81479e1b6400a458af07acb7da9cb5dbd 100644
+--- a/target/product/gsi/gsi_skip_mount.cfg
++++ b/target/product/gsi/gsi_skip_mount.cfg
+@@ -7,3 +7,6 @@
+ /product/*
+ /system_ext/*
+ /system/*
++# Skip OPlus "my_manifest" mountpoints.
++/mnt/vendor/my_manifest
++/my_manifest
 diff --git a/target/product/gsi/init.vndk-nodef.rc b/target/product/gsi/init.vndk-nodef.rc
 index 1b141a05e70f42ec2975e41af8a3ea98115eabc6..fd1308edd30e555064e69b981d515f2d512ca90a 100644
 --- a/target/product/gsi/init.vndk-nodef.rc

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Repositories VELIQEN OS uses that are not in the LineageOS manifest or in local_manifests.
+     Copy to .repo/local_manifests/ and run repo sync. -->
+<manifest>
+  <remote name="veliqen_extra_github" fetch="https://github.com/" />
+  <!-- TrebleDroid app; VELIQEN changes are in patches/treble_app.patch -->
+  <project path="treble_app" name="TrebleDroid/treble_app" remote="veliqen_extra_github" revision="96acf04e74d42a08cc841688686ad3c5d8bd5790" upstream="master" />
+  <!-- MindTheGapps, unchanged; needed by treble_arm64_bmN / bmN_mobi -->
+  <project path="vendor/gapps" name="MindTheGapps/vendor_gapps" remote="veliqen_extra_github" revision="822ff6a805533792ae43a9c3f2a159222da22a6f" upstream="cinnamonbun" clone-depth="1" />
+  <!-- AOSP VNDK v30 prebuilts, unchanged -->
+  <project path="prebuilts/vndk/v30" name="platform/prebuilts/vndk/v30" remote="aosp" revision="5f9884aa352825291757dfd6694b874ad8c1805e" clone-depth="1" />
+</manifest>
