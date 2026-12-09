@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1796849880,
+    "type": "unofficial",
+    "version": "26-12-09B",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-09B-microg-marvel-ota.zip",
+        "sha256": "1fc55a80fbd8e4c4de31a7e5f598cf2ffed1ef8431f60796f750434f7381c6df",
+        "size": 1807832843,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-09B-marvel/VELIQEN-26-12-09B-microg-marvel-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3136:68881,payload.bin:3136:1807826477,payload_properties.txt:1807829671:155,apex_info.pb:1558:1357,care_map.pb:2962:127,metadata:69:686,metadata.pb:823:687"
+      }
+    ]
+  }
+]
