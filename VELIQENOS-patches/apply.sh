@@ -15,13 +15,12 @@
 #  4) checks signing keys (not included)
 T=${1:?usage: $0 /path/to/lineage-24.0/tree}
 D=$(cd "$(dirname "$0")" && pwd)
-REL=patches-2026-12-09
 
 missing=0
 for f in extra-files.tar patches/packages_apps_Launcher3.patch; do
   if [ ! -s "$D/$f" ]; then
-    echo "!! $f is missing (over GitHub's 100 MB limit, it is in release $REL):"
-    echo "   gh release download $REL -R eyzner/VELIQEN-OS -p $(basename "$f") -D \"$D/$(dirname "$f")\""
+    echo "!! $f is missing (over GitHub's 100 MB limit, it is not in this repository)."
+    echo "   Put it at: $D/$f"
     missing=1
   fi
 done
