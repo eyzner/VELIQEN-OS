@@ -1,17 +1,17 @@
 [
   {
-    "datetime": 1796849880,
+    "datetime": 1797077245,
     "type": "unofficial",
-    "version": "26-12-09B",
+    "version": "26-12-12",
     "files": [
       {
-        "filename": "VELIQEN-26-12-09B-microg-KINGKONG_POWER_5-from-26-12-09-ota.zip",
-        "sha256": "3bd0f3a2a8d56c5ebe0368595a63e554a9eeff982e9543be3506a25d4f650dde",
-        "size": 20670165,
-        "url": "https://raw.githubusercontent.com/eyzner/VELIQEN-OS/veliqen-ota/26-12-09B/VELIQEN-26-12-09B-microg-KINGKONG_POWER_5-from-26-12-09-ota.zip",
+        "filename": "VELIQEN-26-12-12-microg-KINGKONG_POWER_5-from-26-12-09-ota.zip",
+        "sha256": "8357cc18ab0390d9571f0906229e960200b3c55e763eecd73260e6c1d48282fb",
+        "size": 45180977,
+        "url": "https://raw.githubusercontent.com/eyzner/VELIQEN-OS/veliqen-ota/26-12-12/VELIQEN-26-12-12-microg-KINGKONG_POWER_5-from-26-12-09-ota.zip",
         "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "ota_property_files": "payload_metadata.bin:3650:114888,payload.bin:3650:20663286,payload_properties.txt:20666994:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+        "ota_property_files": "payload_metadata.bin:3650:205529,payload.bin:3650:45174098,payload_properties.txt:45177806:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
       }
     ]
   }
