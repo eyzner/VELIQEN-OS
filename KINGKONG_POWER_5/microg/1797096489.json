@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1797156557,
+    "type": "unofficial",
+    "version": "26-12-13",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-13-microg-KINGKONG_POWER_5-from-26-12-12C-ota.zip",
+        "sha256": "0dffc44da6ba23649a2eb8a6053e2c1d12dfdbb03f73eddc36c0e8cbe6d3f46b",
+        "size": 39466413,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-13/VELIQEN-26-12-13-microg-KINGKONG_POWER_5-from-26-12-12C-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3650:162859,payload.bin:3650:39459534,payload_properties.txt:39463242:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+      }
+    ]
+  }
+]
