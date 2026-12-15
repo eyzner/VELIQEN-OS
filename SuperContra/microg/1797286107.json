@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1797355592,
+    "type": "unofficial",
+    "version": "26-12-15",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-15-microg-SuperContra-from-26-12-14-ota.zip",
+        "sha256": "74098e0bb687100318d849662561f623f1cf312f8682e1413861e5cc01a796d8",
+        "size": 26636073,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-15/VELIQEN-26-12-15-microg-SuperContra-from-26-12-14-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3650:127752,payload.bin:3650:26629194,payload_properties.txt:26632902:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+      }
+    ]
+  }
+]
