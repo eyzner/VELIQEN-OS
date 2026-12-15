@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1797355592,
+    "type": "unofficial",
+    "version": "26-12-15",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-15-microg-A50-from-26-12-14-ota.zip",
+        "sha256": "d87a3f6b75b8cadef1d0741d2393cd43dfec0be20db8bd23c05b58332d335e97",
+        "size": 26636063,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-15/VELIQEN-26-12-15-microg-A50-from-26-12-14-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3650:127742,payload.bin:3650:26629184,payload_properties.txt:26632892:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+      }
+    ]
+  }
+]
