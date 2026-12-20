@@ -1,9 +1,50 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 4c3e6dd36983342bafac22a50ee1710a5beec4d5..a175ef0c8d35236164ac255702262529fe0f3ad3 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -2,13 +2,19 @@ apply plugin: 'com.android.application'
+ 
+ apply plugin: 'kotlin-android'
+ 
++// seconds since epoch: strictly increasing so sideloaded test builds always
++// count as an update over the shipped system app
++def buildVersionCode = (int) (System.currentTimeMillis().intdiv(1000))
++
+ android {
+     compileSdkVersion 33
+     defaultConfig {
+         applicationId "me.phh.treble.app"
+         minSdkVersion 27
+         targetSdkVersion 33
+-        versionCode 1
++        // seconds since epoch: strictly increasing so sideloaded test builds
++        // always count as an update over the shipped system app
++        versionCode buildVersionCode
+         versionName "1.0"
+         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+     }
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 25d3277a20188d3c6149d46b74b5e62e9a1962fb..2679f2c4007b130b5910aa2077d3189071d38f8b 100644
+index 25d3277a20188d3c6149d46b74b5e62e9a1962fb..5999b5040dbfb896f79dc1d9ea6bddaecd33efd1 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -15,6 +15,8 @@
+@@ -6,15 +6,20 @@
+     android:sharedUserId="android.uid.system">
  
+ 
+-    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" />
+-    <uses-permission android:name="android.permission.DIAGNOSTIC" />
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
++    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
++    <uses-permission android:name="android.permission.DIAGNOSTIC" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+     <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
++    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" />
++    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+-
++    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
      <uses-permission android:name="android.permission.VIBRATE" />
  
 +    <uses-permission android:name="com.android.settings.permission.OPEN_VELIQEN_TREBLE_MENU"/>
@@ -11,7 +52,16 @@ index 25d3277a20188d3c6149d46b74b5e62e9a1962fb..2679f2c4007b130b5910aa2077d31890
      <application
          android:allowBackup="true"
          android:icon="@drawable/ic_settings"
-@@ -93,9 +95,9 @@
+@@ -28,7 +33,7 @@
+         <uses-library android:name="vendor.qti.hardware.radio.am.V1_0" android:required="false"/>
+         <uses-library android:name="vendor.qti.qcril.am.V1_0" android:required="false"/>
+ 
+-        <service android:name=".EntryService" />
++        <service android:name=".EntryService" android:foregroundServiceType="connectedDevice" />
+         <service android:name=".NubiaAutoFanControlService" />
+ 
+         <service
+@@ -93,9 +98,9 @@
                  <category android:name="android.intent.category.DEFAULT"/>
              </intent-filter>
              <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.homepage"/>
@@ -24,7 +74,20 @@ index 25d3277a20188d3c6149d46b74b5e62e9a1962fb..2679f2c4007b130b5910aa2077d31890
              <meta-data android:name="com.android.settings.order" android:value="-190"/>
          </activity-alias>
  
-@@ -136,6 +138,7 @@
+@@ -122,12 +127,6 @@
+             </intent-filter>
+         </activity>
+ 
+-        <service
+-            android:name=".REPL"
+-            android:exported="true"
+-            android:permission="android.permission.INTERACT_ACROSS_USERS"
+-            />
+-
+         <activity
+             android:name=".DesktopInput"
+             android:launchMode="singleTask"
+@@ -136,6 +135,7 @@
  
          <activity android:name=".DebugSensors" />
  
@@ -55,6 +118,69 @@ index c7875060ff818f18603788a7c014ed2a5463e91c..86408f2c016589670bd341cb61ecd586
 -            pref.summary = "By ${it.implementor}"
 +            pref.summary = getString(R.string.vq_treble_s_115dd3172a1d497d, it.implementor)
              preferenceScreen.addPreference(pref)
+         }
+     }
+diff --git a/app/src/main/java/me/phh/treble/app/EntryService.kt b/app/src/main/java/me/phh/treble/app/EntryService.kt
+index f6c501b53bdfbaf67f3836041bf1b6a6b53faf6d..5546482ce4a1a3b92ed6d01a1b788973932f9212 100644
+--- a/app/src/main/java/me/phh/treble/app/EntryService.kt
++++ b/app/src/main/java/me/phh/treble/app/EntryService.kt
+@@ -1,5 +1,8 @@
+ package me.phh.treble.app
+ 
++import android.app.Notification
++import android.app.NotificationChannel
++import android.app.NotificationManager
+ import android.app.Service
+ import android.content.BroadcastReceiver
+ import android.content.Context
+@@ -20,6 +23,8 @@ import kotlin.concurrent.thread
+ class EntryService: Service() {
+     companion object {
+         var service: EntryService? = null
++        private const val CHANNEL_ID = "phh_treble_entry"
++        private const val NOTIF_ID = 1
+     }
+     override fun onBind(intent: Intent): IBinder? {
+         return null
+@@ -33,8 +38,31 @@ class EntryService: Service() {
+         }
+     }
+ 
++    // run as a freezer-exempt foreground service so that device-specific
++    // sensor listeners (e.g. motorola chop-chop flashlight, handwave/pocket
++    // doze) keep firing while the screen is off and the app is backgrounded.
++    // without this the android app freezer suspends the whole process and the
++    // gestures stop working until the user opens treble settings again.
++    private fun startForegroundNotif() {
++        val nm = getSystemService(NotificationManager::class.java)
++        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
++            nm.createNotificationChannel(NotificationChannel(
++                CHANNEL_ID,
++                getString(R.string.app_name),
++                NotificationManager.IMPORTANCE_LOW
++            ))
++        }
++        val notif = Notification.Builder(this, CHANNEL_ID)
++            .setContentTitle(getString(R.string.app_name))
++            .setSmallIcon(R.drawable.ic_settings)
++            .setOngoing(true)
++            .build()
++        startForeground(NOTIF_ID, notif)
++    }
++
+     override fun onCreate() {
+         service = this
++        startForegroundNotif()
+ 
+         thread {
+             tryC { Tools.startup(this) }
+@@ -88,7 +116,7 @@ class Starter: BroadcastReceiver() {
+             Intent.ACTION_BOOT_COMPLETED,
+             Intent.ACTION_MY_PACKAGE_REPLACED,
+             Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
+-                context.startServiceAsUser(Intent(context, EntryService::class.java), UserHandle.SYSTEM)
++                context.startForegroundServiceAsUser(Intent(context, EntryService::class.java), UserHandle.SYSTEM)
+             }
          }
      }
 diff --git a/app/src/main/java/me/phh/treble/app/Ims.kt b/app/src/main/java/me/phh/treble/app/Ims.kt
@@ -511,6 +637,17 @@ index 0000000000000000000000000000000000000000..0c6c7b5dc68b63e32b79c737cdb6ff41
 +        VqImsProvider.restore(context)
 +    }
 +}
+diff --git a/app/src/main/java/me/phh/treble/app/Misc.kt b/app/src/main/java/me/phh/treble/app/Misc.kt
+index 6ae24497f1d9dc68996eb901215749b633ad7e60..079d732f826f646846a60fe238653cfa64d7eeb3 100644
+--- a/app/src/main/java/me/phh/treble/app/Misc.kt
++++ b/app/src/main/java/me/phh/treble/app/Misc.kt
+@@ -374,5 +374,6 @@ object Misc: EntryStartup {
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.noHwcomposer)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.storageFUSE)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.dt2w)
++        spListener.onSharedPreferenceChanged(sp, MiscSettings.aod)
+     }
+ }
 diff --git a/app/src/main/java/me/phh/treble/app/MiscSettings.kt b/app/src/main/java/me/phh/treble/app/MiscSettings.kt
 index 030494bc8f266d8e32de0f0b88f6f991af5b06ef..607a204ac18313b1eb273eabf666fb70eb26f63d 100644
 --- a/app/src/main/java/me/phh/treble/app/MiscSettings.kt
@@ -524,6 +661,277 @@ index 030494bc8f266d8e32de0f0b88f6f991af5b06ef..607a204ac18313b1eb273eabf666fb70
              val fps = it.refreshRate
              val w = it.physicalWidth
              val h = it.physicalHeight
+diff --git a/app/src/main/java/me/phh/treble/app/REPL.kt b/app/src/main/java/me/phh/treble/app/REPL.kt
+deleted file mode 100644
+index a97a55f980493b74a101b44681b3ba5b96dd2276..0000000000000000000000000000000000000000
+--- a/app/src/main/java/me/phh/treble/app/REPL.kt
++++ /dev/null
+@@ -1,188 +0,0 @@
+-package me.phh.treble.app
+-
+-import android.annotation.SuppressLint
+-import android.app.Service
+-import android.content.Intent
+-import android.os.IBinder
+-import android.util.Log
+-import java.lang.reflect.Method
+-import java.lang.reflect.Modifier
+-import java.net.InetAddress
+-import java.net.ServerSocket
+-import java.util.*
+-import kotlin.collections.HashSet
+-import kotlin.concurrent.thread
+-
+-class REPL : Service() {
+-    override fun onBind(intent: Intent?): IBinder? {
+-        return null
+-    }
+-
+-    fun getAllMethods(c: Class<*>?): List<Method> {
+-        val allMethods = HashSet<Method>()
+-        var cl = c
+-
+-        while(cl != null && cl != Object::class.java) {
+-            allMethods.addAll(cl.declaredMethods)
+-            cl = cl.superclass as Class<*>
+-        }
+-        return allMethods.toList()
+-    }
+-
+-    @SuppressLint("UseValueOf")
+-    override fun onCreate() {
+-        super.onCreate()
+-
+-        thread {
+-            val serverSocket = ServerSocket(8800, 1, InetAddress.getByName("localhost"))
+-
+-            while(true) {
+-                val socket = serverSocket.accept()
+-
+-                val input = socket.getInputStream().bufferedReader()
+-                val output = socket.getOutputStream().bufferedWriter()
+-
+-                val stack = Stack<Any?>()
+-
+-                while (true) {
+-                    output.write("> ")
+-                    output.flush()
+-                    val str = (input.readLine() ?: break).split(" ")
+-
+-                    Log.d("PHH-REPL", "Parsing ${str.joinToString(";")}")
+-
+-                    output.write("\r\n")
+-                    output.write("\r\n")
+-
+-                    for (word in str) {
+-                        try {
+-                            if (word == ".") {
+-                                val o = stack.last()
+-                                if (o == null) {
+-                                    output.write("(null)")
+-                                    continue
+-                                }
+-                                output.write("${(o as Object).getClass().canonicalName}: ${o.toString()}\r\n")
+-                                val arrayLength = try {
+-                                    java.lang.reflect.Array.getLength(o)
+-                                } catch (t: Throwable) {
+-                                    -1
+-                                }
+-                                if (arrayLength >= 0) {
+-                                    output.write("[$arrayLength]")
+-                                    for (i in 0 until arrayLength) {
+-                                        output.write(" [$i] => ${java.lang.reflect.Array.get(o, i)}\r\n")
+-                                    }
+-                                }
+-                            } else if (word == "+") {
+-                                val o = stack.last()
+-                                stack.push(o)
+-                            } else if (word == "context") {
+-                                stack.push(this as Object)
+-                            } else if (word.startsWith("\"")) {
+-                                stack.push(word.substring(1, word.length) as Object)
+-                            } else if (word.startsWith((":"))) {
+-                                val className = word.substring(1, word.length )
+-                                stack.push(Class.forName(className) as Object)
+-                            } else if(word.startsWith(".new.")) {
+-                                val o = stack.pop()
+-                                val args = word.split(".")
+-                                val ctorI = Integer.parseInt(args[2])
+-
+-                                val ctor = (o as Class<*>).declaredConstructors[ctorI]
+-                                val params = (0 until ctor.parameterCount).map { stack.pop() }.toTypedArray()
+-                                stack.push(ctor.newInstance( *params ))
+-                            } else if (word.startsWith(".")) {
+-                                val args = word.split(".")
+-                                val methodName = args[1]
+-                                val o = stack.pop()
+-                                val obj = if(o is Class<*>) o else (o as Object).getClass()
+-
+-                                val methods = getAllMethods(obj).filter { it.name == methodName }
+-
+-                                val method = if(methods.size == 1) methods[0] else if(args.size>=3) methods[args[2].toInt()] else null
+-
+-                                if (method != null) {
+-                                    val m = method
+-                                    if ((m.modifiers and Modifier.STATIC) != 0) {
+-                                        val params = (0 until m.parameterCount).map { stack.pop() }.toTypedArray()
+-                                        stack.push(m.invoke(null, *params) as Object?)
+-                                    } else {
+-                                        val params = (0 until m.parameterCount).map { stack.pop() }.toTypedArray()
+-                                        stack.push(m.invoke(o, *params) as Object?)
+-                                    }
+-                                } else {
+-                                    stack.push(o)
+-                                    output.write("Couldn't find one matching function $methodName")
+-                                    output.write("\r\n")
+-                                    for (m in methods) {
+-                                        output.write("A:")
+-                                        output.write("\r\n")
+-                                        for (p in m.parameters) {
+-                                            output.write("- ${p.type.canonicalName} ${p.name}")
+-                                            output.write("\r\n")
+-                                        }
+-                                    }
+-                                }
+-                            } else if(word == "list") {
+-                                val o = stack.last()
+-                                val obj = if (o is Class<*>) o else (o as Object).getClass()
+-                                var methods = getAllMethods(obj).sortedBy { it.name }
+-                                if (o is Class<*>) {
+-                                    methods = methods.filter { (it.modifiers and Modifier.STATIC) != 0 }
+-                                }
+-                                output.write("Got methods:\r\n")
+-                                for (m in methods) {
+-                                    val params = m.parameters.map { i -> "${i.type} ${i.name}" }.joinToString(", ")
+-                                    output.write("- ${m.name}($params) => ${m.returnType.name} \r\n")
+-                                }
+-
+-                                if (o is Class<*>) {
+-                                    val constructors = o.declaredConstructors
+-                                    output.write("Got constructors:\r\n")
+-                                    for (c in constructors) {
+-                                        val params = c.parameters.map { i -> "${i.type} ${i.name}" }.joinToString(", ")
+-                                        output.write("- ($params) \r\n")
+-                                    }
+-                                }
+-                            } else if(word.matches(Regex("^[0-9]+$"))) {
+-                                val v = Integer(Integer.parseInt(word))
+-                                stack.push(v as Object)
+-                            } else if(word.matches(Regex("^\\[[0-9]+$"))) {
+-                                stack.push(
+-                                        java.lang.reflect.Array.get(
+-                                                stack.pop(),
+-                                                word.substring(1, word.length).toInt()
+-                                        ))
+-                            } else if(word == "exchange" || word == "X") {
+-                                val a = stack.pop()
+-                                val b = stack.pop()
+-                                stack.push(a)
+-                                stack.push(b)
+-                            } else if(word == "drop" || word == "D") {
+-                                stack.pop()
+-                            } else if(word == "show") {
+-                                output.write("Content of the stack:\r\n")
+-                                for(i in stack) {
+-                                    if(i == null) {
+-                                        output.write("- (null)\r\n")
+-                                    } else {
+-                                        output.write("- ${(i as Object).getClass().canonicalName} $i\r\n")
+-                                    }
+-                                }
+-                            } else if(word == "null") {
+-                                stack.push(null)
+-                            }
+-                        } catch (t: Throwable) {
+-                            Log.d("PHH-REPL", "REPL crashed", t)
+-                            output.write("!!! $t\r\n")
+-                        }
+-                    }
+-                    output.newLine()
+-                    output.flush()
+-                }
+-
+-            }
+-        }
+-    }
+-}
+\ No newline at end of file
+diff --git a/app/src/main/java/me/phh/treble/app/Samsung.kt b/app/src/main/java/me/phh/treble/app/Samsung.kt
+index 9456e30dde185e911625d49853df8ae3c3fd7484..d4d811867b1287325144e1ab7c9e0cad0320db03 100644
+--- a/app/src/main/java/me/phh/treble/app/Samsung.kt
++++ b/app/src/main/java/me/phh/treble/app/Samsung.kt
+@@ -80,6 +80,18 @@ class Samsung: EntryStartup {
+                 val value = sp.getBoolean(key, false)
+                 SystemProperties.set("persist.sys.phh.samsung.camera_ids", value.toString())
+             }
++            SamsungSettings.remosaic -> {
++                val value = sp.getBoolean(key, false)
++                SystemProperties.set("persist.sys.phh.samsung.remosaic", value.toString())
++            }
++            SamsungSettings.video60 -> {
++                val value = sp.getBoolean(key, false)
++                SystemProperties.set("persist.sys.phh.samsung.video60", value.toString())
++            }
++            SamsungSettings.video60GrapheneOS -> {
++                val value = sp.getBoolean(key, false)
++                SystemProperties.set("persist.sys.phh.samsung.video60_grapheneos", value.toString())
++            }
+             SamsungSettings.alternateAudioPolicy -> {
+                 val b = sp.getBoolean(key, false)
+                 val value = if(b) "1" else "0"
+@@ -129,6 +141,30 @@ class Samsung: EntryStartup {
+ 
+         sp.registerOnSharedPreferenceChangeListener(spListener)
+ 
++        val fpDevice = Tools.vendorFpLow.split("/").getOrNull(2)?.substringBefore(":")
++        if (Tools.vendorFpLow.startsWith("samsung/") && fpDevice == "a14" && !sp.getBoolean(a14DefaultsApplied, false)) {
++            sp.edit()
++                .putBoolean(SamsungSettings.doubleTapToWake, true)
++                .putBoolean(SamsungSettings.remosaic, true)
++                .putBoolean(SamsungSettings.video60, true)
++                .putBoolean(SamsungSettings.video60GrapheneOS, true)
++                .putBoolean(SamsungSettings.cameraIds, true)
++                .putBoolean(SamsungSettings.disableBackMic, true)
++                .putString(SamsungSettings.flashStrength, "5")
++                .putBoolean(MiscSettings.linearBrightness, true)
++                .putBoolean(MiscSettings.disableSaeUpgrade, true)
++                .putBoolean(MiscSettings.patchSmsc, false)
++                .putBoolean(MiscSettings.disableSfGlBackpressure, true)
++                .putBoolean(MiscSettings.disableSfHwcBackpressure, true)
++                .putBoolean(MiscSettings.sfDisableBackpressure, true)
++                .putBoolean(MiscSettings.sfLatchUnsignaled, true)
++                .putBoolean(MiscSettings.sfAutoLatchUnsignaled, true)
++                .putBoolean(MiscSettings.headsetDevinput, true)
++                .putString(MiscSettings.escoTransportUnitSize, "16")
++                .putBoolean(a14DefaultsApplied, true)
++                .commit()
++        }
++
+         //Refresh parameters on boot
+         spListener.onSharedPreferenceChanged(sp, SamsungSettings.highBrightess)
+         spListener.onSharedPreferenceChanged(sp, SamsungSettings.gloveMode)
+@@ -152,6 +188,7 @@ class Samsung: EntryStartup {
+     }
+ 
+     companion object: EntryStartup {
++        val a14DefaultsApplied = "key_samsung_a14_defaults_applied"
+         val tspBase = "/sys/devices/virtual/sec/tsp"
+         fun tsCmd(cmd: String): String {
+             File("${tspBase}/cmd").writeText(cmd+"\n")
+diff --git a/app/src/main/java/me/phh/treble/app/SamsungSettings.kt b/app/src/main/java/me/phh/treble/app/SamsungSettings.kt
+index f5e0cc910c5d747b5906562a1f884cae2eaa135d..6cc2b01f118fccd8bea6a79210f8405eadd04a75 100644
+--- a/app/src/main/java/me/phh/treble/app/SamsungSettings.kt
++++ b/app/src/main/java/me/phh/treble/app/SamsungSettings.kt
+@@ -11,6 +11,9 @@ object SamsungSettings : Settings {
+     val brokenFingerprint = "key_samsung_broken_fingerprint"
+     val backlightMultiplier = "key_samsung_backlight_multiplier"
+     val cameraIds = "key_samsung_camera_ids"
++    val remosaic = "key_samsung_remosaic"
++    val video60 = "key_samsung_video60"
++    val video60GrapheneOS = "key_samsung_video60_grapheneos"
+     val alternateAudioPolicy = "key_samsung_alternate_audio_policy"
+     val fodSingleClick = "key_samsung_fod_single_click"
+     val flashStrength = "key_samsung_flash_strength"
 diff --git a/app/src/main/java/me/phh/treble/app/Settings.kt b/app/src/main/java/me/phh/treble/app/Settings.kt
 index 86223c673d3fa37a460fde59ecc7cb647d865803..17dbb20f8e86211a2edde355c81bcdf18d913d3d 100644
 --- a/app/src/main/java/me/phh/treble/app/Settings.kt
@@ -1964,6 +2372,30 @@ index 0000000000000000000000000000000000000000..b5ac8e79573e7570bcabb8029822cd2d
 +        }
 +    }
 +}
+diff --git a/app/src/main/res/drawable-night/ic_settings.xml b/app/src/main/res/drawable-night/ic_settings.xml
+index c00e7b1ed4eb20bbdfcdcc86280a6a9890aa1bf0..3c56ed7032cf94762846cbe5094e1600ac9f9af1 100644
+--- a/app/src/main/res/drawable-night/ic_settings.xml
++++ b/app/src/main/res/drawable-night/ic_settings.xml
+@@ -5,6 +5,6 @@
+         android:viewportHeight="24.0"
+         android:tint="?attr/colorControlNormal">
+     <path
+-        android:fillColor="@android:color/black"
++        android:fillColor="@android:color/white"
+         android:pathData="M10.82 12.49c.02-.16.04-.32.04-.49 0-.17-.02-.33-.04-.49l1.08-.82c.1-.07.12-.21.06-.32l-1.03-1.73c-.06-.11-.2-.15-.31-.11l-1.28.5c-.27-.2-.56-.36-.87-.49l-.2-1.33c0-.12-.11-.21-.24-.21H5.98c-.13 0-.24.09-.26.21l-.2 1.32c-.31.12-.6.3-.87.49l-1.28-.5c-.12-.05-.25 0-.31.11l-1.03 1.73c-.06.12-.03.25.07.33l1.08.82c-.02.16-.03.33-.03.49 0 .17.02.33.04.49l-1.09.83c-.1.07-.12.21-.06.32l1.03 1.73c.06.11.2.15.31.11l1.28-.5c.27.2.56.36.87.49l.2 1.32c.01.12.12.21.25.21h2.06c.13 0 .24-.09.25-.21l.2-1.32c.31-.12.6-.3.87-.49l1.28.5c.12.05.25 0 .31-.11l1.03-1.73c.06-.11.04-.24-.06-.32l-1.1-.83zM7 13.75c-.99 0-1.8-.78-1.8-1.75s.81-1.75 1.8-1.75 1.8.78 1.8 1.75S8 13.75 7 13.75zM18 1.01L8 1c-1.1 0-2 .9-2 2v3h2V5h10v14H8v-1H6v3c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99z"/>
+ </vector>
+diff --git a/app/src/main/res/drawable/ic_settings.xml b/app/src/main/res/drawable/ic_settings.xml
+index 3c56ed7032cf94762846cbe5094e1600ac9f9af1..c00e7b1ed4eb20bbdfcdcc86280a6a9890aa1bf0 100644
+--- a/app/src/main/res/drawable/ic_settings.xml
++++ b/app/src/main/res/drawable/ic_settings.xml
+@@ -5,6 +5,6 @@
+         android:viewportHeight="24.0"
+         android:tint="?attr/colorControlNormal">
+     <path
+-        android:fillColor="@android:color/white"
++        android:fillColor="@android:color/black"
+         android:pathData="M10.82 12.49c.02-.16.04-.32.04-.49 0-.17-.02-.33-.04-.49l1.08-.82c.1-.07.12-.21.06-.32l-1.03-1.73c-.06-.11-.2-.15-.31-.11l-1.28.5c-.27-.2-.56-.36-.87-.49l-.2-1.33c0-.12-.11-.21-.24-.21H5.98c-.13 0-.24.09-.26.21l-.2 1.32c-.31.12-.6.3-.87.49l-1.28-.5c-.12-.05-.25 0-.31.11l-1.03 1.73c-.06.12-.03.25.07.33l1.08.82c-.02.16-.03.33-.03.49 0 .17.02.33.04.49l-1.09.83c-.1.07-.12.21-.06.32l1.03 1.73c.06.11.2.15.31.11l1.28-.5c.27.2.56.36.87.49l.2 1.32c.01.12.12.21.25.21h2.06c.13 0 .24-.09.25-.21l.2-1.32c.31-.12.6-.3.87-.49l1.28.5c.12.05.25 0 .31-.11l1.03-1.73c.06-.11.04-.24-.06-.32l-1.1-.83zM7 13.75c-.99 0-1.8-.78-1.8-1.75s.81-1.75 1.8-1.75 1.8.78 1.8 1.75S8 13.75 7 13.75zM18 1.01L8 1c-1.1 0-2 .9-2 2v3h2V5h10v14H8v-1H6v3c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99z"/>
+ </vector>
 diff --git a/app/src/main/res/drawable/vq_treble_audio.xml b/app/src/main/res/drawable/vq_treble_audio.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..b15585e2f5588acc1f717a95d51b0bdc5d3e23b2
@@ -17649,7 +18081,7 @@ index 491eca432e6426d8b6be1d2c34f72fb070a55294..cd1b89ca69a45e5985b653a8c12d1bd5
          android:defaultValue="false"
          android:key="key_qualcomm_alternate_audiopolicy"
 diff --git a/app/src/main/res/xml/pref_samsung.xml b/app/src/main/res/xml/pref_samsung.xml
-index a83bc130d50cd1ce1cb42d0da97c70d96d133aa3..d480ea57eef0ae7d73486a150e0a486920bee8ea 100644
+index a83bc130d50cd1ce1cb42d0da97c70d96d133aa3..0117f7888aee1ff8ac9307c314975bad7398b035 100644
 --- a/app/src/main/res/xml/pref_samsung.xml
 +++ b/app/src/main/res/xml/pref_samsung.xml
 @@ -1,6 +1,6 @@
@@ -17660,6 +18092,29 @@ index a83bc130d50cd1ce1cb42d0da97c70d96d133aa3..d480ea57eef0ae7d73486a150e0a4869
          <SwitchPreference
              android:defaultValue="false"
              android:key="key_samsung_alternate_audio_policy"
+@@ -43,6 +43,22 @@
+             android:key="key_samsung_camera_ids"
+             android:title="Enable access to all cameras"
+             android:summary="Requires Q vendor" />
++        <SwitchPreference
++            android:defaultValue="false"
++            android:key="key_samsung_remosaic"
++            android:title="Enable full resolution photos"
++            android:summary="Offers the remosaic size (e.g. 50MP) to camera apps that pick the highest resolution. Reopen the camera app after changing" />
++        <SwitchPreference
++            android:defaultValue="false"
++            android:key="key_samsung_video60"
++            android:title="Offer 60fps video to camera apps"
++            android:summary="On cameras that support it, lets apps record 16:9 video up to 1080p at 60fps. Reopen the camera app after changing" />
++        <SwitchPreference
++            android:defaultValue="false"
++            android:dependency="key_samsung_video60"
++            android:key="key_samsung_video60_grapheneos"
++            android:title="Record GrapheneOS Camera videos at 60fps"
++            android:summary="GrapheneOS Camera has no frame rate setting. Records its 1080p and 720p videos at 60fps. Reopen the camera app after changing" />
+         <EditTextPreference
+             android:defaultValue="1"
+             android:key="key_samsung_flash_strength"
 diff --git a/app/src/main/res/xml/pref_transsion.xml b/app/src/main/res/xml/pref_transsion.xml
 index 0fdfb2f6665683300916bac7fd69228aa4f48d63..150f6a6d6c4a4dcae0030323f050190198126006 100644
 --- a/app/src/main/res/xml/pref_transsion.xml

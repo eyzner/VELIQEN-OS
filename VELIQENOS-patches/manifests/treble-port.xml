@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="gsi_port_cw"
+          fetch="https://github.com/cawilliamson/" />
+  <project path="device/phh/treble"
+           name="android_device_phh_treble"
+           remote="gsi_port_cw"
+           revision="android-17.0"
+           clone-depth="1" />
+</manifest>

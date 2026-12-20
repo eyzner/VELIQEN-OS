@@ -49,14 +49,6 @@ index 0000000000000000000000000000000000000000..1483c328960584c93cf2b505ae88b822
 @@ -0,0 +1 @@
 +<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/veliqen_sim_background"/><foreground android:drawable="@drawable/veliqen_sim_foreground"/></adaptive-icon>
 \ No newline at end of file
-diff --git a/res/drawable/veliqen_sim_icon.xml.bak b/res/drawable/veliqen_sim_icon.xml.bak
-new file mode 100644
-index 0000000000000000000000000000000000000000..0f0a2e60c5a74bb9dd05274e9c3e7f15c9ad0efd
---- /dev/null
-+++ b/res/drawable/veliqen_sim_icon.xml.bak
-@@ -0,0 +1 @@
-+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="#263640"/><foreground android:drawable="@drawable/veliqen_sim_foreground"/></adaptive-icon>
-\ No newline at end of file
 diff --git a/res/values/veliqen_sim_colors.xml b/res/values/veliqen_sim_colors.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..351f28e75c2bfb2af118f5981f48a20d0d876f4e

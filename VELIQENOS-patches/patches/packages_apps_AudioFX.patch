@@ -3370,22 +3370,6 @@ index 0000000000000000000000000000000000000000..e396f0d39d29d1f478fb7566b99cd2b5
 @@ -0,0 +1,2 @@
 +<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:src="@drawable/vq_base_native_glyph" android:gravity="fill" android:filter="true"/>
-diff --git a/res/values-pt-rBR/strings.xml b/res/values-pt-rBR/strings.xml
-new file mode 100644
-index 0000000000000000000000000000000000000000..5563e0d6faea3552d418153b840fded1968f878c
---- /dev/null
-+++ b/res/values-pt-rBR/strings.xml
-@@ -0,0 +1,10 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!--
-+     SPDX-FileCopyrightText: 2010-2011 The Android Open Source Project
-+     SPDX-FileCopyrightText: 2014-2016 The CyanogenMod Project
-+     SPDX-FileCopyrightText: The LineageOS Project
-+     SPDX-License-Identifier: Apache-2.0
-+-->
-+<resources>
-+    <string name="picker_title">Painel de controle de efeitos de som</string>
-+</resources>
 diff --git a/res/values-ru/veliqen_fx.xml b/res/values-ru/veliqen_fx.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..10e3606c4b7387cce89d898eb80a58a43ed1ed3d

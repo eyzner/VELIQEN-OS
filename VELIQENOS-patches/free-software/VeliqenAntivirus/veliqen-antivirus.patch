@@ -1,0 +1,1615 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 8c785f3..df8f59a 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -8,8 +8,7 @@ android {
+     namespace 'us.spotco.malwarescanner'
+ 
+     defaultConfig {
+-        applicationId "org.maintainteam.hypatia"
+-        resValue "string", "app_name", "Hypatia"
++        applicationId "com.veliqen.antivirus"
+         minSdkVersion 21
+         targetSdkVersion 34
+         if (System.properties.containsKey('versionCodeOverride')) {
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 11dab63..4a6aa38 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -49,11 +49,25 @@
+             android:exported="true"
+             android:screenOrientation="portrait">
+             <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-
+-                <category android:name="android.intent.category.LAUNCHER" />
++                <action android:name="com.veliqen.antivirus.OPEN" />
++                <category android:name="android.intent.category.DEFAULT" />
+             </intent-filter>
+         </activity>
++        <activity
++            android:name=".ResultsActivity"
++            android:label="@string/vq_results_title"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="com.veliqen.antivirus.RESULTS" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
++        </activity>
++
++        <provider
++            android:name=".VeliqenControl"
++            android:authorities="com.veliqen.antivirus.control"
++            android:exported="true"
++            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+         <activity
+             android:name=".ShareScanner"
+             android:exported="true">
+@@ -69,21 +83,8 @@
+             android:enabled="true"
+             android:foregroundServiceType="specialUse"
+             android:exported="false"
+-            android:label="Realtime Malware Scanner" />
++            android:label="@string/vq_realtime_label" />
+ 
+-        <service
+-            android:name=".LinkScannerService"
+-            android:exported="false"
+-            android:foregroundServiceType="specialUse"
+-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+-            android:label="@string/accessibility_service_label">
+-            <intent-filter>
+-                <action android:name="android.accessibilityservice.AccessibilityService" />
+-            </intent-filter>
+-            <meta-data
+-                android:name="android.accessibilityservice"
+-                android:resource="@xml/accessibility_service_config" />
+-        </service>
+ 
+         <receiver
+             android:name=".EventReceiver"
+diff --git a/app/src/main/java/us/spotco/malwarescanner/Database.kt b/app/src/main/java/us/spotco/malwarescanner/Database.kt
+index 5865362..0163a66 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/Database.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/Database.kt
+@@ -450,6 +450,12 @@ internal class Database(log: TextView?) {
+                 }
+ 
+                 fileOutputStream.close()
++                // VELIQEN: a dropped connection can end the stream early; a short file must never replace a whole one.
++                val expected = connection.contentLengthLong
++                if (expected > 0 && outNew.length() != expected) {
++                    outNew.delete()
++                    throw IOException("download ended at ${outNew.length()} of $expected bytes")
++                }
+                 outNew.renameTo(out) // Move the new file into place
+                 changedDownload = true
+             } catch (e: IOException) {
+diff --git a/app/src/main/java/us/spotco/malwarescanner/DatabaseSource.kt b/app/src/main/java/us/spotco/malwarescanner/DatabaseSource.kt
+index f5c955c..336807b 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/DatabaseSource.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/DatabaseSource.kt
+@@ -24,6 +24,36 @@ enum class DatabaseSource(
+         downloadUrl = "https://maintainteam.github.io/HypatiaDatabases/",
+         publicKey = MT_SIGNING_KEY
+     ),
++    GITHUB_RAW(
++        id = "github_raw",
++        displayName = getString(Utils.context!!, R.string.vq_mirror_github_raw),
++        downloadUrl = "https://raw.githubusercontent.com/MaintainTeam/HypatiaDatabases/gh-pages/",
++        publicKey = MT_SIGNING_KEY
++    ),
++    CODEBERG_RAW(
++        id = "codeberg_raw",
++        displayName = getString(Utils.context!!, R.string.vq_mirror_codeberg_raw),
++        downloadUrl = "https://codeberg.org/MaintainTeam/HypatiaDatabases/raw/branch/pages/",
++        publicKey = MT_SIGNING_KEY
++    ),
++    GH_PROXY(
++        id = "gh_proxy",
++        displayName = "gh-proxy.com",
++        downloadUrl = "https://gh-proxy.com/https://raw.githubusercontent.com/MaintainTeam/HypatiaDatabases/gh-pages/",
++        publicKey = MT_SIGNING_KEY
++    ),
++    GHPROXY_NET(
++        id = "ghproxy_net",
++        displayName = "ghproxy.net",
++        downloadUrl = "https://ghproxy.net/https://raw.githubusercontent.com/MaintainTeam/HypatiaDatabases/gh-pages/",
++        publicKey = MT_SIGNING_KEY
++    ),
++    STATICALLY(
++        id = "statically",
++        displayName = "Statically CDN",
++        downloadUrl = "https://cdn.statically.io/gh/MaintainTeam/HypatiaDatabases/gh-pages/",
++        publicKey = MT_SIGNING_KEY
++    ),
+     AXP_OS(
+         id = "axp_os",
+         displayName = getString(Utils.context!!, R.string.database_switcher_axp_os),
+diff --git a/app/src/main/java/us/spotco/malwarescanner/Detections.kt b/app/src/main/java/us/spotco/malwarescanner/Detections.kt
+new file mode 100644
+index 0000000..9e4515c
+--- /dev/null
++++ b/app/src/main/java/us/spotco/malwarescanner/Detections.kt
+@@ -0,0 +1,43 @@
++/*
++VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
++*/
++package us.spotco.malwarescanner
++
++import android.content.Context
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** What scans found, kept until the user deletes the file, uninstalls the app or lets it be. */
++object Detections {
++    private const val KEY = "VQ_DETECTIONS"
++
++    data class Entry(val id: Int, val time: Long, val name: String, val path: String, val hash: String)
++
++    private fun prefs(context: Context) = context.getSharedPreferences(BuildConfig.APPLICATION_ID, Context.MODE_PRIVATE)
++
++    @Synchronized
++    fun list(context: Context): List<Entry> {
++        val array = runCatching { JSONArray(prefs(context).getString(KEY, "[]")) }.getOrDefault(JSONArray())
++        return (0 until array.length()).map { i ->
++            val o = array.getJSONObject(i)
++            Entry(o.getInt("id"), o.getLong("time"), o.getString("name"), o.getString("path"), o.optString("hash"))
++        }
++    }
++
++    @Synchronized
++    fun add(context: Context, entry: Entry) {
++        val kept = list(context).filterNot { it.path == entry.path && it.name == entry.name } + entry
++        save(context, kept)
++    }
++
++    @Synchronized
++    fun remove(context: Context, id: Int) = save(context, list(context).filterNot { it.id == id })
++
++    private fun save(context: Context, entries: List<Entry>) {
++        val array = JSONArray()
++        for (e in entries) {
++            array.put(JSONObject().put("id", e.id).put("time", e.time).put("name", e.name).put("path", e.path).put("hash", e.hash))
++        }
++        prefs(context).edit().putString(KEY, array.toString()).apply()
++    }
++}
+diff --git a/app/src/main/java/us/spotco/malwarescanner/HypatiaLogger.kt b/app/src/main/java/us/spotco/malwarescanner/HypatiaLogger.kt
+index 97cf624..8322e42 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/HypatiaLogger.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/HypatiaLogger.kt
+@@ -60,7 +60,6 @@ object HypatiaLogger {
+     fun logUtil(message: String?) {
+         logQueue.add(message)
+         uiHandler.post { this.flushQueue() }
+-        checkMainActivity()
+     }
+ 
+     private fun flushQueue() {
+diff --git a/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt b/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
+index e23c6ce..a518d5f 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
+@@ -37,6 +37,7 @@ import android.text.method.ScrollingMovementMethod
+ import android.view.Menu
+ import android.view.MenuItem
+ import android.view.WindowManager
++import android.widget.ArrayAdapter
+ import android.widget.EditText
+ import android.widget.TextView
+ import android.widget.Toast
+@@ -101,6 +102,7 @@ class MainActivity : AppCompatActivity() {
+         requestAllPermissions()
+ 
+         Utils.considerStartService(this)
++        if (!VeliqenUpdate.hasDatabases(this) && Utils.isNetworkAvailable(this)) updateDatabase()
+ 
+         handleIntent(intent)
+     }
+@@ -225,39 +227,24 @@ class MainActivity : AppCompatActivity() {
+             } else if (Database.isDatabaseLoading) {
+                 log(getString(R.string.lblDatabaseLoading) + "\n")
+             } else {
+-                val sources = DatabaseSource.entries
+-                val displayNames = sources.map { it.displayName }.toMutableList()
+-                displayNames.add(getString(R.string.database_switcher_custom))
+-                // Determine old preference or default to Codeberg if no preference
+-                val selectedId = prefs!!.getString("SOURCE_ID", null) ?: run {
+-                    val existingUrl = prefs!!.getString("DATABASE_SERVER", "")
+-                    val newSourceId = when (existingUrl) {
+-                        MT_MIRROR.downloadUrl -> MT_MIRROR.id
+-                        null, "" -> MT_MIRROR.id
+-                        else -> "custom"
+-                    }
+-                    prefs!!.edit().putString("SOURCE_ID", newSourceId)?.apply()
+-                    newSourceId
+-                }
+-                val selectedIndex = sources.indexOfFirst { it.id == selectedId }
++                pickServer()
++            }
+ 
++            R.id.mnuResults -> startActivity(Intent(this, ResultsActivity::class.java))
++
++            R.id.mnuResetDatabase -> if (Database.hasDownloadsRunning() || VeliqenUpdate.running) {
++                log(getString(R.string.lblUpdateRunning) + "\n")
++            } else if (malwareScanner!!.running) {
++                log(getString(R.string.lblScanRunning) + "\n")
++            } else if (!Utils.isNetworkAvailable(this)) {
++                log(getString(R.string.lblNoNetwork) + "\n")
++            } else {
+                 AlertDialog.Builder(this)
+-                    .setTitle(getString(R.string.lblDatabaseServer))
+-                    .setSingleChoiceItems(displayNames.toTypedArray(), selectedIndex) { dialog, which ->
+-                        if (which < sources.size) {
+-                            val source = sources[which]
+-                            prefs!!.edit()
+-                                .putString("SOURCE_ID", source.id)
+-                                .putString("DATABASE_SERVER", source.downloadUrl)
+-                                .putString("SIGNING_KEY", source.publicKey)
+-                                .apply()
+-
+-                            Database.changedUri = true
+-                            dialog.dismiss()
+-                        } else {
+-                            dialog.dismiss()
+-                            showCustomServerDialog()
+-                        }
++                    .setTitle(R.string.vq_reset_db)
++                    .setMessage(R.string.vq_reset_db_confirm)
++                    .setPositiveButton(android.R.string.ok) { _, _ ->
++                        VeliqenUpdate.wipe(this)
++                        updateDatabase()
+                     }
+                     .setNegativeButton(android.R.string.cancel, null)
+                     .show()
+@@ -487,54 +474,55 @@ class MainActivity : AppCompatActivity() {
+             Utils.requestStartOrbot(this)
+             log(getString(R.string.lblOnionRoutingEnabledHint) + "\n")
+         }
+-        Database(findViewById(R.id.txtLogOutput))
+-        if (!Database.isDatabaseLoading) {
+-            val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+-            val wakeLock = powerManager.newWakeLock(
+-                PowerManager.PARTIAL_WAKE_LOCK,
+-                "Hypatia::UpdateLock"
+-            )
+-            wakeLock.acquire(3 * 60 * 1000L) /* 3 minutes */
+-            Database.updateDatabase(this,
+-                Database.signatureDatabases as ConcurrentLinkedQueue<SignatureDatabase>
+-            )
+-            Utils.threadPoolExecutor?.execute {
+-                try {
+-                    Thread.sleep(500)
+-                    log("Considering database reload!", LogType.DEBUG)
+-                    while (Database.hasDownloadsRunning()) {
+-                        Thread.sleep(500)
+-                        log("Download in progress, waiting!", LogType.VERY_VERBOSE)
+-                    }
+-                    wakeLock.release()
+-                } catch (e: InterruptedException) {
+-                    throw RuntimeException(e)
+-                }
+-                runOnUiThread {
+-                    log(getString(R.string.lblDatabasesUpdated) + "\n")
+-                    Database.changedUri = false
+-                }
+-                if (Database.isDatabaseLoaded) {
+-                    if (Database.changedDownload || Database.changedConfig || Database.changedUri) {
+-                        log("Really reloading database!", LogType.DEBUG)
+-                        lifecycleScope.launch(Dispatchers.IO) {
+-                            Database.loadDatabase(applicationContext, true, Database.signatureDatabases)
+-                        }
+-                    } else {
+-                        log("Database not changed, skipping reload!", LogType.DEBUG)
+-                    }
+-                } else {
+-                    log("Database not loaded, loading database", LogType.DEBUG)
+-                    lifecycleScope.launch(Dispatchers.IO) {
+-                        Database.loadDatabase(applicationContext, false, Database.signatureDatabases)
+-                    }
+-                }
+-            }
+-        } else {
++        if (Database.isDatabaseLoading) {
+             log(getString(R.string.lblDatabaseLoading) + "\n")
++            return
++        }
++        VeliqenUpdate.run(this, findViewById(R.id.txtLogOutput)) {
++            log(getString(R.string.lblDatabasesUpdated) + "\n")
+         }
+     }
+ 
++    private fun pickServer() {
++        val sources = DatabaseSource.entries
++        val selectedId = VeliqenUpdate.sourceId(this)
++        val checked = when (selectedId) {
++            VeliqenUpdate.AUTO -> 0
++            "custom" -> sources.size + 1
++            else -> sources.indexOfFirst { it.id == selectedId } + 1
++        }
++        fun labels(times: Map<DatabaseSource, Long?>?): List<String> {
++            fun state(source: DatabaseSource) = when {
++                times == null -> getString(R.string.vq_mirror_checking)
++                times[source] == null -> getString(R.string.vq_mirror_no_answer)
++                else -> getString(R.string.vq_mirror_ms, times[source])
++            }
++            val best = times?.let { VeliqenUpdate.fastest(it) }
++            val auto = getString(R.string.vq_mirror_auto) + (best?.let { " — " + it.displayName } ?: "")
++            return listOf(auto) + sources.map { it.displayName + " — " + state(it) } + getString(R.string.database_switcher_custom)
++        }
++        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_single_choice, labels(null).toMutableList())
++        AlertDialog.Builder(this)
++            .setTitle(getString(R.string.lblDatabaseServer))
++            .setSingleChoiceItems(adapter, checked) { dialog, which ->
++                dialog.dismiss()
++                when {
++                    which == 0 -> VeliqenUpdate.useAuto(this)
++                    which <= sources.size -> VeliqenUpdate.use(this, sources[which - 1])
++                    else -> showCustomServerDialog()
++                }
++            }
++            .setNegativeButton(android.R.string.cancel, null)
++            .show()
++        Thread {
++            val times = VeliqenUpdate.probe()
++            runOnUiThread {
++                adapter.clear()
++                adapter.addAll(labels(times))
++            }
++        }.start()
++    }
++
+     private fun updateScanButton(running: Boolean) {
+         if (menu == null || menu!!.findItem(R.id.btnStartScan) == null) {
+             return
+diff --git a/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt b/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt
+index d3a7e04..5770ea8 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt
+@@ -90,7 +90,11 @@ class MalwareScanner(private val context: Context, private val userFacing: Boole
+                     .toString() + " " + malwareDetect[0]
+             )
+             log("File:" + malwareDetect[1])
+-            log(context.getString(R.string.see_notifications) + "\n")
++            log(context.getString(R.string.vq_see_results) + "\n")
++            Detections.add(
++                context,
++                Detections.Entry(notificationId, System.currentTimeMillis(), malwareDetect[0] ?: "", malwareDetect[1] ?: "", hashsum ?: "")
++            )
+ 
+             val channelId = "DETECTION"
+             val mBuilder =
+@@ -113,6 +117,14 @@ class MalwareScanner(private val context: Context, private val userFacing: Boole
+                     .setPriority(NotificationCompat.PRIORITY_MAX)
+                     .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
+             mBuilder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
++            mBuilder.setContentIntent(
++                PendingIntent.getActivity(
++                    context,
++                    notificationId,
++                    Intent(context, ResultsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
++                    PendingIntent.FLAG_IMMUTABLE
++                )
++            )
+             //Lookup action
+             val lookupIntent = Intent(context, NotificationPromptActivity::class.java)
+             lookupIntent.flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK
+@@ -356,6 +368,9 @@ class MalwareScanner(private val context: Context, private val userFacing: Boole
+                     true
+                 )
+ 
++                if (!isCache && startCount != amtMatchedFiles) {
++                    publishProgress(context.getString(R.string.vq_results_found, amtMatchedFiles - startCount) + "\n\n", true)
++                }
+                 if (isCache && startCount != amtMatchedFiles) {
+                     publishProgress(
+                         context.getString(R.string.cache_scan_result_deletion_warning) + "\n\n",
+diff --git a/app/src/main/java/us/spotco/malwarescanner/MalwareScannerService.kt b/app/src/main/java/us/spotco/malwarescanner/MalwareScannerService.kt
+index bb4378d..9ea7adc 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/MalwareScannerService.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/MalwareScannerService.kt
+@@ -68,6 +68,7 @@ class MalwareScannerService : Service() {
+         for (malwareMonitor in malwareMonitors) {
+             threadPoolExecutor!!.execute { malwareMonitor.startWatching() }
+         }
++        VeliqenUpdate.considerUpdate(applicationContext)
+ 
+         notificationManager =
+             appContext!!.getSystemService(NOTIFICATION_SERVICE) as NotificationManager?
+diff --git a/app/src/main/java/us/spotco/malwarescanner/ResultsActivity.kt b/app/src/main/java/us/spotco/malwarescanner/ResultsActivity.kt
+new file mode 100644
+index 0000000..cf41509
+--- /dev/null
++++ b/app/src/main/java/us/spotco/malwarescanner/ResultsActivity.kt
+@@ -0,0 +1,156 @@
++/*
++VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
++*/
++package us.spotco.malwarescanner
++
++import android.app.AlertDialog
++import android.app.NotificationManager
++import android.content.Intent
++import android.graphics.Typeface
++import android.os.Bundle
++import android.os.Environment
++import android.text.format.DateUtils
++import android.util.TypedValue
++import android.view.Gravity
++import android.view.View
++import android.widget.Button
++import android.widget.LinearLayout
++import android.widget.ScrollView
++import android.widget.TextView
++import android.widget.Toast
++import androidx.appcompat.app.AppCompatActivity
++import androidx.core.net.toUri
++import java.io.File
++
++/** Everything scans found, each with what can be done about it. */
++class ResultsActivity : AppCompatActivity() {
++    private lateinit var list: LinearLayout
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        Utils.context = applicationContext
++        list = LinearLayout(this).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(dp(16), dp(8), dp(16), dp(24))
++        }
++        val toolbar = androidx.appcompat.widget.Toolbar(this).apply { title = getString(R.string.vq_results_title) }
++        setContentView(LinearLayout(this).apply {
++            orientation = LinearLayout.VERTICAL
++            fitsSystemWindows = true
++            addView(toolbar)
++            addView(ScrollView(this@ResultsActivity).apply { addView(list) })
++        })
++        setSupportActionBar(toolbar)
++        supportActionBar?.setDisplayHomeAsUpEnabled(true)
++    }
++
++    override fun onResume() {
++        super.onResume()
++        show()
++    }
++
++    override fun onSupportNavigateUp(): Boolean {
++        finish()
++        return true
++    }
++
++    private fun show() {
++        list.removeAllViews()
++        val entries = Detections.list(this).sortedByDescending { it.time }
++        if (entries.isEmpty()) {
++            list.addView(TextView(this).apply {
++                text = getString(R.string.vq_results_empty)
++                gravity = Gravity.CENTER
++                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++                setPadding(0, dp(48), 0, 0)
++            })
++            return
++        }
++        for (entry in entries) list.addView(card(entry))
++    }
++
++    private fun card(entry: Detections.Entry): View {
++        val card = LinearLayout(this).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(dp(16), dp(14), dp(16), dp(8))
++        }
++        card.addView(TextView(this).apply {
++            text = if (entry.name.startsWith("Potential match")) getString(R.string.vq_results_match) else entry.name
++            setTypeface(typeface, Typeface.BOLD)
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++        })
++        card.addView(TextView(this).apply {
++            text = entry.path
++            setTextIsSelectable(true)
++            setPadding(0, dp(4), 0, 0)
++        })
++        card.addView(TextView(this).apply {
++            text = DateUtils.formatDateTime(this@ResultsActivity, entry.time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
++            alpha = 0.6f
++            setPadding(0, dp(2), 0, dp(6))
++        })
++        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
++        val file = fileOf(entry)
++        val app = if (entry.path.startsWith("/data/app")) packageOf(entry.path) else null
++        when {
++            app != null -> buttons.addView(button(R.string.vq_results_uninstall) { uninstall(entry, app) })
++            file != null -> buttons.addView(button(R.string.vq_results_delete) { delete(entry, file) })
++        }
++        if (entry.hash.length == 64) buttons.addView(button(R.string.vq_results_vt) { virusTotal(entry) })
++        buttons.addView(button(R.string.vq_results_ignore) { done(entry) })
++        card.addView(buttons)
++        card.addView(View(this).apply {
++            setBackgroundColor(0x22888888)
++            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(8) }
++        })
++        return card
++    }
++
++    private fun button(text: Int, onClick: () -> Unit) =
++        Button(this, null, android.R.attr.borderlessButtonStyle).apply {
++            setText(text)
++            isAllCaps = false
++            setOnClickListener { onClick() }
++        }
++
++    private fun fileOf(entry: Detections.Entry): File? {
++        val path = if (entry.path.startsWith("~/")) entry.path.replaceFirst("~", Environment.getExternalStorageDirectory().toString()) else entry.path
++        return File(path).takeIf { it.isAbsolute && it.isFile }
++    }
++
++    private fun packageOf(path: String): String? =
++        packageManager.getInstalledApplications(0).firstOrNull { it.sourceDir == path || path.startsWith(File(it.sourceDir).parent + "/") }?.packageName
++
++    private fun delete(entry: Detections.Entry, file: File) {
++        AlertDialog.Builder(this)
++            .setTitle(R.string.confirm_delete_title)
++            .setMessage(getString(R.string.confirm_delete_summary) + "\n" + file.path)
++            .setPositiveButton(android.R.string.ok) { _, _ ->
++                if (file.delete()) {
++                    Toast.makeText(this, R.string.deleted, Toast.LENGTH_SHORT).show()
++                    done(entry)
++                } else {
++                    Toast.makeText(this, R.string.delete_failed, Toast.LENGTH_SHORT).show()
++                }
++            }
++            .setNegativeButton(android.R.string.cancel, null)
++            .show()
++    }
++
++    private fun uninstall(entry: Detections.Entry, pkg: String) {
++        startActivity(Intent(Intent.ACTION_DELETE, "package:$pkg".toUri()))
++        done(entry)
++    }
++
++    private fun virusTotal(entry: Detections.Entry) {
++        runCatching { startActivity(Intent(Intent.ACTION_VIEW, "https://www.virustotal.com/gui/file/${entry.hash}".toUri())) }
++    }
++
++    private fun done(entry: Detections.Entry) {
++        Detections.remove(this, entry.id)
++        getSystemService(NotificationManager::class.java).cancel(entry.id)
++        show()
++    }
++
++    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
++}
+diff --git a/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt b/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt
+new file mode 100644
+index 0000000..bbe9e2a
+--- /dev/null
++++ b/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt
+@@ -0,0 +1,45 @@
++/*
++VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
++*/
++package us.spotco.malwarescanner
++
++import android.content.ContentProvider
++import android.content.ContentValues
++import android.content.Context
++import android.content.Intent
++import android.database.Cursor
++import android.net.Uri
++import android.os.Bundle
++
++/** Settings' antivirus switch: "state", and "set" with "on" or "off". Callers need WRITE_SECURE_SETTINGS. */
++class VeliqenControl : ContentProvider() {
++    override fun onCreate() = true
++
++    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
++        val context = context!!.applicationContext
++        Utils.context = context
++        val prefs = context.getSharedPreferences(BuildConfig.APPLICATION_ID, Context.MODE_PRIVATE)
++        if (method == "set") {
++            val on = arg == "on"
++            prefs.edit().putBoolean("autostart", on).commit()
++            if (on) {
++                Utils.considerStartService(context)
++                VeliqenUpdate.considerUpdate(context)
++            } else {
++                context.stopService(Intent(context, MalwareScannerService::class.java))
++            }
++        }
++        return Bundle().apply {
++            putBoolean("on", prefs.getBoolean("autostart", false))
++            putBoolean("databases", VeliqenUpdate.hasDatabases(context))
++            putLong("updated", VeliqenUpdate.updatedAt(context))
++            putInt("found", Detections.list(context).size)
++        }
++    }
++
++    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
++    override fun getType(uri: Uri): String? = null
++    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
++    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
++    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
++}
+diff --git a/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdate.kt b/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdate.kt
+new file mode 100644
+index 0000000..046d6f4
+--- /dev/null
++++ b/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdate.kt
+@@ -0,0 +1,143 @@
++/*
++VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
++*/
++package us.spotco.malwarescanner
++
++import android.content.Context
++import android.os.Handler
++import android.os.Looper
++import android.os.PowerManager
++import android.widget.TextView
++import kotlinx.coroutines.runBlocking
++import java.io.File
++import java.net.HttpURLConnection
++import java.net.URL
++import java.util.concurrent.ConcurrentLinkedQueue
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++
++/** Database servers: which answer and how fast, the automatic pick, and updates without the main screen. */
++object VeliqenUpdate {
++    const val AUTO = "auto"
++    private const val UPDATED = "VQ_UPDATED"
++    private const val PROBE_FILE = "hypatia-sha1-bloom.bin.sig"
++    private const val PROBE_MS = 6_000
++    private const val STALE_MS = 7L * 24 * 60 * 60 * 1000
++
++    @Volatile var running = false
++        private set
++
++    private val main = Handler(Looper.getMainLooper())
++
++    private fun prefs(context: Context) = context.getSharedPreferences(BuildConfig.APPLICATION_ID, Context.MODE_PRIVATE)
++
++    fun sourceId(context: Context): String = prefs(context).getString("SOURCE_ID", AUTO) ?: AUTO
++
++    fun hasDatabases(context: Context) =
++        File(context.filesDir, "signatures").listFiles()?.any { it.name.endsWith(".bin") } == true
++
++    /** Each server's answer time in milliseconds, or null when it didn't answer. */
++    fun probe(): Map<DatabaseSource, Long?> {
++        val sources = DatabaseSource.entries
++        val times = java.util.concurrent.ConcurrentHashMap<DatabaseSource, Long>()
++        val done = CountDownLatch(sources.size)
++        for (source in sources) {
++            Thread {
++                try {
++                    val start = System.nanoTime()
++                    val connection = URL(source.downloadUrl + PROBE_FILE).openConnection() as HttpURLConnection
++                    connection.connectTimeout = PROBE_MS
++                    connection.readTimeout = PROBE_MS
++                    connection.requestMethod = "HEAD"
++                    connection.addRequestProperty("User-Agent", "Hypatia")
++                    if (connection.responseCode == 200) times[source] = (System.nanoTime() - start) / 1_000_000
++                    connection.disconnect()
++                } catch (_: Exception) {
++                } finally {
++                    done.countDown()
++                }
++            }.start()
++        }
++        done.await(PROBE_MS * 2L, TimeUnit.MILLISECONDS)
++        return sources.associateWith { times[it] }
++    }
++
++    fun fastest(times: Map<DatabaseSource, Long?>): DatabaseSource? =
++        times.filter { it.value != null && it.key.publicKey == MT_SIGNING_KEY }.minByOrNull { it.value!! }?.key
++
++    /** Databases signed with another key can't be checked against the old ones: those go. */
++    fun use(context: Context, source: DatabaseSource, auto: Boolean = false) {
++        val prefs = prefs(context)
++        if (prefs.getString("SIGNING_KEY", MT_SIGNING_KEY) != source.publicKey) wipe(context)
++        if (prefs.getString("DATABASE_SERVER", null) != source.downloadUrl) Database.changedUri = true
++        prefs.edit()
++            .putString("SOURCE_ID", if (auto) AUTO else source.id)
++            .putString("DATABASE_SERVER", source.downloadUrl)
++            .putString("SIGNING_KEY", source.publicKey)
++            .apply()
++    }
++
++    fun useAuto(context: Context) = prefs(context).edit().putString("SOURCE_ID", AUTO).apply()
++
++    fun wipe(context: Context) {
++        File(context.filesDir, "signatures").listFiles()?.forEach { it.delete() }
++        Database.signaturesMD5 = null
++        Database.signaturesMD5Extended = null
++        Database.signaturesSHA1 = null
++        Database.signaturesSHA256 = null
++        Database.domains = null
++        Database.signaturesCount = 0
++        Database.changedUri = true
++        prefs(context).edit().remove(UPDATED).apply()
++    }
++
++    fun updatedAt(context: Context) = prefs(context).getLong(UPDATED, 0L)
++
++    /** On a free network, when the databases are missing or a week old. */
++    fun considerUpdate(context: Context) {
++        val stale = System.currentTimeMillis() - updatedAt(context) > STALE_MS
++        if ((stale || !hasDatabases(context)) && Utils.isNetworkAvailable(context) && !Utils.isConnectionMetered(context)) run(context)
++    }
++
++    fun run(context: Context, log: TextView? = null, done: (() -> Unit)? = null) {
++        if (running || Database.hasDownloadsRunning()) return
++        running = true
++        val app = context.applicationContext
++        Utils.context = app
++        Thread {
++            val lock = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Hypatia::UpdateLock")
++            lock.acquire(10 * 60 * 1000L)
++            try {
++                if (sourceId(app) == AUTO) {
++                    val times = probe()
++                    fastest(times)?.let { source ->
++                        use(app, source, auto = true)
++                        main.post { log?.append(app.getString(R.string.vq_mirror_picked, source.displayName, times[source]) + "\n") }
++                    }
++                }
++                @Suppress("UNCHECKED_CAST")
++                val queue = Database.signatureDatabases as ConcurrentLinkedQueue<SignatureDatabase>
++                val started = CountDownLatch(1)
++                main.post {
++                    try {
++                        Database(log)
++                        Database.updateDatabase(app, queue)
++                    } finally {
++                        started.countDown()
++                    }
++                }
++                started.await()
++                Thread.sleep(500)
++                while (Database.hasDownloadsRunning()) Thread.sleep(500)
++                Database.changedUri = false
++                runBlocking { Database.loadDatabase(app, true, queue) }
++                if (Database.isDatabaseLoaded) prefs(app).edit().putLong(UPDATED, System.currentTimeMillis()).apply()
++            } catch (_: InterruptedException) {
++            } finally {
++                if (lock.isHeld) lock.release()
++                running = false
++                done?.let { main.post(it) }
++            }
++        }.start()
++    }
++}
+diff --git a/app/src/main/res/menu/menu_main.xml b/app/src/main/res/menu/menu_main.xml
+index bd3bec6..06762a5 100644
+--- a/app/src/main/res/menu/menu_main.xml
++++ b/app/src/main/res/menu/menu_main.xml
+@@ -8,6 +8,10 @@
+         android:title="@string/scan_control"
+         android:icon="@android:drawable/ic_media_play"
+         app:showAsAction="always" />
++    <item
++        android:id="@+id/mnuResults"
++        android:title="@string/vq_results_menu"
++        app:showAsAction="ifRoom" />
+     <item
+         android:id="@+id/toggleOnionRouting"
+         android:title="@string/lblOnionRoutingToggle"
+@@ -18,6 +22,9 @@
+     <item
+         android:id="@+id/mnuDatabaseServer"
+         android:title="@string/lblDatabaseServer" />
++    <item
++        android:id="@+id/mnuResetDatabase"
++        android:title="@string/vq_reset_db" />
+     <item
+         android:id="@+id/mnuSigningKey"
+         android:title="@string/lblSigningKey" />
+@@ -27,6 +34,7 @@
+         android:checkable="true" />
+     <item
+         android:id="@+id/toggleLinkScanner"
++        android:visible="false"
+         android:title="@string/lblLinkScannerToggle"
+         android:checkable="true" />
+     <item
+diff --git a/app/src/main/res/values-af/strings.xml b/app/src/main/res/values-af/strings.xml
+index d92b02c..0149deb 100644
+--- a/app/src/main/res/values-af/strings.xml
++++ b/app/src/main/res/values-af/strings.xml
+@@ -18,7 +18,7 @@
+     <string name="lblNotificationRealtimeTitle">Intydse Skandering</string>
+     <string name="lblNotificationRealtimeDescription">Gebruik om aantal lêers wat geskandeer is aan te dui en die agtergrond diens aktief te hou</string>
+     <string name="lblNotificationRealtimeText">Bekende wanware sal intyds opgetel word</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Intydse Skandering Gestaak</string>
++    <string name="lblNotificationRealtimeStopped">Intydse Skandering Gestaak</string>
+     <string name="lblNotificationRealtimeDetection">Wanware Opgetel:</string>
+     <string name="lblRealtimeScannerToggle">Intydse Skandeerder</string>
+     <string name="main_database_updating">Dateer tans %s databasisse op…</string>
+diff --git a/app/src/main/res/values-ar/strings.xml b/app/src/main/res/values-ar/strings.xml
+index f116536..f4292fd 100644
+--- a/app/src/main/res/values-ar/strings.xml
++++ b/app/src/main/res/values-ar/strings.xml
+@@ -13,7 +13,7 @@
+     <string name="lblNotificationMalwareDetectionDescription">يُستخدم للتنبيه عند اكتشاف البرامج الخبيثة</string>
+     <string name="lblNotificationRealtimeDescription">يُستخدم لإظهار عداد الملفات المفحوصة والحفاظ على الخدمة الخلفية</string>
+     <string name="lblNotificationRealtimeText">سيتم اكتشاف البرامج الخبيثة المعروفة في الوقت الفعلي</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: توقف الفحص في الوقت الفعلي</string>
++    <string name="lblNotificationRealtimeStopped">توقف الفحص في الوقت الفعلي</string>
+     <string name="main_no_database_available">لا توجد قاعدة بيانات متاحة، لا يتم الفحص…</string>
+     <string name="app_copyright">حقوق الطبع والنشر 2017-2024 لDivested Computing Group</string>
+     <string name="app_db_type_clamav">مدعوم بتوقيعات نمط ClamAV</string>
+diff --git a/app/src/main/res/values-ar/veliqen.xml b/app/src/main/res/values-ar/veliqen.xml
+new file mode 100644
+index 0000000..1e97951
+--- /dev/null
++++ b/app/src/main/res/values-ar/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">مكافحة الفيروسات</string>
++    <string name="vq_realtime_label">الحماية الفورية</string>
++    <string name="vq_results_title">نتائج الفحص</string>
++    <string name="vq_results_menu">النتائج</string>
++    <string name="vq_results_empty">لم يُعثر على شيء</string>
++    <string name="vq_results_delete">حذف الملف</string>
++    <string name="vq_results_uninstall">إلغاء تثبيت التطبيق</string>
++    <string name="vq_results_vt">التحقق على VirusTotal</string>
++    <string name="vq_results_ignore">تجاهل</string>
++    <string name="vq_results_found">تم العثور على تهديدات: %1$d. افتح النتائج لتقرر ما تفعله بها.</string>
++    <string name="vq_see_results">أُضيف إلى النتائج</string>
++    <string name="vq_mirror_auto">تلقائي (الأسرع)</string>
++    <string name="vq_mirror_checking">جارٍ التحقق…</string>
++    <string name="vq_mirror_no_answer">لا استجابة</string>
++    <string name="vq_mirror_ms">%1$d مللي ثانية</string>
++    <string name="vq_mirror_picked">خادم قواعد البيانات: %1$s (%2$d مللي ثانية)</string>
++    <string name="vq_mirror_github_raw">GitHub (ملفات مباشرة)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (ملفات مباشرة)</string>
++    <string name="vq_reset_db">حذف قواعد البيانات وتنزيلها من جديد</string>
++    <string name="vq_reset_db_confirm">ستُحذف قواعد البيانات التي تم تنزيلها ثم تُنزَّل من جديد من الخادم المختار.</string>
++    <string name="vq_results_match">تهديد محتمل</string>
++</resources>
+diff --git a/app/src/main/res/values-bg/strings.xml b/app/src/main/res/values-bg/strings.xml
+index ce6509f..707220d 100644
+--- a/app/src/main/res/values-bg/strings.xml
++++ b/app/src/main/res/values-bg/strings.xml
+@@ -37,7 +37,7 @@
+     <string name="lblScanSystem">Сканиране / система</string>
+     <string name="lblOverride">Замяна</string>
+     <string name="lblNotificationRealtimeText">Известният зловреден софтуер ще бъде открит в реално време</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Сканирането в реално време е спряно</string>
++    <string name="lblNotificationRealtimeStopped">Сканирането в реално време е спряно</string>
+     <string name="lblReset">Нулиране</string>
+     <string name="main_database_download_error">Файлът не е изтеглен, код на отговор %s</string>
+     <string name="main_database_released_on">Пуснато на %s</string>
+diff --git a/app/src/main/res/values-cs/strings.xml b/app/src/main/res/values-cs/strings.xml
+index 664d81b..3fa51f1 100644
+--- a/app/src/main/res/values-cs/strings.xml
++++ b/app/src/main/res/values-cs/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Sken v reálném čase</string>
+     <string name="lblNotificationRealtimeDescription">Používáno pro zobrazení počtu oskenovaných souborů a správu služby na pozadí</string>
+     <string name="lblNotificationRealtimeText">Známý malware bude detekován v reálném čase</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: skenování v reálném čase zakázáno</string>
++    <string name="lblNotificationRealtimeStopped">skenování v reálném čase zakázáno</string>
+     <string name="lblNotificationRealtimeDetection">Detekován malware:</string>
+     <string name="lblRealtimeScannerToggle">Sken v reálném čase</string>
+     <string name="lblReset">Resetovat</string>
+diff --git a/app/src/main/res/values-de/strings.xml b/app/src/main/res/values-de/strings.xml
+index 4f62ed9..dd40364 100644
+--- a/app/src/main/res/values-de/strings.xml
++++ b/app/src/main/res/values-de/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Echtzeit-Scanner</string>
+     <string name="lblNotificationRealtimeDescription">Dient zur Aufzählung bereits dursuchter Dateien und der Aufrechthaltung des aktiven Scan\'s im Hintergrund</string>
+     <string name="lblNotificationRealtimeText">Bekannte Schadsoftware wird in Echtzeit erkannt</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Echtzeit-Scanner wurde gestoppt</string>
++    <string name="lblNotificationRealtimeStopped">Echtzeit-Scanner wurde gestoppt</string>
+     <string name="lblNotificationRealtimeDetection">Schadsoftware gefunden:</string>
+     <string name="lblRealtimeScannerToggle">Echtzeit-Scanner</string>
+     <string name="lblReset">Zurücksetzen</string>
+diff --git a/app/src/main/res/values-de/veliqen.xml b/app/src/main/res/values-de/veliqen.xml
+new file mode 100644
+index 0000000..2380a03
+--- /dev/null
++++ b/app/src/main/res/values-de/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Virenschutz</string>
++    <string name="vq_realtime_label">Echtzeitschutz</string>
++    <string name="vq_results_title">Scanergebnisse</string>
++    <string name="vq_results_menu">Ergebnisse</string>
++    <string name="vq_results_empty">Nichts gefunden</string>
++    <string name="vq_results_delete">Datei löschen</string>
++    <string name="vq_results_uninstall">App deinstallieren</string>
++    <string name="vq_results_vt">Auf VirusTotal prüfen</string>
++    <string name="vq_results_ignore">Ignorieren</string>
++    <string name="vq_results_found">Bedrohungen gefunden: %1$d. Unter „Ergebnisse“ entscheiden Sie, was damit geschieht.</string>
++    <string name="vq_see_results">Zu den Ergebnissen hinzugefügt</string>
++    <string name="vq_mirror_auto">Automatisch (schnellster)</string>
++    <string name="vq_mirror_checking">wird geprüft…</string>
++    <string name="vq_mirror_no_answer">keine Antwort</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Datenbankserver: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (Rohdateien)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (Rohdateien)</string>
++    <string name="vq_reset_db">Datenbanken löschen und neu laden</string>
++    <string name="vq_reset_db_confirm">Die geladenen Datenbanken werden gelöscht und vom gewählten Server neu geladen.</string>
++    <string name="vq_results_match">Mögliche Bedrohung</string>
++</resources>
+diff --git a/app/src/main/res/values-el/strings.xml b/app/src/main/res/values-el/strings.xml
+index a3fc1dd..e36f452 100644
+--- a/app/src/main/res/values-el/strings.xml
++++ b/app/src/main/res/values-el/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Σάρωση σε πραγματικό χρόνο</string>
+     <string name="lblNotificationRealtimeDescription">Χρησιμοποιείται για να εμφανίζει τον αριθμό των αρχείων που σαρώνονται και για να διατηρεί την υπηρεσία στο παρασκήνιο</string>
+     <string name="lblNotificationRealtimeText">Το γνωστό κακόβουλο λογισμικό θα ανιχνεύεται σε πραγματικό χρόνο</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Η σάρωση σε πραγματικό χρόνο σταμάτησε</string>
++    <string name="lblNotificationRealtimeStopped">Η σάρωση σε πραγματικό χρόνο σταμάτησε</string>
+     <string name="lblNotificationRealtimeDetection">Ανιχνεύτηκε κακόβουλο λογισμικό:</string>
+     <string name="lblRealtimeScannerToggle">Σάρωση σε πραγματικό χρόνο</string>
+     <string name="lblReset">Επαναφορά</string>
+diff --git a/app/src/main/res/values-es/strings.xml b/app/src/main/res/values-es/strings.xml
+index 7656f3c..75daaaf 100644
+--- a/app/src/main/res/values-es/strings.xml
++++ b/app/src/main/res/values-es/strings.xml
+@@ -18,7 +18,7 @@
+     <string name="lblNotificationRealtimeTitle">Escáner en tiempo real</string>
+     <string name="lblNotificationRealtimeDescription">Se utiliza para mostrar el contador de archivos escaneados y mantener el servicio en segundo plano</string>
+     <string name="lblNotificationRealtimeText">El software malicioso conocido se detecta en tiempo real</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Escaneo en tiempo real detenido</string>
++    <string name="lblNotificationRealtimeStopped">Escaneo en tiempo real detenido</string>
+     <string name="lblNotificationRealtimeDetection">Software malicioso detectado:</string>
+     <string name="lblRealtimeScannerToggle">Escáner en tiempo real</string>
+     <string name="lblReset">Reiniciar</string>
+diff --git a/app/src/main/res/values-es/veliqen.xml b/app/src/main/res/values-es/veliqen.xml
+new file mode 100644
+index 0000000..3fdf2d2
+--- /dev/null
++++ b/app/src/main/res/values-es/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivirus</string>
++    <string name="vq_realtime_label">Protección en tiempo real</string>
++    <string name="vq_results_title">Resultados del análisis</string>
++    <string name="vq_results_menu">Resultados</string>
++    <string name="vq_results_empty">No se encontró nada</string>
++    <string name="vq_results_delete">Eliminar archivo</string>
++    <string name="vq_results_uninstall">Desinstalar app</string>
++    <string name="vq_results_vt">Comprobar en VirusTotal</string>
++    <string name="vq_results_ignore">Ignorar</string>
++    <string name="vq_results_found">Amenazas encontradas: %1$d. Abre Resultados para decidir qué hacer.</string>
++    <string name="vq_see_results">Añadido a Resultados</string>
++    <string name="vq_mirror_auto">Automático (el más rápido)</string>
++    <string name="vq_mirror_checking">comprobando…</string>
++    <string name="vq_mirror_no_answer">sin respuesta</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Servidor de bases: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (archivos directos)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (archivos directos)</string>
++    <string name="vq_reset_db">Borrar bases y descargarlas de nuevo</string>
++    <string name="vq_reset_db_confirm">Las bases descargadas se borrarán y se descargarán de nuevo del servidor elegido.</string>
++    <string name="vq_results_match">Posible amenaza</string>
++</resources>
+diff --git a/app/src/main/res/values-et/strings.xml b/app/src/main/res/values-et/strings.xml
+index 40cb2d6..c3665bc 100644
+--- a/app/src/main/res/values-et/strings.xml
++++ b/app/src/main/res/values-et/strings.xml
+@@ -21,7 +21,7 @@
+     <string name="lblNotificationRealtimeTitle">Kontrolli reaalajas</string>
+     <string name="lblNotificationRealtimeDescription">See eelistus hoiab taustateenust töös ja kuvab kontrollitud failide loendit</string>
+     <string name="lblNotificationRealtimeText">Tuvastame teadaoleva pahavara reaalajas</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Reaalajas kontroll on peatatud</string>
++    <string name="lblNotificationRealtimeStopped">Reaalajas kontroll on peatatud</string>
+     <string name="lblNotificationRealtimeDetection">Tuvastasime pahavara:</string>
+     <string name="lblRealtimeScannerToggle">Kontroll reaalajas</string>
+     <string name="lblReset">Lähtesta</string>
+diff --git a/app/src/main/res/values-fa/veliqen.xml b/app/src/main/res/values-fa/veliqen.xml
+new file mode 100644
+index 0000000..ba80f19
+--- /dev/null
++++ b/app/src/main/res/values-fa/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">آنتی‌ویروس</string>
++    <string name="vq_realtime_label">محافظت هم‌زمان</string>
++    <string name="vq_results_title">نتایج اسکن</string>
++    <string name="vq_results_menu">نتایج</string>
++    <string name="vq_results_empty">چیزی پیدا نشد</string>
++    <string name="vq_results_delete">حذف فایل</string>
++    <string name="vq_results_uninstall">حذف برنامه</string>
++    <string name="vq_results_vt">بررسی در VirusTotal</string>
++    <string name="vq_results_ignore">نادیده گرفتن</string>
++    <string name="vq_results_found">تهدیدهای پیدا شده: %1$d. برای تصمیم درباره آن‌ها «نتایج» را باز کنید.</string>
++    <string name="vq_see_results">به «نتایج» اضافه شد</string>
++    <string name="vq_mirror_auto">خودکار (سریع‌ترین)</string>
++    <string name="vq_mirror_checking">در حال بررسی…</string>
++    <string name="vq_mirror_no_answer">بدون پاسخ</string>
++    <string name="vq_mirror_ms">%1$d میلی‌ثانیه</string>
++    <string name="vq_mirror_picked">سرور پایگاه داده: %1$s (%2$d میلی‌ثانیه)</string>
++    <string name="vq_mirror_github_raw">GitHub (فایل مستقیم)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (فایل مستقیم)</string>
++    <string name="vq_reset_db">حذف پایگاه‌های داده و دانلود دوباره</string>
++    <string name="vq_reset_db_confirm">پایگاه‌های داده دانلودشده حذف و از سرور انتخاب‌شده دوباره دانلود می‌شوند.</string>
++    <string name="vq_results_match">تهدید احتمالی</string>
++</resources>
+diff --git a/app/src/main/res/values-fi/strings.xml b/app/src/main/res/values-fi/strings.xml
+index 9955bb7..4093d16 100644
+--- a/app/src/main/res/values-fi/strings.xml
++++ b/app/src/main/res/values-fi/strings.xml
+@@ -17,7 +17,7 @@
+     <string name="lblNotificationRealtimeTitle">Reaaliaikainen tarkistus</string>
+     <string name="lblNotificationRealtimeDescription">Käytetään näyttämään tarkistettujen tiedostojen laskuri ja ylläpitämään taustapalvelua</string>
+     <string name="lblNotificationRealtimeText">Tunnetut haittaohjelmat havaitaan reaaliajassa</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Reaaliaikainen tarkistus pysäytetty</string>
++    <string name="lblNotificationRealtimeStopped">Reaaliaikainen tarkistus pysäytetty</string>
+     <string name="lblNotificationRealtimeDetection">Haittaohjelma havaittu:</string>
+     <string name="lblRealtimeScannerToggle">Reaaliaikainen tarkistus</string>
+     <string name="lblReset">Palauta</string>
+diff --git a/app/src/main/res/values-fr/strings.xml b/app/src/main/res/values-fr/strings.xml
+index ff30781..4cdc6a6 100644
+--- a/app/src/main/res/values-fr/strings.xml
++++ b/app/src/main/res/values-fr/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Analyser en temps réel</string>
+     <string name="lblNotificationRealtimeDescription">Utilisé pour montrer les fichiers scannés compteur et maintenir le service de fond</string>
+     <string name="lblNotificationRealtimeText">Les logiciels malveillants connus seront détectés en temps réel</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia : Scanner en temps réel a été arrêté</string>
++    <string name="lblNotificationRealtimeStopped">Scanner en temps réel a été arrêté</string>
+     <string name="lblNotificationRealtimeDetection">Logiciel malveillant détecté :</string>
+     <string name="lblRealtimeScannerToggle">Scanner en temps réel</string>
+     <string name="lblReset">Réinitialiser</string>
+diff --git a/app/src/main/res/values-fr/veliqen.xml b/app/src/main/res/values-fr/veliqen.xml
+new file mode 100644
+index 0000000..a39dec5
+--- /dev/null
++++ b/app/src/main/res/values-fr/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivirus</string>
++    <string name="vq_realtime_label">Protection en temps réel</string>
++    <string name="vq_results_title">Résultats de l’analyse</string>
++    <string name="vq_results_menu">Résultats</string>
++    <string name="vq_results_empty">Rien trouvé</string>
++    <string name="vq_results_delete">Supprimer le fichier</string>
++    <string name="vq_results_uninstall">Désinstaller l’app</string>
++    <string name="vq_results_vt">Vérifier sur VirusTotal</string>
++    <string name="vq_results_ignore">Ignorer</string>
++    <string name="vq_results_found">Menaces trouvées : %1$d. Ouvrez Résultats pour décider quoi en faire.</string>
++    <string name="vq_see_results">Ajouté aux résultats</string>
++    <string name="vq_mirror_auto">Automatique (le plus rapide)</string>
++    <string name="vq_mirror_checking">vérification…</string>
++    <string name="vq_mirror_no_answer">pas de réponse</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Serveur de bases : %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (fichiers bruts)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (fichiers bruts)</string>
++    <string name="vq_reset_db">Supprimer les bases et les retélécharger</string>
++    <string name="vq_reset_db_confirm">Les bases téléchargées seront supprimées puis retéléchargées depuis le serveur choisi.</string>
++    <string name="vq_results_match">Menace possible</string>
++</resources>
+diff --git a/app/src/main/res/values-gl/strings.xml b/app/src/main/res/values-gl/strings.xml
+index eb55819..3c6ea01 100644
+--- a/app/src/main/res/values-gl/strings.xml
++++ b/app/src/main/res/values-gl/strings.xml
+@@ -9,7 +9,7 @@
+     <string name="lblFullCredits">Crédito</string>
+     <string name="lblScanApps">Examinar APKs de App</string>
+     <string name="lblScanRemovable">Scan Removable Storage</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Detívose o Exame en tempo real</string>
++    <string name="lblNotificationRealtimeStopped">Detívose o Exame en tempo real</string>
+     <string name="lblReset">Restablecer</string>
+     <string name="lblOverride">Sobreescribir</string>
+     <string name="main_database_download_error">Non se descargou o ficheiro, código da resposta %s</string>
+diff --git a/app/src/main/res/values-hr/strings.xml b/app/src/main/res/values-hr/strings.xml
+index ff3f419..227194c 100644
+--- a/app/src/main/res/values-hr/strings.xml
++++ b/app/src/main/res/values-hr/strings.xml
+@@ -43,7 +43,7 @@
+     <string name="lblScanExternal">Skeniraj vanjsku pohranu</string>
+     <string name="lblNotificationMalwareDetectionDescription">Koristi se za upozorenje kada se otkrije zlonamjerni softver</string>
+     <string name="lblNotificationRealtimeText">Poznati zlonamjerni softver bit će otkriven u stvarnom vremenu</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Zaustavljeno skeniranje u stvarnom vremenu</string>
++    <string name="lblNotificationRealtimeStopped">Zaustavljeno skeniranje u stvarnom vremenu</string>
+     <string name="main_database_updating">Ažuriranje %s baza podataka…</string>
+     <string name="main_no_database_available">Nema dostupne baze podataka, ne skenira se…</string>
+     <string name="main_cancelling_scan">Otkazivanje skeniranja…</string>
+diff --git a/app/src/main/res/values-in/strings.xml b/app/src/main/res/values-in/strings.xml
+index da360e8..65ee938 100644
+--- a/app/src/main/res/values-in/strings.xml
++++ b/app/src/main/res/values-in/strings.xml
+@@ -18,7 +18,7 @@
+     <string name="lblNotificationMalwareDetectionTitle">Deteksi Perangkat Perusak (Malware)</string>
+     <string name="lblNotificationRealtimeDescription">Digunakan untuk menampilkan jumlah berkas yang dipindai dan mempertahankan agar aplikasi berjalan di latar</string>
+     <string name="lblNotificationRealtimeText">Notifikasi perangkat perusak yang terdeteksi dalam waktu langsung</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Pemindaian secara Waktu Langsung Berhenti</string>
++    <string name="lblNotificationRealtimeStopped">Pemindaian secara Waktu Langsung Berhenti</string>
+     <string name="lblReset">Atur ulang</string>
+     <string name="lblOverride">Ambil alih</string>
+     <string name="main_database_override">Menggunakan peladen %s</string>
+diff --git a/app/src/main/res/values-in/veliqen.xml b/app/src/main/res/values-in/veliqen.xml
+new file mode 100644
+index 0000000..b19f4bc
+--- /dev/null
++++ b/app/src/main/res/values-in/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivirus</string>
++    <string name="vq_realtime_label">Perlindungan waktu nyata</string>
++    <string name="vq_results_title">Hasil pemindaian</string>
++    <string name="vq_results_menu">Hasil</string>
++    <string name="vq_results_empty">Tidak ada yang ditemukan</string>
++    <string name="vq_results_delete">Hapus file</string>
++    <string name="vq_results_uninstall">Uninstal aplikasi</string>
++    <string name="vq_results_vt">Periksa di VirusTotal</string>
++    <string name="vq_results_ignore">Abaikan</string>
++    <string name="vq_results_found">Ancaman ditemukan: %1$d. Buka Hasil untuk menentukan tindakannya.</string>
++    <string name="vq_see_results">Ditambahkan ke Hasil</string>
++    <string name="vq_mirror_auto">Otomatis (tercepat)</string>
++    <string name="vq_mirror_checking">memeriksa…</string>
++    <string name="vq_mirror_no_answer">tidak ada jawaban</string>
++    <string name="vq_mirror_ms">%1$d md</string>
++    <string name="vq_mirror_picked">Server basis data: %1$s (%2$d md)</string>
++    <string name="vq_mirror_github_raw">GitHub (file langsung)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (file langsung)</string>
++    <string name="vq_reset_db">Hapus basis data dan unduh ulang</string>
++    <string name="vq_reset_db_confirm">Basis data yang diunduh akan dihapus dan diunduh ulang dari server yang dipilih.</string>
++    <string name="vq_results_match">Kemungkinan ancaman</string>
++</resources>
+diff --git a/app/src/main/res/values-it/strings.xml b/app/src/main/res/values-it/strings.xml
+index fec0a4e..88e97b0 100644
+--- a/app/src/main/res/values-it/strings.xml
++++ b/app/src/main/res/values-it/strings.xml
+@@ -18,7 +18,7 @@
+     <string name="lblNotificationRealtimeTitle">Scansione in tempo reale</string>
+     <string name="lblNotificationRealtimeDescription">Indica il numero di file scansionati e mantiene il servizio in esecuzione in background</string>
+     <string name="lblNotificationRealtimeText">Il malware sarà rilevato in tempo reale</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: la scansione in tempo reale è stata interrotta</string>
++    <string name="lblNotificationRealtimeStopped">la scansione in tempo reale è stata interrotta</string>
+     <string name="lblNotificationRealtimeDetection">Malware rilevato:</string>
+     <string name="lblRealtimeScannerToggle">Scansione in tempo reale</string>
+     <string name="lblReset">Reset</string>
+diff --git a/app/src/main/res/values-it/veliqen.xml b/app/src/main/res/values-it/veliqen.xml
+new file mode 100644
+index 0000000..2f51535
+--- /dev/null
++++ b/app/src/main/res/values-it/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivirus</string>
++    <string name="vq_realtime_label">Protezione in tempo reale</string>
++    <string name="vq_results_title">Risultati della scansione</string>
++    <string name="vq_results_menu">Risultati</string>
++    <string name="vq_results_empty">Nessuna minaccia</string>
++    <string name="vq_results_delete">Elimina file</string>
++    <string name="vq_results_uninstall">Disinstalla app</string>
++    <string name="vq_results_vt">Controlla su VirusTotal</string>
++    <string name="vq_results_ignore">Ignora</string>
++    <string name="vq_results_found">Minacce trovate: %1$d. Apri Risultati per decidere cosa farne.</string>
++    <string name="vq_see_results">Aggiunto ai risultati</string>
++    <string name="vq_mirror_auto">Automatico (il più veloce)</string>
++    <string name="vq_mirror_checking">verifica…</string>
++    <string name="vq_mirror_no_answer">nessuna risposta</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Server dei database: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (file diretti)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (file diretti)</string>
++    <string name="vq_reset_db">Elimina i database e riscaricali</string>
++    <string name="vq_reset_db_confirm">I database scaricati verranno eliminati e riscaricati dal server scelto.</string>
++    <string name="vq_results_match">Possibile minaccia</string>
++</resources>
+diff --git a/app/src/main/res/values-iw/strings.xml b/app/src/main/res/values-iw/strings.xml
+index a5d1ab4..ada2256 100644
+--- a/app/src/main/res/values-iw/strings.xml
++++ b/app/src/main/res/values-iw/strings.xml
+@@ -53,7 +53,7 @@
+     <string name="detections_none">לא נמצאו התאמות :)</string>
+     <string name="lblFullCredits">קרדיטים</string>
+     <string name="main_database_not_changed">קובץ לא השתנה</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: הסריקה בזמן אמת הופסקה</string>
++    <string name="lblNotificationRealtimeStopped">הסריקה בזמן אמת הופסקה</string>
+     <string name="lblScanRemovable">סריקת אחסון נתיק</string>
+     <string name="lblScanApps">סריקת חבילות אפליקצייה</string>
+     <string name="lblDatabaseServer">עקיפת שרת מסד הנתונים</string>
+diff --git a/app/src/main/res/values-ja/strings.xml b/app/src/main/res/values-ja/strings.xml
+index 72f3f26..1ced818 100644
+--- a/app/src/main/res/values-ja/strings.xml
++++ b/app/src/main/res/values-ja/strings.xml
+@@ -37,7 +37,7 @@
+     <string name="lblScanRemovable">Scan Removable Storage</string>
+     <string name="lblNotificationMalwareDetectionTitle">マルウェアを検出</string>
+     <string name="lblNotificationRealtimeDescription">バックグラウンドサービスを維持するためと、スキャンされたファイルを表示するために利用</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: リアルタイム検出が停止されました</string>
++    <string name="lblNotificationRealtimeStopped">リアルタイム検出が停止されました</string>
+     <string name="lblRealtimeScannerToggle">リアルタイムスキャナ</string>
+     <string name="lblOverride">上書き</string>
+     <string name="main_database_download_success">ダウンロード成功</string>
+diff --git a/app/src/main/res/values-ja/veliqen.xml b/app/src/main/res/values-ja/veliqen.xml
+new file mode 100644
+index 0000000..8daeb65
+--- /dev/null
++++ b/app/src/main/res/values-ja/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">ウイルス対策</string>
++    <string name="vq_realtime_label">リアルタイム保護</string>
++    <string name="vq_results_title">スキャン結果</string>
++    <string name="vq_results_menu">結果</string>
++    <string name="vq_results_empty">何も見つかりませんでした</string>
++    <string name="vq_results_delete">ファイルを削除</string>
++    <string name="vq_results_uninstall">アプリをアンインストール</string>
++    <string name="vq_results_vt">VirusTotal で確認</string>
++    <string name="vq_results_ignore">無視</string>
++    <string name="vq_results_found">脅威が %1$d 件見つかりました。「結果」で対処してください。</string>
++    <string name="vq_see_results">「結果」に追加しました</string>
++    <string name="vq_mirror_auto">自動（最速）</string>
++    <string name="vq_mirror_checking">確認中…</string>
++    <string name="vq_mirror_no_answer">応答なし</string>
++    <string name="vq_mirror_ms">%1$d ミリ秒</string>
++    <string name="vq_mirror_picked">データベースサーバー: %1$s（%2$d ミリ秒）</string>
++    <string name="vq_mirror_github_raw">GitHub（ファイル直接）</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg（ファイル直接）</string>
++    <string name="vq_reset_db">データベースを削除して再ダウンロード</string>
++    <string name="vq_reset_db_confirm">ダウンロード済みのデータベースを削除し、選択したサーバーから再ダウンロードします。</string>
++    <string name="vq_results_match">脅威の可能性</string>
++</resources>
+diff --git a/app/src/main/res/values-pl/strings.xml b/app/src/main/res/values-pl/strings.xml
+index b6534c6..2c685e4 100644
+--- a/app/src/main/res/values-pl/strings.xml
++++ b/app/src/main/res/values-pl/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Skaner w czasie rzeczywistym</string>
+     <string name="lblNotificationRealtimeDescription">Wykorzystywane dla wyświetlania licznika skanowanych plików i utrzymywania usługi w tle</string>
+     <string name="lblNotificationRealtimeText">Znane złośliwe oprogramowanie będzie wykrywane w czasie rzeczywistym</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Zatrzymano skanowanie w czasie rzeczywistym</string>
++    <string name="lblNotificationRealtimeStopped">Zatrzymano skanowanie w czasie rzeczywistym</string>
+     <string name="lblNotificationRealtimeDetection">Wykryto złośliwe oprogramowanie:</string>
+     <string name="lblRealtimeScannerToggle">Skaner w czasie rzeczywistym</string>
+     <string name="lblReset">Resetuj</string>
+diff --git a/app/src/main/res/values-pt-rBR/strings.xml b/app/src/main/res/values-pt-rBR/strings.xml
+index fc4e4fd..8952d86 100644
+--- a/app/src/main/res/values-pt-rBR/strings.xml
++++ b/app/src/main/res/values-pt-rBR/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Busca em Tempo Real</string>
+     <string name="lblNotificationRealtimeDescription">Usado para mostrar o contador de arquivos escaneados e manter o serviço em segundo plano</string>
+     <string name="lblNotificationRealtimeText">Malware conhecido será detectado em tempo real</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: A varredura em tempo real foi interrompida</string>
++    <string name="lblNotificationRealtimeStopped">A varredura em tempo real foi interrompida</string>
+     <string name="lblNotificationRealtimeDetection">Malware Detectado:</string>
+     <string name="lblRealtimeScannerToggle">Buscar em Tempo Real</string>
+     <string name="lblReset">Redefinir</string>
+diff --git a/app/src/main/res/values-pt/strings.xml b/app/src/main/res/values-pt/strings.xml
+index 5186ed8..f422a73 100644
+--- a/app/src/main/res/values-pt/strings.xml
++++ b/app/src/main/res/values-pt/strings.xml
+@@ -17,7 +17,7 @@
+     <string name="lblNotificationRealtimeTitle">Análise em tempo real</string>
+     <string name="lblNotificationRealtimeDescription">Usado para mostrar contador de arquivos analisados e manter o serviço de segundo plano</string>
+     <string name="lblNotificationRealtimeText">O malware conhecido será detectado em tempo real</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Análise em tempo real parou</string>
++    <string name="lblNotificationRealtimeStopped">Análise em tempo real parou</string>
+     <string name="lblNotificationRealtimeDetection">Malware detectado:</string>
+     <string name="lblRealtimeScannerToggle">Analisar em tempo real</string>
+     <string name="main_database_updating">Atualizando %s base de dados…</string>
+diff --git a/app/src/main/res/values-pt/veliqen.xml b/app/src/main/res/values-pt/veliqen.xml
+new file mode 100644
+index 0000000..ab6b933
+--- /dev/null
++++ b/app/src/main/res/values-pt/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivírus</string>
++    <string name="vq_realtime_label">Proteção em tempo real</string>
++    <string name="vq_results_title">Resultados da verificação</string>
++    <string name="vq_results_menu">Resultados</string>
++    <string name="vq_results_empty">Nada encontrado</string>
++    <string name="vq_results_delete">Apagar arquivo</string>
++    <string name="vq_results_uninstall">Desinstalar app</string>
++    <string name="vq_results_vt">Verificar no VirusTotal</string>
++    <string name="vq_results_ignore">Ignorar</string>
++    <string name="vq_results_found">Ameaças encontradas: %1$d. Abra Resultados para decidir o que fazer.</string>
++    <string name="vq_see_results">Adicionado aos resultados</string>
++    <string name="vq_mirror_auto">Automático (o mais rápido)</string>
++    <string name="vq_mirror_checking">verificando…</string>
++    <string name="vq_mirror_no_answer">sem resposta</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Servidor de bases: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (arquivos diretos)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (arquivos diretos)</string>
++    <string name="vq_reset_db">Apagar bases e baixar de novo</string>
++    <string name="vq_reset_db_confirm">As bases baixadas serão apagadas e baixadas de novo do servidor escolhido.</string>
++    <string name="vq_results_match">Possível ameaça</string>
++</resources>
+diff --git a/app/src/main/res/values-ro/strings.xml b/app/src/main/res/values-ro/strings.xml
+index 454ae2e..035c411 100644
+--- a/app/src/main/res/values-ro/strings.xml
++++ b/app/src/main/res/values-ro/strings.xml
+@@ -50,7 +50,7 @@
+     <string name="lblFullCredits">Credite</string>
+     <string name="lblNotificationRealtimeTitle">Scaner in timp real</string>
+     <string name="lblNotificationRealtimeText">Malware-urile cunoscute vor fi detectate in timp real</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Scanarea în timp real a fost oprită</string>
++    <string name="lblNotificationRealtimeStopped">Scanarea în timp real a fost oprită</string>
+     <string name="lblRealtimeScannerToggle">Scaner in timp real</string>
+     <string name="main_database_override">Se utilizează serverul %s</string>
+     <string name="main_database_download_error">Fișierul nu a fost descărcat, cod de răspuns %s</string>
+diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
+index 52ded7e..1755b17 100644
+--- a/app/src/main/res/values-ru/strings.xml
++++ b/app/src/main/res/values-ru/strings.xml
+@@ -18,7 +18,7 @@
+     <string name="lblNotificationRealtimeTitle">Сканер в реальном времени</string>
+     <string name="lblNotificationRealtimeDescription">Используется для отображения счетчика просканированных файлов и поддержки фоновой службы</string>
+     <string name="lblNotificationRealtimeText">Вредоносное ПО обнаруживается в реальном времени</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: сканирование в реальном времени остановлено</string>
++    <string name="lblNotificationRealtimeStopped">Сканирование в реальном времени остановлено</string>
+     <string name="lblNotificationRealtimeDetection">Обнаружено вредоносное ПО:</string>
+     <string name="lblRealtimeScannerToggle">Сканер в реальном времени</string>
+     <string name="lblReset">Сбросить</string>
+diff --git a/app/src/main/res/values-ru/veliqen.xml b/app/src/main/res/values-ru/veliqen.xml
+new file mode 100644
+index 0000000..5f3e21c
+--- /dev/null
++++ b/app/src/main/res/values-ru/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Антивирус</string>
++    <string name="vq_realtime_label">Постоянная защита</string>
++    <string name="vq_results_title">Результаты проверки</string>
++    <string name="vq_results_menu">Результаты</string>
++    <string name="vq_results_empty">Угроз не найдено</string>
++    <string name="vq_results_delete">Удалить файл</string>
++    <string name="vq_results_uninstall">Удалить приложение</string>
++    <string name="vq_results_vt">Проверить на VirusTotal</string>
++    <string name="vq_results_ignore">Пропустить</string>
++    <string name="vq_results_found">Найдено угроз: %1$d. Откройте «Результаты», чтобы решить, что с ними делать.</string>
++    <string name="vq_see_results">Добавлено в «Результаты»</string>
++    <string name="vq_mirror_auto">Автоматически (самый быстрый)</string>
++    <string name="vq_mirror_checking">проверка…</string>
++    <string name="vq_mirror_no_answer">нет ответа</string>
++    <string name="vq_mirror_ms">%1$d мс</string>
++    <string name="vq_mirror_picked">Сервер баз: %1$s (%2$d мс)</string>
++    <string name="vq_mirror_github_raw">GitHub (файлы напрямую)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (файлы напрямую)</string>
++    <string name="vq_reset_db">Удалить базы и скачать заново</string>
++    <string name="vq_reset_db_confirm">Скачанные базы будут удалены и загружены заново с выбранного сервера.</string>
++    <string name="vq_results_match">Возможная угроза</string>
++</resources>
+diff --git a/app/src/main/res/values-sk/strings.xml b/app/src/main/res/values-sk/strings.xml
+index 269d8cd..25dd01b 100644
+--- a/app/src/main/res/values-sk/strings.xml
++++ b/app/src/main/res/values-sk/strings.xml
+@@ -13,7 +13,7 @@
+     <string name="lblNotificationMalwareDetectionTitle">Detekcia škodlivého softvéru</string>
+     <string name="lblNotificationRealtimeTitle">Skenovať v reálnom čase</string>
+     <string name="lblNotificationRealtimeDescription">Slúži na zobrazenie počtu skenovaných súborov a udržiavanie služby na pozadí</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Skenovanie v reálnom čase sa zastavilo</string>
++    <string name="lblNotificationRealtimeStopped">Skenovanie v reálnom čase sa zastavilo</string>
+     <string name="lblRealtimeScannerToggle">Skenovať v reálnom čase</string>
+     <string name="lblReset">Obnovenie</string>
+     <string name="lblOverride">Prepísať</string>
+diff --git a/app/src/main/res/values-tr/strings.xml b/app/src/main/res/values-tr/strings.xml
+index 641421a..0d8fba3 100644
+--- a/app/src/main/res/values-tr/strings.xml
++++ b/app/src/main/res/values-tr/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">Gerçek zamanlı tarayıcı</string>
+     <string name="lblNotificationRealtimeDescription">Taranan dosya sayacını göstermek ve arka plan servisinin devamı için kullanılır</string>
+     <string name="lblNotificationRealtimeText">Bilinen kötücüller gerçek zamanlı olarak tespit edilecektir</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Gerçek Zamanlı Tarama Durduruldu</string>
++    <string name="lblNotificationRealtimeStopped">Gerçek Zamanlı Tarama Durduruldu</string>
+     <string name="lblNotificationRealtimeDetection">Kötücül Yazılım Tespit Edildi:</string>
+     <string name="lblRealtimeScannerToggle">Gerçek Zamanlı Tarayıcı</string>
+     <string name="lblReset">Sıfırla</string>
+diff --git a/app/src/main/res/values-tr/veliqen.xml b/app/src/main/res/values-tr/veliqen.xml
+new file mode 100644
+index 0000000..0930b9a
+--- /dev/null
++++ b/app/src/main/res/values-tr/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivirüs</string>
++    <string name="vq_realtime_label">Gerçek zamanlı koruma</string>
++    <string name="vq_results_title">Tarama sonuçları</string>
++    <string name="vq_results_menu">Sonuçlar</string>
++    <string name="vq_results_empty">Hiçbir şey bulunmadı</string>
++    <string name="vq_results_delete">Dosyayı sil</string>
++    <string name="vq_results_uninstall">Uygulamayı kaldır</string>
++    <string name="vq_results_vt">VirusTotal’da kontrol et</string>
++    <string name="vq_results_ignore">Yoksay</string>
++    <string name="vq_results_found">Bulunan tehdit: %1$d. Ne yapacağınıza karar vermek için Sonuçlar’ı açın.</string>
++    <string name="vq_see_results">Sonuçlara eklendi</string>
++    <string name="vq_mirror_auto">Otomatik (en hızlı)</string>
++    <string name="vq_mirror_checking">kontrol ediliyor…</string>
++    <string name="vq_mirror_no_answer">yanıt yok</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Veritabanı sunucusu: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (ham dosyalar)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (ham dosyalar)</string>
++    <string name="vq_reset_db">Veritabanlarını sil ve yeniden indir</string>
++    <string name="vq_reset_db_confirm">İndirilen veritabanları silinip seçilen sunucudan yeniden indirilecek.</string>
++    <string name="vq_results_match">Olası tehdit</string>
++</resources>
+diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
+index 047e9f1..7ee8966 100644
+--- a/app/src/main/res/values-uk/strings.xml
++++ b/app/src/main/res/values-uk/strings.xml
+@@ -59,7 +59,7 @@
+     <string name="lblNotificationRealtimeDescription">Використовується для відображення лічильника відсканованих файлів й підтримки фонової служби</string>
+     <string name="main_files_pending_scan">%s файлів, що очікують на перевірку</string>
+     <string name="lblNotificationRealtimeText">Відомі шкідливі застосунки будуть виявлятися в режимі реального часу</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Сканування у реальному часі зупинено</string>
++    <string name="lblNotificationRealtimeStopped">Сканування у реальному часі зупинено</string>
+     <string name="lblRealtimeScannerToggle">Сканер у реальному часі</string>
+     <string name="lblOverride">Перевизначити</string>
+     <string name="main_database_updating">Оновлення %s баз даних…</string>
+diff --git a/app/src/main/res/values-uk/veliqen.xml b/app/src/main/res/values-uk/veliqen.xml
+new file mode 100644
+index 0000000..acaae2c
+--- /dev/null
++++ b/app/src/main/res/values-uk/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Антивірус</string>
++    <string name="vq_realtime_label">Постійний захист</string>
++    <string name="vq_results_title">Результати перевірки</string>
++    <string name="vq_results_menu">Результати</string>
++    <string name="vq_results_empty">Загроз не знайдено</string>
++    <string name="vq_results_delete">Видалити файл</string>
++    <string name="vq_results_uninstall">Видалити застосунок</string>
++    <string name="vq_results_vt">Перевірити на VirusTotal</string>
++    <string name="vq_results_ignore">Пропустити</string>
++    <string name="vq_results_found">Знайдено загроз: %1$d. Відкрийте «Результати», щоб вирішити, що з ними робити.</string>
++    <string name="vq_see_results">Додано до «Результатів»</string>
++    <string name="vq_mirror_auto">Автоматично (найшвидший)</string>
++    <string name="vq_mirror_checking">перевірка…</string>
++    <string name="vq_mirror_no_answer">немає відповіді</string>
++    <string name="vq_mirror_ms">%1$d мс</string>
++    <string name="vq_mirror_picked">Сервер баз: %1$s (%2$d мс)</string>
++    <string name="vq_mirror_github_raw">GitHub (файли напряму)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (файли напряму)</string>
++    <string name="vq_reset_db">Видалити бази й завантажити знову</string>
++    <string name="vq_reset_db_confirm">Завантажені бази буде видалено й завантажено знову з вибраного сервера.</string>
++    <string name="vq_results_match">Можлива загроза</string>
++</resources>
+diff --git a/app/src/main/res/values-vi/veliqen.xml b/app/src/main/res/values-vi/veliqen.xml
+new file mode 100644
+index 0000000..b4b5f43
+--- /dev/null
++++ b/app/src/main/res/values-vi/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Chống virus</string>
++    <string name="vq_realtime_label">Bảo vệ thời gian thực</string>
++    <string name="vq_results_title">Kết quả quét</string>
++    <string name="vq_results_menu">Kết quả</string>
++    <string name="vq_results_empty">Không tìm thấy gì</string>
++    <string name="vq_results_delete">Xóa tệp</string>
++    <string name="vq_results_uninstall">Gỡ cài đặt ứng dụng</string>
++    <string name="vq_results_vt">Kiểm tra trên VirusTotal</string>
++    <string name="vq_results_ignore">Bỏ qua</string>
++    <string name="vq_results_found">Đã tìm thấy %1$d mối đe dọa. Mở Kết quả để xử lý.</string>
++    <string name="vq_see_results">Đã thêm vào Kết quả</string>
++    <string name="vq_mirror_auto">Tự động (nhanh nhất)</string>
++    <string name="vq_mirror_checking">đang kiểm tra…</string>
++    <string name="vq_mirror_no_answer">không phản hồi</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Máy chủ cơ sở dữ liệu: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (tệp trực tiếp)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (tệp trực tiếp)</string>
++    <string name="vq_reset_db">Xóa cơ sở dữ liệu và tải lại</string>
++    <string name="vq_reset_db_confirm">Cơ sở dữ liệu đã tải sẽ bị xóa và tải lại từ máy chủ đã chọn.</string>
++    <string name="vq_results_match">Mối đe dọa có thể</string>
++</resources>
+diff --git a/app/src/main/res/values-zh-rCN/strings.xml b/app/src/main/res/values-zh-rCN/strings.xml
+index 8dcc389..a58bcc3 100644
+--- a/app/src/main/res/values-zh-rCN/strings.xml
++++ b/app/src/main/res/values-zh-rCN/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeTitle">实时扫描</string>
+     <string name="lblNotificationRealtimeDescription">用于显示已扫描文件数量和维护后台服务</string>
+     <string name="lblNotificationRealtimeText">实时检测已知恶意程序</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia：实时扫描已停止</string>
++    <string name="lblNotificationRealtimeStopped">实时扫描已停止</string>
+     <string name="lblNotificationRealtimeDetection">检测到恶意程序：</string>
+     <string name="lblRealtimeScannerToggle">实时扫描</string>
+     <string name="lblReset">重置</string>
+diff --git a/app/src/main/res/values-zh-rCN/veliqen.xml b/app/src/main/res/values-zh-rCN/veliqen.xml
+new file mode 100644
+index 0000000..17bd074
+--- /dev/null
++++ b/app/src/main/res/values-zh-rCN/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">病毒防护</string>
++    <string name="vq_realtime_label">实时防护</string>
++    <string name="vq_results_title">扫描结果</string>
++    <string name="vq_results_menu">结果</string>
++    <string name="vq_results_empty">未发现威胁</string>
++    <string name="vq_results_delete">删除文件</string>
++    <string name="vq_results_uninstall">卸载应用</string>
++    <string name="vq_results_vt">在 VirusTotal 上检查</string>
++    <string name="vq_results_ignore">忽略</string>
++    <string name="vq_results_found">发现 %1$d 个威胁。请打开“结果”进行处理。</string>
++    <string name="vq_see_results">已添加到“结果”</string>
++    <string name="vq_mirror_auto">自动（最快）</string>
++    <string name="vq_mirror_checking">正在检查…</string>
++    <string name="vq_mirror_no_answer">无响应</string>
++    <string name="vq_mirror_ms">%1$d 毫秒</string>
++    <string name="vq_mirror_picked">数据库服务器：%1$s（%2$d 毫秒）</string>
++    <string name="vq_mirror_github_raw">GitHub（直接文件）</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg（直接文件）</string>
++    <string name="vq_reset_db">删除数据库并重新下载</string>
++    <string name="vq_reset_db_confirm">已下载的数据库将被删除，并从所选服务器重新下载。</string>
++    <string name="vq_results_match">可能的威胁</string>
++</resources>
+diff --git a/app/src/main/res/values-zh-rTW/strings.xml b/app/src/main/res/values-zh-rTW/strings.xml
+index 042717d..c556a87 100644
+--- a/app/src/main/res/values-zh-rTW/strings.xml
++++ b/app/src/main/res/values-zh-rTW/strings.xml
+@@ -19,7 +19,7 @@
+     <string name="lblNotificationRealtimeDescription">用於顯示已掃描的檔案數量和維護背景服務</string>
+     <string name="lblNotificationRealtimeText">即時偵測已知的惡意軟體</string>
+     <string name="lblNotificationRealtimeTitle">即時掃描</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia：即時掃描已停止</string>
++    <string name="lblNotificationRealtimeStopped">即時掃描已停止</string>
+     <string name="lblNotificationRealtimeDetection">偵測到惡意軟體：</string>
+     <string name="lblRealtimeScannerToggle">即時掃描</string>
+     <string name="lblReset">重製</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 916c842..f816040 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -21,7 +21,7 @@
+     <string name="lblNotificationRealtimeTitle">Realtime Scanner</string>
+     <string name="lblNotificationRealtimeDescription">Used to show files scanned counter and maintain the background service</string>
+     <string name="lblNotificationRealtimeText">Known malware will be detected in realtime</string>
+-    <string name="lblNotificationRealtimeStopped">Hypatia: Realtime Scanning Stopped</string>
++    <string name="lblNotificationRealtimeStopped">Realtime Scanning Stopped</string>
+     <string name="lblNotificationRealtimeDetection">Malware Detected:</string>
+     <string name="lblRealtimeScannerToggle">Realtime Scanner</string>
+     <string name="lblReset">Reset</string>
+diff --git a/app/src/main/res/values/veliqen.xml b/app/src/main/res/values/veliqen.xml
+new file mode 100644
+index 0000000..b047c35
+--- /dev/null
++++ b/app/src/main/res/values/veliqen.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Antivirus</string>
++    <string name="vq_realtime_label">Realtime protection</string>
++    <string name="vq_results_title">Scan results</string>
++    <string name="vq_results_menu">Results</string>
++    <string name="vq_results_empty">Nothing found</string>
++    <string name="vq_results_delete">Delete file</string>
++    <string name="vq_results_uninstall">Uninstall app</string>
++    <string name="vq_results_vt">Check on VirusTotal</string>
++    <string name="vq_results_ignore">Ignore</string>
++    <string name="vq_results_found">Threats found: %1$d. Open Results to deal with them.</string>
++    <string name="vq_see_results">Added to Results</string>
++    <string name="vq_mirror_auto">Automatic (fastest)</string>
++    <string name="vq_mirror_checking">checking…</string>
++    <string name="vq_mirror_no_answer">no answer</string>
++    <string name="vq_mirror_ms">%1$d ms</string>
++    <string name="vq_mirror_picked">Database server: %1$s (%2$d ms)</string>
++    <string name="vq_mirror_github_raw">GitHub (raw files)</string>
++    <string name="vq_mirror_codeberg_raw">Codeberg (raw files)</string>
++    <string name="vq_reset_db">Delete databases and download again</string>
++    <string name="vq_reset_db_confirm">The downloaded databases will be deleted and downloaded again from the chosen server.</string>
++    <string name="vq_results_match">Possible threat</string>
++</resources>

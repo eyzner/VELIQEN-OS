@@ -1,0 +1,27 @@
+// Hypatia 3.18 (AGPL-3.0, github.com/MaintainTeam/Hypatia, commit c0f9897) built with veliqen-antivirus.patch as
+// com.veliqen.antivirus: no launcher icon (Settings > Enhanced security opens it and switches it on and off),
+// database mirrors with an answer-time test, a reset of the databases, a list of what scans found, and no
+// accessibility link scanner.
+android_app_import {
+    name: "VeliqenAntivirus",
+    apk: "Antivirus.apk",
+    default_dev_cert: true,
+    dex_preopt: { enabled: false },
+    enforce_uses_libs: false,
+    required: [
+        "default-permissions-com.veliqen.antivirus.xml",
+        "sysconfig-com.veliqen.antivirus.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "default-permissions-com.veliqen.antivirus.xml",
+    src: "default-permissions-com.veliqen.antivirus.xml",
+    sub_dir: "default-permissions",
+}
+
+prebuilt_etc {
+    name: "sysconfig-com.veliqen.antivirus.xml",
+    src: "sysconfig-com.veliqen.antivirus.xml",
+    sub_dir: "sysconfig",
+}

@@ -1,0 +1,17 @@
+diff --git a/src/core/config/dns_client.h b/src/core/config/dns_client.h
+index 29333892fc79f14e21a6ae1bd6c5e151cb0d62db..50ca9ee0dc9164267bb7c5675014b5e0db33c18d 100644
+--- a/src/core/config/dns_client.h
++++ b/src/core/config/dns_client.h
+@@ -115,10 +115,10 @@
+  *
+  * It MUST be a C string representation of the server IPv6 address.
+  *
+- * Default value is set to "2001:4860:4860::8888" which is the Google Public DNS IPv6 address.
++ * Default value is set to "2620:fe::fe" which is the Quad9 DNS IPv6 address.
+  */
+ #ifndef OPENTHREAD_CONFIG_DNS_CLIENT_DEFAULT_SERVER_IP6_ADDRESS
+-#define OPENTHREAD_CONFIG_DNS_CLIENT_DEFAULT_SERVER_IP6_ADDRESS "2001:4860:4860::8888"
++#define OPENTHREAD_CONFIG_DNS_CLIENT_DEFAULT_SERVER_IP6_ADDRESS "2620:fe::fe"
+ #endif
+ 
+ /**

@@ -1,0 +1,37 @@
+diff --git a/main/java/com/google/android/setupcompat/template/FooterBarMixin.java b/main/java/com/google/android/setupcompat/template/FooterBarMixin.java
+index 3fcccdf9f7db7a35cff1a6b00d12917c9ea431d1..52539c1a53954078335bec7475b0b1334c69dce8 100644
+--- a/main/java/com/google/android/setupcompat/template/FooterBarMixin.java
++++ b/main/java/com/google/android/setupcompat/template/FooterBarMixin.java
+@@ -1498,6 +1498,15 @@ public class FooterBarMixin implements Mixin {
+     // button style.
+     if (applyPartnerResources) {
+       int color = PartnerConfigHelper.get(context).getColor(context, buttonBackgroundColorConfig);
++      // VELIQEN: there is no Google partner provider here, so partner configs come from the app's
++      // own resources. An app that defines no button color (ManagedProvisioning, AvatarPicker)
++      // reads it as transparent, which turned its primary button into an outlined one with
++      // on-primary text over the window background. A primary button keeps its theme style then.
++      if (usePrimaryStyle
++          && !PartnerConfigHelper.get(context)
++              .isPartnerConfigAvailable(buttonBackgroundColorConfig)) {
++        return overrideTheme;
++      }
+       // If the color is transparent or dynamic color is applied for secondary button, use the
+       // secondary button style.
+       if (color == Color.TRANSPARENT || (!usePrimaryStyle && applyDynamicColor)) {
+diff --git a/main/java/com/google/android/setupcompat/template/FooterButtonStyleUtils.java b/main/java/com/google/android/setupcompat/template/FooterButtonStyleUtils.java
+index 3e38be009751d5616e92d44f268f3958aee4eb6d..ccadaa7a7e4ffb68e6b5f31e81ff043360f3313b 100644
+--- a/main/java/com/google/android/setupcompat/template/FooterButtonStyleUtils.java
++++ b/main/java/com/google/android/setupcompat/template/FooterButtonStyleUtils.java
+@@ -395,6 +395,12 @@ public class FooterButtonStyleUtils {
+   static void updateButtonRadiusWithPartnerConfig(
+       Context context, Button button, PartnerConfig buttonRadiusConfig) {
+     if (Build.VERSION.SDK_INT >= VERSION_CODES.N) {
++      // VELIQEN: a radius the app does not define reads as 0 and squared the button's corners.
++      // Keep the style's own shape then.
++      if (buttonRadiusConfig == null
++          || !PartnerConfigHelper.get(context).isPartnerConfigAvailable(buttonRadiusConfig)) {
++        return;
++      }
+       float radius = PartnerConfigHelper.get(context).getDimension(context, buttonRadiusConfig);
+       if (PartnerConfigHelper.isGlifExpressiveEnabled(context)
+           && button instanceof MaterialFooterActionButton) {

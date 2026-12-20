@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<exceptions>
+    <exception package="com.chiller3.bcr">
+        <permission name="android.permission.RECORD_AUDIO" fixed="false" whitelisted="true" />
+        <permission name="android.permission.READ_PHONE_STATE" fixed="false" whitelisted="true" />
+        <permission name="android.permission.READ_CALL_LOG" fixed="false" whitelisted="true" />
+        <permission name="android.permission.READ_CONTACTS" fixed="false" whitelisted="true" />
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" whitelisted="true" />
+    </exception>
+</exceptions>

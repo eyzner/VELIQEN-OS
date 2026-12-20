@@ -1,627 +1,91 @@
-diff --git a/service/java/com/android/server/wifi/WifiServiceImpl.java b/service/java/com/android/server/wifi/WifiServiceImpl.java
-index 72f8aa719012fe92d522fdc39bf71be17d9d1bc9..77b36226e65ed096a49557f3b1d88b1e73c07dc9 100644
---- a/service/java/com/android/server/wifi/WifiServiceImpl.java
-+++ b/service/java/com/android/server/wifi/WifiServiceImpl.java
-@@ -2124,8 +2124,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
+diff --git a/service/java/com/android/server/wifi/WifiGlobals.java b/service/java/com/android/server/wifi/WifiGlobals.java
+index d1d67ad434ead2ded3b801de834e54646f107791..09bf5c4e998d6e0817f47c621fbd3f6c19718a85 100644
+--- a/service/java/com/android/server/wifi/WifiGlobals.java
++++ b/service/java/com/android/server/wifi/WifiGlobals.java
+@@ -352,6 +352,8 @@ public class WifiGlobals {
+      * @return boolean true if auto-upgrade is enabled, false otherwise.
       */
-     @Override
-     public boolean validateSoftApConfiguration(SoftApConfiguration config) {
--        int pid = Binder.getCallingPid();
--        int uid = Binder.getCallingUid();
-+        return validateSoftApConfigurationInternal(config, Binder.getCallingUid(),
-+                Binder.getCallingPid());
-+    }
+     public boolean isWpa3SaeUpgradeEnabled() {
++        var prop = android.os.SystemProperties.get("persist.sys.phh.wifi_disable_sae", null);
++        if (prop != null && "true".equals(prop)) return false;
+         return mWifiResourceCache
+                 .getBoolean(R.bool.config_wifiSaeUpgradeEnabled);
+     }
+diff --git a/service/java/com/android/server/wifi/WifiLockManager.java b/service/java/com/android/server/wifi/WifiLockManager.java
+index 7f65cb373bf5fac896914b40bbbf7c34d21ebc6d..0da62f2e5f7c3349faee66101853e407f13baf8e 100644
+--- a/service/java/com/android/server/wifi/WifiLockManager.java
++++ b/service/java/com/android/server/wifi/WifiLockManager.java
+@@ -91,6 +91,11 @@ public class WifiLockManager {
+     private boolean mForceHiPerfMode = false;
+     private boolean mForceLowLatencyMode = false;
+ 
++    // Samsung slsi stays in 802.11 power save with screen on, adding up to a beacon interval per round trip
++    private final boolean mScreenOnLowLatency = android.os.SystemProperties.getBoolean(
++            "persist.sys.phh.wifi_screen_on_low_latency",
++            android.os.SystemProperties.get("ro.vendor.build.fingerprint").startsWith("samsung/"));
 +
-+    private boolean validateSoftApConfigurationInternal(SoftApConfiguration config,
-+            int uid, int pid) {
-         boolean privileged = isSettingsOrSuw(pid, uid)
-                 || checkNetworkStackPermission(pid, uid)
-                 || checkMainlineNetworkStackPermission(pid, uid);
-@@ -2198,9 +2202,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
+     // some wifi lock statistics
+     private int mFullHighPerfLocksAcquired;
+     private int mFullHighPerfLocksReleased;
+@@ -289,6 +294,10 @@ public class WifiLockManager {
+             return WifiManager.WIFI_MODE_FULL_LOW_LATENCY;
          }
  
-         if (!startSoftApInternal(new SoftApModeConfiguration(
--                WifiManager.IFACE_IP_MODE_TETHERED, softApConfig,
--                mTetheredSoftApTracker.getSoftApCapability(),
--                mCountryCode.getCountryCode(), null), requestorWs, null)) {
-+                        WifiManager.IFACE_IP_MODE_TETHERED, softApConfig,
-+                        mTetheredSoftApTracker.getSoftApCapability(),
-+                        mCountryCode.getCountryCode(), null),
-+                requestorWs, null, callingUid, Binder.getCallingPid())) {
-             mTetheredSoftApTracker.setFailedWhileEnabling();
-             return false;
++        if (mScreenOn && mScreenOnLowLatency) {
++            return WifiManager.WIFI_MODE_FULL_LOW_LATENCY;
++        }
++
+         if (mScreenOn && countFgLowLatencyUids(false) > 0) {
+             return WifiManager.WIFI_MODE_FULL_LOW_LATENCY;
          }
-@@ -2233,9 +2238,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
+diff --git a/service/java/com/android/server/wifi/nl80211/Nl80211Native.java b/service/java/com/android/server/wifi/nl80211/Nl80211Native.java
+index 663c40da3595ea8f424c087f569c676b77782ddd..d8e4e839361322bfad35cd46259e647cf59bea08 100644
+--- a/service/java/com/android/server/wifi/nl80211/Nl80211Native.java
++++ b/service/java/com/android/server/wifi/nl80211/Nl80211Native.java
+@@ -129,6 +129,7 @@ public class Nl80211Native {
+         public boolean associated;
+         public boolean scanning;
+         public boolean pnoScanStarted;
++        public boolean randomMacScanRejected;
+         public int enodevCounter;
+         public Nl80211Utils.WiphyInfo wiphyInfo;
+         public @Nullable byte[] associatedBssid;
+@@ -1341,7 +1342,8 @@ public class Nl80211Native {
  
-         mLog.info("startTetheredHotspot uid=%").c(callingUid).flush();
-         return startTetheredHotspotInternal(new SoftApModeConfiguration(
--                WifiManager.IFACE_IP_MODE_TETHERED, softApConfig,
--                mTetheredSoftApTracker.getSoftApCapability(),
--                mCountryCode.getCountryCode(), null /* request */), callingUid, packageName, null);
-+                        WifiManager.IFACE_IP_MODE_TETHERED, softApConfig,
-+                        mTetheredSoftApTracker.getSoftApCapability(),
-+                        mCountryCode.getCountryCode(), null /* request */),
-+                callingUid, Binder.getCallingPid(), packageName, null);
-     }
+             boolean requestRandomMac =
+                     ifaceInfo.wiphyInfo.wiphyFeatures.supportsRandomMacOneShotScan
+-                            && !ifaceInfo.associated;
++                            && !ifaceInfo.associated
++                            && !ifaceInfo.randomMacScanRejected;
  
-     /**
-@@ -2275,11 +2281,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
+             boolean enable6GhzRnr = false;
+             byte[] vendorIes = null;
+@@ -1367,6 +1369,18 @@ public class Nl80211Native {
+             int result = mNl80211Utils.triggerScan(ifaceInfo.ifIndex, scanFlags, freqs,
+                     trimmedHiddenSsids, vendorIes);
  
-         mLog.info("startTetheredHotspot uid=%").c(callingUid).flush();
-         startTetheredHotspotInternal(new SoftApModeConfiguration(
--                WifiManager.IFACE_IP_MODE_TETHERED,
--                com.android.net.flags.Flags.tetheringWithSoftApConfig()
--                        ? request.getSoftApConfiguration() : null,
--                mTetheredSoftApTracker.getSoftApCapability(),
--                mCountryCode.getCountryCode(), request), callingUid, packageName, callback);
-+                        WifiManager.IFACE_IP_MODE_TETHERED,
-+                        com.android.net.flags.Flags.tetheringWithSoftApConfig()
-+                                ? request.getSoftApConfiguration() : null,
-+                        mTetheredSoftApTracker.getSoftApCapability(),
-+                        mCountryCode.getCountryCode(), request),
-+                callingUid, Binder.getCallingPid(), packageName, callback);
-     }
- 
-     private void sendSoftApCallbackStartFailure(@Nullable ISoftApCallback callback,
-@@ -2298,7 +2305,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
-      * proper permissions beyond the NetworkStack permission.
-      */
-     private boolean startTetheredHotspotInternal(@NonNull SoftApModeConfiguration modeConfig,
--            int callingUid, String packageName, @Nullable ISoftApCallback callback) {
-+            int callingUid, int callingPid, String packageName,
-+            @Nullable ISoftApCallback callback) {
-         TetheringManager.TetheringRequest tetheringRequest = modeConfig.getTetheringRequest();
-         if (mActiveModeWarden.isSoftApRestartingForCcChange(IFACE_IP_MODE_TETHERED)) {
-             mLog.err("Tethering is in the middle of restarting for CC change.").flush();
-@@ -2322,12 +2330,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
-             Binder.restoreCallingIdentity(id);
-         }
- 
--        if (!startSoftApInternal(modeConfig, requestorWs, callback)) {
-+        if (!startSoftApInternal(modeConfig, requestorWs, callback, callingUid, callingPid)) {
-             mTetheredSoftApTracker.setFailedWhileEnabling();
-             return false;
-         }
-         mLastCallerInfoManager.put(WifiManager.API_TETHERED_HOTSPOT, Process.myTid(),
--                callingUid, Binder.getCallingPid(), packageName, true);
-+                callingUid, callingPid, packageName, true);
-         return true;
-     }
- 
-@@ -2336,15 +2344,14 @@ public class WifiServiceImpl extends IWifiManager.Stub {
-      * proper permissions beyond the NetworkStack permission.
-      */
-     private boolean startSoftApInternal(SoftApModeConfiguration apConfig, WorkSource requestorWs,
--            @Nullable ISoftApCallback callback) {
--        int uid = Binder.getCallingUid();
--        mLog.trace("startSoftApInternal uid=% mode=%")
--                .c(uid).c(apConfig.getTargetMode()).flush();
-+            @Nullable ISoftApCallback callback, int uid, int pid) {
-+        mLog.trace("startSoftApInternal uid=% pid=% mode=%")
-+                .c(uid).c(pid).c(apConfig.getTargetMode()).flush();
- 
-         // null wifiConfig is a meaningful input for CMD_SET_AP; it means to use the persistent
-         // AP config.
-         SoftApConfiguration softApConfig = apConfig.getSoftApConfiguration();
--        if (softApConfig != null && !validateSoftApConfiguration(softApConfig)) {
-+        if (softApConfig != null && !validateSoftApConfigurationInternal(softApConfig, uid, pid)) {
-             Log.e(TAG, "Invalid SoftApConfiguration");
-             if (callback != null) {
-                 try {
-@@ -3112,8 +3119,14 @@ public class WifiServiceImpl extends IWifiManager.Stub {
-             mActiveConfig = new SoftApModeConfiguration(
-                     WifiManager.IFACE_IP_MODE_LOCAL_ONLY,
-                     softApConfig, lohsCapability, mCountryCode.getCountryCode(), null);
-+            int uid = -1;
-+            WorkSource ws = request.getWorkSource();
-+            if (ws != null && !ws.isEmpty()) {
-+                uid = ws.getUid(0);
++            // Legacy cfg80211 (4.4) answers RANDOM_ADDR with EOPNOTSUPP on some qcacld wiphys.
++            if (result == WifiScanner.REASON_UNSPECIFIED && requestRandomMac) {
++                int retry = mNl80211Utils.triggerScan(ifaceInfo.ifIndex,
++                        scanFlags & ~NL80211_SCAN_FLAG_RANDOM_ADDR, freqs,
++                        trimmedHiddenSsids, vendorIes);
++                if (retry == WifiScanner.REASON_SUCCEEDED) {
++                    Log.w(TAG, "Random MAC scan rejected on " + ifaceName + ", disabling it");
++                    ifaceInfo.randomMacScanRejected = true;
++                }
++                result = retry;
 +            }
-+            int pid = request.getPid();
-             // Report the error if we got failure in startSoftApInternal
--            if (!startSoftApInternal(mActiveConfig, request.getWorkSource(), null)) {
-+            if (!startSoftApInternal(mActiveConfig, request.getWorkSource(), null, uid, pid)) {
-                 onStateChanged(new SoftApState(
-                         WIFI_AP_STATE_FAILED, SAP_START_FAILURE_GENERAL,
-                         mActiveConfig.getTetheringRequest(), null /* iface */));
-diff --git a/service/java/com/android/server/wifi/p2p/WifiP2pServiceImpl.java b/service/java/com/android/server/wifi/p2p/WifiP2pServiceImpl.java
-index f178b34443ae13b56dc268496e2e7759605b5309..f591afb2be81681f0f011e49310ecbe1a3a34a29 100644
---- a/service/java/com/android/server/wifi/p2p/WifiP2pServiceImpl.java
-+++ b/service/java/com/android/server/wifi/p2p/WifiP2pServiceImpl.java
-@@ -730,6 +730,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
-         final DeathRecipient mDeathRecipient;
-         final Messenger mMessenger;
-         final WorkSource mWorkSource;
-+        // TODO(b/515051007): mDisplayId is unused and should be removed.
-+        @Deprecated
-         final int mDisplayId;
-     }
-     private final Object mLock = new Object();
-@@ -1076,6 +1078,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
-         // get the DisplayId of the caller (if available)
-         int displayId = Display.DEFAULT_DISPLAY;
-         if (mWifiPermissionsUtil.isSystem(packageName, callerUid)) {
-+            mWifiPermissionsUtil.checkPackage(callerUid, packageName);
-             displayId = extras.getInt(WifiP2pManager.EXTRA_PARAM_KEY_DISPLAY_ID,
-                     Display.DEFAULT_DISPLAY);
-         }
-@@ -1215,11 +1218,23 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
-         if (listener == null) {
-             throw new IllegalArgumentException("listener should not be null");
-         }
-+        final AttributionSource attributionSource = extras != null
-+                ? extras.getParcelable(
-+                        WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
-+                        AttributionSource.class)
-+                : null;
-+        // AttributionSource is required to associate the listener with the caller's identity
-+        // and enforce permission checks during callback broadcasts.
-+        if (attributionSource == null) {
-+            throw new IllegalArgumentException("AttributionSource should not be null");
-+        }
-+        if (!attributionSource.checkCallingUid()) {
-+            throw new SecurityException("AttributionSource UID does not match calling UID");
-+        }
-         mWifiPermissionsUtil.enforceNearbyDevicesPermission(
--                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE), false,
--                TAG + " registerWifiP2pListener");
-+                attributionSource, false, TAG + " registerWifiP2pListener");
-         Log.i(TAG, "registerWifiP2pListener uid=" + Binder.getCallingUid());
--        mWifiP2pListeners.register(listener);
-+        mWifiP2pListeners.register(listener, attributionSource);
-     }
++
+             if (result == WifiScanner.REASON_NO_DEVICE) {
+                 ifaceInfo.enodevCounter++;
+                 Log.e(TAG, "Scan failed with error ENODEV. Counter: " + ifaceInfo.enodevCounter);
+@@ -1639,7 +1653,8 @@ public class Nl80211Native {
  
-     /**
-@@ -1299,7 +1314,25 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
-         int numCallbacks = mWifiP2pListeners.beginBroadcast();
-         for (int i = 0; i < numCallbacks; i++) {
-             try {
--                mWifiP2pListeners.getBroadcastItem(i).onPersistentGroupsChanged(p2pGroupList);
-+                final AttributionSource source =
-+                        (AttributionSource) mWifiP2pListeners.getBroadcastCookie(i);
-+                if (source == null) {
-+                    Log.e(TAG, "No attribution source for listener, skipping broadcast");
-+                    continue;
-+                }
-+                final IWifiP2pListener listener = mWifiP2pListeners.getBroadcastItem(i);
-+                // Enforce signature permissions to prevent leaking persistent group info
-+                // to unauthorized listeners.
-+                if (!checkNetworkSettingsOrNetworkStackOrReadWifiCredentialPermission(
-+                        source.getUid())) {
-+                    listener.onPersistentGroupsChanged(new WifiP2pGroupList());
-+                    continue;
-+                }
-+                // Redact the own device's MAC address if the listener lacks
-+                // LOCAL_MAC_ADDRESS permission.
-+                final WifiP2pGroupList redactedList = mP2pStateMachine
-+                        .maybeEraseOwnDeviceAddress(p2pGroupList, source.getUid());
-+                listener.onPersistentGroupsChanged(redactedList);
-             } catch (RemoteException e) {
-                 Log.e(TAG, "Failure calling onPersistentGroupsChanged" + e);
-             }
-@@ -6279,7 +6312,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
-         private boolean checkNearbyDevicesPermission(int uid, String packageName, Bundle extras,
-                 String message, Object attributionSource) {
-             if (extras != null
--                    && extras.getBoolean(WifiP2pManager.EXTRA_PARAM_KEY_INTERNAL_MESSAGE)) {
-+                    && extras.getBoolean(WifiP2pManager.EXTRA_PARAM_KEY_INTERNAL_MESSAGE)
-+                    && uid == Process.myUid()) {
-                 // bypass permission check for internal call.
-                 return true;
-             }
-diff --git a/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java b/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java
-index adc45fb6f1aa82db0bc7ff81011347d7ce2c3d8f..c7629912b109dc0765b3603db9e4a2d9bae56100 100644
---- a/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java
-+++ b/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java
-@@ -1486,6 +1486,13 @@ public class WifiScanningServiceImpl extends IWifiScanner.Stub {
-                             + " does not have permission to set type");
-                     return false;
-                 }
-+                if (SdkLevel.isAtLeastC() && !settings.getVendorIes().isEmpty()
-+                        && Process.isPrivateComputeCoreUid(ci.getUid())) {
-+                    // Block compromised PCC apps from sending out arbitrary vendor IE payloads.
-+                    Log.e(TAG, "Failing single scan because app " + ci.getUid()
-+                            + " does not have permission to set vendor IEs");
-+                    return false;
-+                }
-             }
-             return true;
-         }
-diff --git a/service/tests/wifitests/src/com/android/server/wifi/WifiServiceImplTest.java b/service/tests/wifitests/src/com/android/server/wifi/WifiServiceImplTest.java
-index af039a835064e25199125ac09089ef60a4d8d303..18f8257fbb876ce7d3e6edd95f3d6532e9c39b41 100644
---- a/service/tests/wifitests/src/com/android/server/wifi/WifiServiceImplTest.java
-+++ b/service/tests/wifitests/src/com/android/server/wifi/WifiServiceImplTest.java
-@@ -4058,23 +4058,29 @@ public class WifiServiceImplTest extends WifiBaseTest {
+             Nl80211Utils.WiphyFeatures wiphyFeatures = ifaceInfo.wiphyInfo.wiphyFeatures;
+             boolean requestRandomMac = wiphyFeatures.supportsRandomMacSchedScan
+-                    && !ifaceInfo.associated;
++                    && !ifaceInfo.associated
++                    && !ifaceInfo.randomMacScanRejected;
+             boolean requestLowPower = wiphyFeatures.supportsLowPowerOneShotScan;
+             boolean requestSchedScanRelativeRssi = wiphyFeatures.supportsExtSchedScanRelativeRssi;
  
-     private static class FakeLohsCallback extends ILocalOnlyHotspotCallback.Stub {
-         boolean mIsStarted = false;
-+        boolean mIsFailed = false;
-+        int mFailureReason = -1;
-         SoftApConfiguration mSoftApConfig = null;
- 
-         @Override
-         public void onHotspotStarted(SoftApConfiguration softApConfig) {
-             mIsStarted = true;
-+            mIsFailed = false;
-             this.mSoftApConfig = softApConfig;
-         }
- 
-         @Override
-         public void onHotspotStopped() {
-             mIsStarted = false;
-+            mIsFailed = false;
-             mSoftApConfig = null;
-         }
- 
-         @Override
-         public void onHotspotFailed(int i) {
-             mIsStarted = false;
-+            mIsFailed = true;
-+            mFailureReason = i;
-             mSoftApConfig = null;
-         }
-     }
-@@ -4266,6 +4272,39 @@ public class WifiServiceImplTest extends WifiBaseTest {
-                 .ignoringCase().isEqualTo("aa:bb:cc:dd:ee:ff");
-     }
- 
-+    @Test
-+    public void testCustomLohs_BssidValidationFailsForUnprivilegedCaller() {
-+        mLooper.startAutoDispatch();
-+        SoftApConfiguration lohsConfig = createValidSoftApConfiguration();
-+        SoftApConfiguration customizedConfig = new SoftApConfiguration.Builder(lohsConfig)
-+                .setBssid(MacAddress.fromString("aa:bb:cc:dd:ee:ff"))
-+                .build();
-+        int testUid = 9999;
-+        // Mock permissions: deny for testUid, grant for Process.myUid() for all permissions
-+        when(mContext.checkPermission(anyString(), anyInt(), eq(testUid)))
-+                .thenReturn(PackageManager.PERMISSION_DENIED);
-+        when(mContext.checkPermission(anyString(), anyInt(), eq(Process.myUid())))
-+                .thenReturn(PackageManager.PERMISSION_GRANTED);
-+
-+        when(mWifiApConfigStore.generateLocalOnlyHotspotConfig(
-+                eq(mContext), eq(customizedConfig), any(), eq(true)))
-+                .thenReturn(customizedConfig);
-+        FakeLohsCallback callback = new FakeLohsCallback();
-+
-+        setupLohsPermissions();
-+        WorkSource testWs = new WorkSource(testUid, TEST_PACKAGE_NAME);
-+        LocalOnlyHotspotRequestInfo request = new LocalOnlyHotspotRequestInfo(
-+                mLooper.getLooper(), testWs, callback,
-+                WifiServiceImplTest::nopDeathCallback, customizedConfig);
-+
-+        mWifiServiceImpl.registerLOHSForTest(request.getPid(), request);
-+        stopAutoDispatchWithDispatchAllBeforeStopAndIgnoreExceptions(mLooper);
-+
-+        verify(mActiveModeWarden, never()).startSoftAp(any(), any());
-+        assertThat(callback.mIsFailed).isTrue();
-+        assertThat(callback.mFailureReason).isEqualTo(LocalOnlyHotspotCallback.ERROR_GENERIC);
-+    }
-+
-     /**
-          * Verify that WifiServiceImpl does not send the stop ap message if there were no
-          * pending LOHS requests upon a binder death callback.
-diff --git a/service/tests/wifitests/src/com/android/server/wifi/p2p/WifiP2pServiceImplTest.java b/service/tests/wifitests/src/com/android/server/wifi/p2p/WifiP2pServiceImplTest.java
-index 5ef64f275cc6684213212fd841db30dcd5b4c1ec..167238b30c4751e503660f4381b6c24ff90e56ef 100644
---- a/service/tests/wifitests/src/com/android/server/wifi/p2p/WifiP2pServiceImplTest.java
-+++ b/service/tests/wifitests/src/com/android/server/wifi/p2p/WifiP2pServiceImplTest.java
-@@ -59,6 +59,7 @@ import static org.mockito.Mockito.doNothing;
- import static org.mockito.Mockito.doThrow;
- import static org.mockito.Mockito.inOrder;
- import static org.mockito.Mockito.lenient;
-+import static org.mockito.Mockito.clearInvocations;
- import static org.mockito.Mockito.mock;
- import static org.mockito.Mockito.never;
- import static org.mockito.Mockito.reset;
-@@ -1712,6 +1713,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-         when(mContext.createContextAsUser(any(), anyInt())).thenReturn(mContext);
-         mWifiP2pServiceImpl.handleBootCompleted();
-         if (SdkLevel.isAtLeastT()) {
-+            mExtras.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
-+                    new AttributionSource(Binder.getCallingUid(), TEST_PACKAGE_NAME, null));
-             mWifiP2pServiceImpl.registerWifiP2pListener(mP2pListener, TEST_PACKAGE_NAME, mExtras);
-         }
- 
-@@ -2091,6 +2094,42 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-         }
-     }
- 
-+    @Test
-+    public void testAddLocalServiceFailureWithInternalMessageBypassAttempt() throws Exception {
-+        setTargetSdkGreaterThanT();
-+        forceP2pEnabled(mClient1);
-+        doNothing().when(mWifiPermissionsUtil).checkPackage(anyInt(), anyString());
-+        if (SdkLevel.isAtLeastT()) {
-+            when(mWifiPermissionsUtil.checkNearbyDevicesPermission(any(), anyBoolean(), any()))
-+                    .thenReturn(false);
-+        } else {
-+            when(mWifiPermissionsUtil.checkCanAccessWifiDirect(any(), any(), anyInt(),
-+                    anyBoolean())).thenReturn(false);
-+        }
-+
-+        // Send AddLocalService message, but inject EXTRA_PARAM_KEY_INTERNAL_MESSAGE
-+        Message msg = Message.obtain();
-+        int untrustedUid = Process.myUid() + 10000; // Use a UID different from the service's UID
-+        msg.sendingUid = untrustedUid;
-+        Bundle extras = new Bundle();
-+        extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_SERVICE_INFO, mTestWifiP2pServiceInfo);
-+        extras.putBoolean(WifiP2pManager.EXTRA_PARAM_KEY_INTERNAL_MESSAGE, true);
-+        msg.what = WifiP2pManager.ADD_LOCAL_SERVICE;
-+        if (SdkLevel.isAtLeastS()) {
-+            msg.obj = new AttributionSource(untrustedUid, TEST_PACKAGE_NAME, null);
-+        }
-+        msg.getData().putBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE, extras);
-+        msg.replyTo = mClientMessenger;
-+        mP2pStateMachineMessenger.send(Message.obtain(msg));
-+        mLooper.dispatchAll();
-+
-+        // The request should fail because the sender is not a system UID or privileged.
-+        // But on unmodified code, it will bypass permission check and
-+        // succeed (or try to call native).
-+        assertTrue(mClientHandler.hasMessages(WifiP2pManager.ADD_LOCAL_SERVICE_FAILED));
-+        verify(mWifiNative, never()).p2pServiceAdd(any());
-+    }
-+
-     private void verifyAddLocalService() throws Exception {
-         doNothing().when(mWifiPermissionsUtil).checkPackage(anyInt(), anyString());
-         when(mWifiNative.p2pServiceAdd(any())).thenReturn(true);
-@@ -5561,6 +5600,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-     public void testFactoryResetSuccessWhenP2pEnabled() throws Exception {
-         // Move to enabled state
-         forceP2pEnabled(mClient1);
-+        clearInvocations(mWifiPermissionsUtil);
- 
-         when(mWifiInjector.getUserManager()).thenReturn(mUserManager);
-         when(mPackageManager.getNameForUid(anyInt())).thenReturn("testPkg");
-@@ -5577,7 +5617,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-         }
-         verify(mWifiInjector).getUserManager();
-         verify(mPackageManager).getNameForUid(anyInt());
--        verify(mWifiPermissionsUtil).checkNetworkSettingsPermission(anyInt());
-+        // Called twice: 1. factoryReset check, 2. onPersistentGroupsChanged broadcast check.
-+        verify(mWifiPermissionsUtil, times(2)).checkNetworkSettingsPermission(anyInt());
-         verify(mUserManager).hasUserRestrictionForUser(
-                 eq(UserManager.DISALLOW_NETWORK_RESET), any());
-         verify(mUserManager).hasUserRestrictionForUser(eq(UserManager.DISALLOW_CONFIG_WIFI), any());
-@@ -5616,11 +5657,17 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-         Message message = mMessageCaptor.getValue();
-         assertEquals(WifiP2pManager.FACTORY_RESET_SUCCEEDED, message.what);
- 
-+        clearInvocations(mWifiPermissionsUtil);
-+
-         // Move to enabled state
-         when(mWifiSettingsConfigStore.get(eq(WIFI_P2P_PENDING_FACTORY_RESET))).thenReturn(true);
-         forceP2pEnabled(mClient1);
-         verify(mPackageManager, times(2)).getNameForUid(anyInt());
--        verify(mWifiPermissionsUtil, times(2)).checkNetworkSettingsPermission(anyInt());
-+        // Called 3 times in this phase:
-+        // 1. factoryReset(SYSTEM_UID) check.
-+        // 2. normal broadcast check.
-+        // 3. factoryReset broadcast check.
-+        verify(mWifiPermissionsUtil, times(3)).checkNetworkSettingsPermission(anyInt());
-         verify(mUserManager, times(2)).hasUserRestrictionForUser(
-                 eq(UserManager.DISALLOW_NETWORK_RESET), any());
-         verify(mUserManager, times(2)).hasUserRestrictionForUser(
-@@ -5638,6 +5685,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-     public void testFactoryResetFailureWithoutNetworkSettingPermission() throws Exception {
-         // Move to enabled state
-         forceP2pEnabled(mClient1);
-+        clearInvocations(mWifiPermissionsUtil);
- 
-         when(mWifiInjector.getUserManager()).thenReturn(mUserManager);
-         when(mPackageManager.getNameForUid(anyInt())).thenReturn("testPkg");
-@@ -5659,6 +5707,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-     public void testFactoryResetFailureWhenNetworkResetDisallow() throws Exception {
-         // Move to enabled state
-         forceP2pEnabled(mClient1);
-+        clearInvocations(mWifiPermissionsUtil);
- 
-         when(mWifiInjector.getUserManager()).thenReturn(mUserManager);
-         when(mPackageManager.getNameForUid(anyInt())).thenReturn("testPkg");
-@@ -5684,6 +5733,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-     public void testFactoryResetFailureWhenConfigWifiDisallow() throws Exception {
-         // Move to enabled state
-         forceP2pEnabled(mClient1);
-+        clearInvocations(mWifiPermissionsUtil);
- 
-         when(mWifiInjector.getUserManager()).thenReturn(mUserManager);
-         when(mPackageManager.getNameForUid(anyInt())).thenReturn(TEST_PACKAGE_NAME);
-@@ -8536,7 +8586,6 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-     public void testGroupRemovedBeforeGroupFormed() throws Exception {
-         assumeTrue(SdkLevel.isAtLeastT());
-         forceP2pEnabled(mClient1);
--        mWifiP2pServiceImpl.registerWifiP2pListener(mP2pListener, TEST_PACKAGE_NAME, mBundle);
-         mLooper.dispatchAll();
- 
-         WifiP2pGroup group = new WifiP2pGroup();
-@@ -8588,6 +8637,118 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
-         assertTrue(p2pInfoCaptor.getValue().groupFormed);
-     }
- 
-+    private IWifiP2pListener registerListenerWithUidAndPackage(
-+            int uid, String packageName) throws Exception {
-+        final IWifiP2pListener listener = mock(IWifiP2pListener.class);
-+        when(listener.asBinder()).thenReturn(mock(IBinder.class));
-+        final Bundle bundle = new Bundle();
-+        final AttributionSource source = new AttributionSource(uid, packageName, null);
-+        bundle.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, source);
-+        mWifiP2pServiceImpl.registerWifiP2pListener(listener, packageName, bundle);
-+        return listener;
-+    }
-+
-+    private WifiP2pGroupList verifyPersistentGroupsChangedBroadcast(
-+            boolean hasNetworkSettingsPermission, boolean hasLocalMac) throws Exception {
-+        // Must use the actual calling UID of the test process because
-+        // WifiP2pServiceImpl.registerWifiP2pListener enforces that the AttributionSource UID
-+        // matches the calling UID via attributionSource.checkCallingUid().
-+        final int uid = Binder.getCallingUid();
-+        final String packageName = TEST_PACKAGE_NAME;
-+        assumeTrue(SdkLevel.isAtLeastT());
-+
-+        mWifiP2pServiceImpl.unregisterWifiP2pListener(mP2pListener);
-+
-+        final IWifiP2pListener listener = registerListenerWithUidAndPackage(uid, packageName);
-+
-+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid))
-+                .thenReturn(hasNetworkSettingsPermission);
-+        when(mWifiPermissionsUtil.checkNetworkStackPermission(uid)).thenReturn(false);
-+        when(mWifiPermissionsUtil.checkReadWifiCredentialPermission(uid)).thenReturn(false);
-+        when(mWifiPermissionsUtil.checkLocalMacAddressPermission(uid)).thenReturn(hasLocalMac);
-+        doNothing().when(mWifiPermissionsUtil)
-+                .enforceNearbyDevicesPermission(any(), anyBoolean(), any());
-+
-+        mGroups.clear();
-+        mGroups.add(mTestWifiP2pNewPersistentGoGroup);
-+
-+        forceP2pEnabled(mClient1);
-+
-+        final ArgumentCaptor<WifiP2pGroupList> groupsCaptor =
-+                ArgumentCaptor.forClass(WifiP2pGroupList.class);
-+        verify(listener).onPersistentGroupsChanged(groupsCaptor.capture());
-+        return groupsCaptor.getValue();
-+    }
-+
-+    /**
-+     * Verify that IWifiP2pListener.onPersistentGroupsChanged is not called
-+     * if the listener is unauthorized (lacks signature permissions).
-+     */
-+    @Test
-+    public void testPersistentGroupsChangedCallback_unauthorizedListener() throws Exception {
-+        final WifiP2pGroupList result = verifyPersistentGroupsChangedBroadcast(false, false);
-+        assertTrue(result.getGroupList().isEmpty());
-+    }
-+
-+    /**
-+     * Verify that IWifiP2pListener.onPersistentGroupsChanged redacts own MAC address
-+     * if the listener lacks LOCAL_MAC_ADDRESS permission.
-+     */
-+    @Test
-+    public void testPersistentGroupsChangedCallback_macRedaction_noLocalMacPermission()
-+            throws Exception {
-+        final WifiP2pGroupList result = verifyPersistentGroupsChangedBroadcast(true, false);
-+        assertEquals(1, result.getGroupList().size());
-+        final WifiP2pGroup group = result.getGroupList().iterator().next();
-+        assertEquals("02:00:00:00:00:00", group.getOwner().deviceAddress);
-+    }
-+
-+    /**
-+     * Verify that IWifiP2pListener.onPersistentGroupsChanged does not redact own MAC address
-+     * if the listener has LOCAL_MAC_ADDRESS permission.
-+     */
-+    @Test
-+    public void testPersistentGroupsChangedCallback_macRedaction_withLocalMacPermission()
-+            throws Exception {
-+        final WifiP2pGroupList result = verifyPersistentGroupsChangedBroadcast(true, true);
-+        assertEquals(1, result.getGroupList().size());
-+        final WifiP2pGroup group = result.getGroupList().iterator().next();
-+        assertEquals(thisDeviceMac, group.getOwner().deviceAddress);
-+    }
-+
-+    /**
-+     * Verify that registerWifiP2pListener throws IllegalArgumentException
-+     * if AttributionSource is null.
-+     */
-+    @Test
-+    public void testRegisterWifiP2pListener_nullAttributionSource() throws Exception {
-+        assumeTrue(SdkLevel.isAtLeastT());
-+        final IWifiP2pListener listener = mock(IWifiP2pListener.class);
-+        when(listener.asBinder()).thenReturn(mock(IBinder.class));
-+        final Bundle bundle = new Bundle(); // Empty bundle, no AttributionSource
-+        assertThrows(IllegalArgumentException.class, () ->
-+                mWifiP2pServiceImpl.registerWifiP2pListener(listener, TEST_PACKAGE_NAME, bundle));
-+    }
-+
-+    /**
-+     * Verify that registerWifiP2pListener throws SecurityException
-+     * if AttributionSource UID does not match calling UID.
-+     */
-+    @Test
-+    public void testRegisterWifiP2pListener_invalidAttributionSourceUid() throws Exception {
-+        assumeTrue(SdkLevel.isAtLeastT());
-+        final IWifiP2pListener listener = mock(IWifiP2pListener.class);
-+        when(listener.asBinder()).thenReturn(mock(IBinder.class));
-+        final Bundle bundle = new Bundle();
-+        // Use a different UID than the calling process UID
-+        final int invalidUid = Binder.getCallingUid() + 1;
-+        final AttributionSource source = new AttributionSource(invalidUid, TEST_PACKAGE_NAME, null);
-+        bundle.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, source);
-+        assertThrows(SecurityException.class, () ->
-+                mWifiP2pServiceImpl.registerWifiP2pListener(listener, TEST_PACKAGE_NAME, bundle));
-+    }
-+
-+
-     /**
-      * Verify that p2p disable when the D2d allowed value changes to false
-      */
-diff --git a/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java b/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java
-index f0d0760d133ad1e75cc285f7bf735ac156498fa2..2e5d27f012127c000b9631a41486f2444361b87d 100644
---- a/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java
-+++ b/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java
-@@ -110,6 +110,9 @@ import com.android.wifi.resources.R;
- import org.junit.After;
- import org.junit.Before;
- import org.junit.Test;
-+import org.mockito.MockitoSession;
-+import org.mockito.quality.Strictness;
-+import com.android.dx.mockito.inline.extended.ExtendedMockito;
- import org.mockito.ArgumentCaptor;
- import org.mockito.InOrder;
- import org.mockito.Mock;
-@@ -1004,6 +1007,57 @@ public class WifiScanningServiceTest extends WifiBaseTest {
-                 any(WifiNative.ScanEventHandler.class));
-     }
- 
-+    /**
-+     * Verify that single scan request from a private compute core (PCC) app with vendor IEs is
-+     * failed if the caller doesn't have NETWORK_STACK permission.
-+     */
-+    @Test
-+    public void sendSingleScanRequestWithVendorIesFromPccAppWithoutNetworkStack_fails()
-+            throws Exception {
-+        assumeTrue(SdkLevel.isAtLeastC());
-+        MockitoSession session = ExtendedMockito.mockitoSession()
-+                .mockStatic(android.os.Process.class)
-+                .strictness(Strictness.LENIENT)
-+                .startMocking();
-+        try {
-+            when(android.os.Process.isPrivateComputeCoreUid(anyInt())).thenReturn(true);
-+            WifiScanner.ScanSettings requestSettings = createRequest(WifiScanner.WIFI_BAND_BOTH, 0,
-+                    0, 20, WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN);
-+            requestSettings.type = WifiScanner.SCAN_TYPE_LOW_LATENCY;
-+            List<ScanResult.InformationElement> vendorIesList = new ArrayList<>();
-+            ScanResult.InformationElement vendorIe = new ScanResult.InformationElement(221, 0,
-+                    new byte[]{0x00, 0x50, (byte) 0xf2, 0x08, 0x11, 0x22, 0x33});
-+            vendorIesList.add(vendorIe);
-+            requestSettings.setVendorIes(vendorIesList);
-+
-+            int testUid = Binder.getCallingUid();
-+            WorkSource workSource = new WorkSource(testUid);
-+
-+            when(mContext.checkPermission(
-+                    eq(Manifest.permission.NETWORK_STACK), anyInt(), eq(testUid)))
-+                    .thenReturn(PERMISSION_DENIED);
-+
-+            startServiceAndLoadDriver();
-+
-+            TestClient client = new TestClient();
-+            mWifiScanningServiceImpl.startScan(client.listener, requestSettings, workSource,
-+                    TEST_PACKAGE_NAME, TEST_FEATURE_ID);
-+            mLooper.dispatchAll();
-+
-+            client.verifyFailedResponse(
-+                    WifiScanner.REASON_INVALID_REQUEST, "bad request");
-+            assertDumpContainsCallbackLog("singleScanInvalidRequest", "bad request");
-+
-+            verify(mWifiMetrics, never()).incrementOneshotScanCount();
-+            verify(mWifiMetrics).incrementScanReturnEntry(
-+                    WifiMetricsProto.WifiLog.SCAN_FAILURE_INVALID_CONFIGURATION, 1);
-+            verify(mWifiScannerImpl0, never()).startSingleScan(any(WifiNative.ScanSettings.class),
-+                    any(WifiNative.ScanEventHandler.class));
-+        } finally {
-+            session.finishMocking();
-+        }
-+    }
-+
-     /**
-      * Do a single scan with invalid scan type set.
-      * Expect a scan failure.

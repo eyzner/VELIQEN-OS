@@ -1,0 +1,34 @@
+// BCR 3.12 (GPL-3.0, github.com/chenxiaolong/BCR) built from its v3.12 tag with veliqen-recordings.patch, which
+// saves to the shared Recordings folder until another folder is chosen, and records calls until turned off. Records calls on its own: the
+// privileged permissions, the runtime ones and the battery exemption below replace its Magisk scripts.
+android_app_import {
+    name: "VeliqenBCR",
+    apk: "BCR.apk",
+    privileged: true,
+    default_dev_cert: true,
+    dex_preopt: { enabled: false },
+    enforce_uses_libs: false,
+    required: [
+        "privapp-permissions-com.chiller3.bcr.xml",
+        "default-permissions-com.chiller3.bcr.xml",
+        "sysconfig-com.chiller3.bcr.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-com.chiller3.bcr.xml",
+    src: "privapp-permissions-com.chiller3.bcr.xml",
+    sub_dir: "permissions",
+}
+
+prebuilt_etc {
+    name: "default-permissions-com.chiller3.bcr.xml",
+    src: "default-permissions-com.chiller3.bcr.xml",
+    sub_dir: "default-permissions",
+}
+
+prebuilt_etc {
+    name: "sysconfig-com.chiller3.bcr.xml",
+    src: "sysconfig-com.chiller3.bcr.xml",
+    sub_dir: "sysconfig",
+}

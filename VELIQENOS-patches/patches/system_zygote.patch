@@ -1,0 +1,56 @@
+diff --git a/zygote/src/child_process.rs b/zygote/src/child_process.rs
+index f6ec7413f96526a0dc6dd2ade393b30aaea8abde..bf9b18230ae741a0e7f58d1b4377f3c8663a6e50 100644
+--- a/zygote/src/child_process.rs
++++ b/zygote/src/child_process.rs
+@@ -83,7 +83,7 @@ pub(crate) fn re_initialize(
+     if let Some(cap_bound) = spawn_params.cap_bound {
+         for flag in cap_bound.complement().iter() {
+             let cap = Capability::try_from(flag.bits().trailing_zeros()).unwrap();
+-            if cap::cap_within_bound(cap).expect("Failed to check capability bound") {
++            if cap::cap_within_bound(cap).unwrap_or(false) {
+                 cap::cap_drop_bound(cap).expect("Failed to drop capability bound");
+             }
+         }
+diff --git a/zygote/src/species/android_native.rs b/zygote/src/species/android_native.rs
+index 06ac21de571e29268ff9752ce47fdb46dd62185f..ed982397596cda6e9a6095dbd45bdd096b636402 100644
+--- a/zygote/src/species/android_native.rs
++++ b/zygote/src/species/android_native.rs
+@@ -297,12 +297,13 @@ impl Species for App {
+         }
+ 
+         // Create a cgroup for the process
+-        if sys::getuid() == 0 {
+-            cgroup::create(
++        if sys::getuid() == 0
++            && let Err(err) = cgroup::create(
+                 spawn_params.uid.expect("No UID specified").try_into().expect("Invalid UID"),
+                 sys::getpid(),
+             )
+-            .expect("Unable to create cgroup for process");
++        {
++            log::error!("Unable to create cgroup for process: {err:?}");
+         }
+ 
+         let policy = if let SpawnPayload::AndroidNative { top_app, .. } = spawn_payload {
+@@ -315,14 +316,15 @@ impl Species for App {
+             SchedPolicy::Default
+         };
+ 
+-        // Set the cpuset policy and panic on failure
+-        if cpusets_enabled() {
+-            sys::android::set_cpuset_policy(0, policy).expect("Failed to set cpuset policy");
++        if cpusets_enabled() && let Err(err) = sys::android::set_cpuset_policy(0, policy) {
++            log::error!("Failed to set cpuset policy: {err:?}");
+         }
+ 
+-        // Set the scheduling policy and panic on failure.  Must be called
+-        // before losing the permission to set scheduler policy.
+-        sys::android::set_sched_policy(0, policy).expect("Failed to set scheduler policy");
++        // Set the scheduling policy.  Must be called before losing the
++        // permission to set scheduler policy.
++        if let Err(err) = sys::android::set_sched_policy(0, policy) {
++            log::error!("Failed to set scheduler policy: {err:?}");
++        }
+ 
+         // We are going to lose the permission to set scheduler policy during
+         // the specialization, so make sure that we don't cache the fd of

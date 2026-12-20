@@ -1,0 +1,18 @@
+diff --git a/aidl/vendor/samsung/hardware/light/Android.bp b/aidl/vendor/samsung/hardware/light/Android.bp
+index 785ac69a07b7a1d32bb6f2842a2fe515b0d667a9..9329ea7bcc158855cf7063e792781d63aed47e65 100644
+--- a/aidl/vendor/samsung/hardware/light/Android.bp
++++ b/aidl/vendor/samsung/hardware/light/Android.bp
+@@ -17,11 +17,11 @@ aidl_interface {
+         },
+     },
+     owner: "phh",
+-    imports: ["android.hardware.light-V1"],
++    imports: ["android.hardware.light-V3"],
+     versions_with_info: [
+         {
+             version: "1",
+-            imports: ["android.hardware.light-V1"],
++            imports: ["android.hardware.light-V3"],
+         },
+ 
+     ],
