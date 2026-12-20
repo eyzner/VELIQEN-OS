@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1797806452,
+    "type": "unofficial",
+    "version": "26-12-21",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-21-microg-T60-from-26-12-20-ota.zip",
+        "sha256": "b62372b394f8c3de838399395f579e84248326edf3f9f73fd77e79f448896f7d",
+        "size": 48924258,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-21/VELIQEN-26-12-21-microg-T60-from-26-12-20-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3650:151976,payload.bin:3650:48917379,payload_properties.txt:48921087:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+      }
+    ]
+  }
+]
