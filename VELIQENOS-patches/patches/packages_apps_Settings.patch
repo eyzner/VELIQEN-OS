@@ -11,7 +11,7 @@ index 7f51f2e7c61c50de0e0e486d14aa00da40cb67a2..26db6981eea8d8c6292fdd782d40aa0b
          "ims-common",
      ],
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..e7562caffc96c1868fea83b623ac73744e975b26 100644
+index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..444f173782df748c532558442dff0af0b43a2600 100644
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
 @@ -1,64 +1,56 @@
@@ -8548,7 +8548,6 @@ index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..e7562caffc96c1868fea83b623ac7374
  
          <!-- This is the longest AndroidManifest.xml ever. -->
  
-+        <activity android:name=".veliqen.VeliqenRamExpansionActivity" android:exported="false" android:label="@string/vq_ram_title"/>
 +        <activity android:name=".veliqen.VeliqenPrivateSpaceActivity" android:exported="false" android:label="@string/vq_private_title"/>
 +        <activity android:name=".veliqen.VeliqenSimpleModeActivity" android:exported="false" android:label="@string/vq_launcher_simple_title"/>
 +        <activity android:name=".veliqen.VeliqenKidsModeActivity" android:exported="true" android:label="@string/vq_kids_title" android:icon="@mipmap/ic_veliqen_kids_mode">
@@ -8602,6 +8601,7 @@ index e45bc1b23bf66abe198c3c9aac4d468cc21cc028..e7562caffc96c1868fea83b623ac7374
 +                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
 +            </intent-filter>
 +        </receiver>
++    <provider android:name="com.android.settings.veliqen.VeliqenStyleProvider" android:authorities="os.veliqen.settings.style" android:exported="true" android:grantUriPermissions="false"/>
 +    <provider android:name="com.android.settings.veliqen.DeskModesProvider" android:authorities="os.veliqen.settings.desk.modes" android:exported="true" android:grantUriPermissions="false"/>
 +    <provider android:name="com.android.settings.veliqen.DeskControlProvider" android:authorities="os.veliqen.settings.desk.control" android:exported="true" android:grantUriPermissions="false"/>
 +    <provider android:name="com.android.settings.veliqen.DeskKidsProvider" android:authorities="os.veliqen.settings.desk.kids" android:exported="true" android:grantUriPermissions="false"><meta-data android:name="os.veliqen.desk.KIDS_PROTOCOL" android:value="4"/></provider>
@@ -248840,10 +248840,10 @@ index 0000000000000000000000000000000000000000..84220d3eaabc81ae2004114d1fd540fa
 +</resources>
 diff --git a/res/values-ru/veliqen_ram_expansion.xml b/res/values-ru/veliqen_ram_expansion.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..10931c90b6c73fe4d6f605d87e0192cd752bdcfd
+index 0000000000000000000000000000000000000000..929cbdf0d49252670c259fba7c72e6e265d5f5cc
 --- /dev/null
 +++ b/res/values-ru/veliqen_ram_expansion.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,31 @@
 +<?xml version='1.0' encoding='utf-8'?>
 +<resources>
 +  <string name="vq_ram_title">Расширение ОЗУ</string>
@@ -248867,6 +248867,13 @@ index 0000000000000000000000000000000000000000..10931c90b6c73fe4d6f605d87e0192cd
 +  <string name="vq_ram_save_failed">Не удалось сохранить режим.</string>
 +  <string name="vq_ram_owner">Изменять режим может только владелец устройства.</string>
 +  <string name="vq_ram_footer">Размеры означают дополнительную виртуальную ёмкость, а не зарезервированную физическую ОЗУ. Больший объём не гарантирует ускорения. Режим по умолчанию применяется после перезагрузки и сохраняет подкачку производителя.</string>
++  <string name="vq_ram_now_category">Сейчас работает</string>
++  <string name="vq_ram_physical_title">Оперативная память</string>
++  <string name="vq_ram_swap_title">Подкачка (zRAM)</string>
++  <string name="vq_ram_swap_off">Выключена</string>
++  <string name="vq_ram_swap_split">%1$s, из них дополнительная: %2$s</string>
++  <string name="vq_ram_status_title">Состояние</string>
++  <string name="vq_ram_modes_category">Дополнительная zRAM</string>
 +</resources>
 \ No newline at end of file
 diff --git a/res/values-ru/veliqen_resolution.xml b/res/values-ru/veliqen_resolution.xml
@@ -249837,10 +249844,10 @@ index 0000000000000000000000000000000000000000..1e26d0737165d08e542c8a7cc85a5acb
 +</resources>
 diff --git a/res/values/veliqen_ram_expansion.xml b/res/values/veliqen_ram_expansion.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..72275249284de6d5c2443c86843d544d6084eab2
+index 0000000000000000000000000000000000000000..dcbc5cc2fdf2bcd768819756812e3865ef5681e2
 --- /dev/null
 +++ b/res/values/veliqen_ram_expansion.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,31 @@
 +<?xml version='1.0' encoding='utf-8'?>
 +<resources>
 +  <string name="vq_ram_title">RAM expansion</string>
@@ -249864,6 +249871,13 @@ index 0000000000000000000000000000000000000000..72275249284de6d5c2443c86843d544d
 +  <string name="vq_ram_save_failed">Could not save the mode.</string>
 +  <string name="vq_ram_owner">Only the device owner can change this setting.</string>
 +  <string name="vq_ram_footer">Sizes are additional virtual capacity, not reserved physical RAM. A larger value does not guarantee faster performance. Default takes effect after restarting and leaves manufacturer swap enabled.</string>
++  <string name="vq_ram_now_category">In use now</string>
++  <string name="vq_ram_physical_title">Physical RAM</string>
++  <string name="vq_ram_swap_title">Swap (zRAM)</string>
++  <string name="vq_ram_swap_off">Off</string>
++  <string name="vq_ram_swap_split">%1$s, of which additional: %2$s</string>
++  <string name="vq_ram_status_title">Status</string>
++  <string name="vq_ram_modes_category">Additional zRAM</string>
 +</resources>
 \ No newline at end of file
 diff --git a/res/values/veliqen_resolution.xml b/res/values/veliqen_resolution.xml
@@ -251803,6 +251817,45 @@ index 0000000000000000000000000000000000000000..eb86e6fba0fbddd300f288db2f95bec7
 +
 +    <Preference android:key="vl_lock_advanced" android:title="@string/vl_lock_advanced" android:fragment="com.android.settings.security.LockscreenDashboardFragment" />
 +</PreferenceScreen>
+diff --git a/res/xml/veliqen_ram_settings.xml b/res/xml/veliqen_ram_settings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e969a559e111ef753385fed6f2d3ddff3a87187f
+--- /dev/null
++++ b/res/xml/veliqen_ram_settings.xml
+@@ -0,0 +1,33 @@
++<?xml version="1.0" encoding="utf-8"?>
++<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
++    android:title="@string/vq_ram_title">
++    <com.android.settingslib.widget.TopIntroPreference
++        android:key="vq_ram_intro"
++        android:title="@string/vq_ram_description" />
++
++    <PreferenceCategory
++        android:key="vq_ram_now"
++        android:title="@string/vq_ram_now_category">
++        <Preference
++            android:key="vq_ram_physical"
++            android:title="@string/vq_ram_physical_title"
++            android:selectable="false" />
++        <Preference
++            android:key="vq_ram_swap"
++            android:title="@string/vq_ram_swap_title"
++            android:selectable="false" />
++        <Preference
++            android:key="vq_ram_status"
++            android:title="@string/vq_ram_status_title"
++            android:selectable="false" />
++    </PreferenceCategory>
++
++    <PreferenceCategory
++        android:key="vq_ram_modes"
++        android:title="@string/vq_ram_modes_category" />
++
++    <com.android.settingslib.widget.FooterPreference
++        android:key="vq_ram_footer"
++        android:title="@string/vq_ram_footer"
++        android:selectable="false" />
++</PreferenceScreen>
 diff --git a/res/xml/veliqen_treble_native.xml b/res/xml/veliqen_treble_native.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..abc9f088106f8306b1ac9d17dbf00a8480955dd3
@@ -252575,18 +252628,19 @@ index 2f1f7d298e6d58d7372cf0201286dfc584ca2ed6..bd015cd32af428ba997a0f858951e05a
              throw new IllegalArgumentException("Destination fragment must be set");
          }
 diff --git a/src/com/android/settings/core/gateway/SettingsGateway.java b/src/com/android/settings/core/gateway/SettingsGateway.java
-index 2a05a30620ce5852437602d2bf2370f645463f55..e9d29d39f4a55f508251a67a45191c481bdaa860 100644
+index 2a05a30620ce5852437602d2bf2370f645463f55..f305b290b896d61efbce1a18eb954fa4df520933 100644
 --- a/src/com/android/settings/core/gateway/SettingsGateway.java
 +++ b/src/com/android/settings/core/gateway/SettingsGateway.java
-@@ -229,6 +229,7 @@ public class SettingsGateway {
+@@ -229,6 +229,8 @@ public class SettingsGateway {
       * security exception if the fragment it needs to display is not in this list.
       */
      public static final String[] ENTRY_FRAGMENTS = {
 +            "com.android.settings.veliqen.VeliqenGuardDoFragment",
++            "com.android.settings.veliqen.VeliqenRamExpansionFragment",
              AdvancedConnectedDeviceDashboardFragment.class.getName(),
              CreateShortcut.class.getName(),
              BluetoothPairingDetail.class.getName(),
-@@ -373,6 +374,7 @@ public class SettingsGateway {
+@@ -373,6 +375,7 @@ public class SettingsGateway {
              EnterprisePrivacySettings.class.getName(),
              WebViewAppPicker.class.getName(),
              LockscreenDashboardFragment.class.getName(),
@@ -260077,117 +260131,167 @@ index 0000000000000000000000000000000000000000..7e2d8c46dabe0b788bcd299d2a1dee7a
 +        params.topMargin = dp(12); content.addView(view, params);
 +    }
 +}
-diff --git a/src/com/android/settings/veliqen/VeliqenRamExpansionActivity.java b/src/com/android/settings/veliqen/VeliqenRamExpansionActivity.java
+diff --git a/src/com/android/settings/veliqen/VeliqenRamExpansionFragment.java b/src/com/android/settings/veliqen/VeliqenRamExpansionFragment.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..c5f1b007be776c857953fe61130c9243c33a58e7
+index 0000000000000000000000000000000000000000..3b491c193a3fb1db92b4ce490a83e9dea8acc784
 --- /dev/null
-+++ b/src/com/android/settings/veliqen/VeliqenRamExpansionActivity.java
-@@ -0,0 +1,107 @@
++++ b/src/com/android/settings/veliqen/VeliqenRamExpansionFragment.java
+@@ -0,0 +1,157 @@
++/*
++ * Copyright (C) 2026 The VELIQEN OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
 +package com.android.settings.veliqen;
 +
-+import android.app.Activity;
 +import android.app.ActivityManager;
-+import android.content.res.Configuration;
-+import android.graphics.drawable.GradientDrawable;
-+import android.os.Bundle;
++import android.app.settings.SettingsEnums;
++import android.content.Context;
 +import android.os.SystemProperties;
 +import android.os.UserHandle;
 +import android.os.UserManager;
-+import android.view.WindowInsets;
-+import android.widget.*;
-+import com.android.settings.R;
++import android.text.format.Formatter;
++import android.widget.Toast;
 +
-+/** Settings for an optional separate boot-time zram device. */
-+public final class VeliqenRamExpansionActivity extends Activity {
++import androidx.preference.Preference;
++import androidx.preference.PreferenceCategory;
++
++import com.android.settings.R;
++import com.android.settings.dashboard.DashboardFragment;
++import com.android.settingslib.core.AbstractPreferenceController;
++import com.android.settingslib.widget.SelectorWithWidgetPreference;
++
++import java.io.BufferedReader;
++import java.io.FileReader;
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.List;
++
++/** Memory in use now, and the size of the optional separate boot-time zram device. */
++public final class VeliqenRamExpansionFragment extends DashboardFragment
++        implements SelectorWithWidgetPreference.OnClickListener {
++    private static final String TAG = "VeliqenRamExpansion";
 +    private static final String MODE = "persist.sys.veliqen.ram_gib";
-+    private LinearLayout content;
-+    private int ink, muted, surface;
-+    private int selected;
-+    @Override public void onCreate(Bundle state) {
-+        boolean dark = (getResources().getConfiguration().uiMode
-+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-+        setTheme(dark ? android.R.style.Theme_Material_NoActionBar
-+                : android.R.style.Theme_Material_Light_NoActionBar);
-+        super.onCreate(state);
++    private static final int[] MODES = {0, 1, 2, 4};
++
++    private final List<SelectorWithWidgetPreference> mOptions = new ArrayList<>();
++
++    @Override
++    public int getMetricsCategory() {
++        return SettingsEnums.DEVICEINFO;
 +    }
-+    @Override protected void onResume() { super.onResume(); render(); }
-+    private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
-+    private void label(String text, int size, int color) {
-+        TextView view = new TextView(this);
-+        view.setText(text); view.setTextSize(size); view.setTextColor(color);
-+        view.setPadding(0,dp(8),0,dp(8)); content.addView(view);
++
++    @Override
++    protected int getPreferenceScreenResId() {
++        return R.xml.veliqen_ram_settings;
 +    }
++
++    @Override
++    protected String getLogTag() {
++        return TAG;
++    }
++
++    @Override
++    protected List<AbstractPreferenceController> createPreferenceControllers(Context context) {
++        return new ArrayList<>();
++    }
++
++    @Override
++    public void onResume() {
++        super.onResume();
++        render();
++    }
++
 +    private void render() {
-+        ink=getColor(R.color.veliqen_dynamic_on_surface);
-+        muted=getColor(R.color.veliqen_dynamic_on_surface_variant);
-+        surface=getColor(R.color.veliqen_dynamic_surface_container_high);
-+        ScrollView scroll=new ScrollView(this);
-+        content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
-+        content.setPadding(dp(20),dp(12),dp(20),dp(24));
-+        scroll.addView(content); setContentView(scroll);
-+        scroll.setOnApplyWindowInsetsListener((v,insets)->{
-+            var bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-+            v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets;
-+        }); scroll.requestApplyInsets();
-+        Button back=new Button(this); back.setText(R.string.vq_ram_back);
-+        back.setOnClickListener(v->finish()); content.addView(back);
-+        label(getString(R.string.vq_ram_title),28,ink);
-+        content = com.android.settings.widget.VeliqenSettingsHeader.finishStandaloneHeader(this, content);
-+        label(getString(R.string.vq_ram_description),16,muted);
-+        UserManager users=getSystemService(UserManager.class);
-+        if (UserHandle.myUserId()!=0 || users==null || !users.isAdminUser()) {
-+            label(getString(R.string.vq_ram_owner),16,muted); return;
++        Context context = getPrefContext();
++        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
++        context.getSystemService(ActivityManager.class).getMemoryInfo(memory);
++        String status = SystemProperties.get("sys.veliqen.ram.status", "");
++        long extra = "active".equals(status)
++                ? SystemProperties.getLong("sys.veliqen.ram.active_bytes", 0) : 0;
++        long swap = swapBytes();
++
++        findPreference("vq_ram_physical").setSummary(
++                Formatter.formatFileSize(context, memory.totalMem));
++        String swapText = swap > 0
++                ? Formatter.formatFileSize(context, swap)
++                : getString(R.string.vq_ram_swap_off);
++        if (extra > 0) {
++            swapText = getString(R.string.vq_ram_swap_split, swapText,
++                    Formatter.formatFileSize(context, extra));
 +        }
-+        ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
-+        getSystemService(ActivityManager.class).getMemoryInfo(info);
-+        label(getString(R.string.vq_ram_physical,
-+                android.text.format.Formatter.formatFileSize(this,info.totalMem)),18,ink);
-+        String status=SystemProperties.get("sys.veliqen.ram.status","");
-+        long active=SystemProperties.getLong("sys.veliqen.ram.active_bytes",0);
-+        boolean supported=status.equals("default") || status.equals("active") || status.equals("failed") || status.equals("limit");
-+        int message;
-+        switch(status) {
-+            case "active": message=R.string.vq_ram_active; break;
-+            case "default": message=R.string.vq_ram_default_status; break;
-+            case "managed": message=R.string.vq_ram_managed; break;
-+            case "occupied": message=R.string.vq_ram_occupied; break;
-+            case "unsupported": message=R.string.vq_ram_unsupported; break;
-+            case "limit": message=R.string.vq_ram_limit; break;
-+            case "failed": case "invalid": case "unverified": message=R.string.vq_ram_failed; break;
-+            default: message=R.string.vq_ram_not_ready;
++        findPreference("vq_ram_swap").setSummary(swapText);
++
++        int saved = SystemProperties.getInt(MODE, 0);
++        int boot = SystemProperties.getInt("sys.veliqen.ram.boot_mode", -1);
++        String statusText = getString(statusMessage(status));
++        if (boot >= 0 && boot != saved) {
++            statusText = statusText + "\n" + getString(R.string.vq_ram_pending);
 +        }
-+        label(getString(message),16,muted);
-+        if (status.equals("active") && active>0)
-+            label(getString(R.string.vq_ram_amount,android.text.format.Formatter.formatFileSize(this,active)),18,ink);
-+        int saved=SystemProperties.getInt(MODE,0); selected=saved;
-+        int boot=SystemProperties.getInt("sys.veliqen.ram.boot_mode",-1);
-+        if (boot>=0 && boot!=saved) label(getString(R.string.vq_ram_pending),16,ink);
-+        RadioGroup group=new RadioGroup(this); group.setPadding(dp(12),dp(8),dp(12),dp(8));
-+        GradientDrawable shape=new GradientDrawable();shape.setColor(surface);shape.setCornerRadius(dp(24));
-+        group.setBackground(shape);
-+        for(int mode:new int[]{0,1,2,4}) {
-+            RadioButton option=new RadioButton(this);option.setId(100+mode);
-+            option.setText(mode==0?getString(R.string.vq_ram_default):getString(R.string.vq_ram_option,mode));
-+            option.setTextColor(ink);option.setMinHeight(dp(56));
-+            option.setEnabled(mode==0 || (supported && ((long)mode<<30)<=info.totalMem));
-+            group.addView(option);
++        findPreference("vq_ram_status").setSummary(statusText);
++
++        UserManager users = context.getSystemService(UserManager.class);
++        boolean owner = UserHandle.myUserId() == 0 && users != null && users.isAdminUser();
++        boolean supported = status.equals("default") || status.equals("active")
++                || status.equals("failed") || status.equals("limit");
++        PreferenceCategory modes = findPreference("vq_ram_modes");
++        modes.removeAll();
++        mOptions.clear();
++        for (int mode : MODES) {
++            SelectorWithWidgetPreference option = new SelectorWithWidgetPreference(context);
++            option.setKey("vq_ram_mode_" + mode);
++            option.setTitle(mode == 0 ? getString(R.string.vq_ram_default)
++                    : getString(R.string.vq_ram_option, mode));
++            option.setPersistent(false);
++            option.setChecked(mode == saved);
++            option.setEnabled(owner && (mode == 0
++                    || (supported && ((long) mode << 30) <= memory.totalMem)));
++            option.setOnClickListener(this);
++            modes.addPreference(option);
++            mOptions.add(option);
 +        }
-+        group.check(100+saved);
-+        group.setOnCheckedChangeListener((g,id)->selected=id-100);
-+        content.addView(group);
-+        Button save=new Button(this);save.setText(R.string.vq_ram_save);
-+        save.setOnClickListener(v->{
-+            if(selected!=0 && selected!=1 && selected!=2 && selected!=4)return;
-+            if(selected!=0 && (!supported || ((long)selected<<30)>info.totalMem))return;
-+            try {
-+                SystemProperties.set(MODE,Integer.toString(selected));
-+                if(SystemProperties.getInt(MODE,-1)!=selected)throw new IllegalStateException();
-+                Toast.makeText(this,R.string.vq_ram_saved,Toast.LENGTH_LONG).show();render();
-+            } catch(RuntimeException error) {
-+                Toast.makeText(this,R.string.vq_ram_save_failed,Toast.LENGTH_LONG).show();
++        if (!owner) modes.setSummary(R.string.vq_ram_owner);
++    }
++
++    @Override
++    public void onRadioButtonClicked(SelectorWithWidgetPreference clicked) {
++        int mode = Integer.parseInt(clicked.getKey().substring("vq_ram_mode_".length()));
++        if (mode == SystemProperties.getInt(MODE, 0)) return;
++        try {
++            SystemProperties.set(MODE, Integer.toString(mode));
++            if (SystemProperties.getInt(MODE, -1) != mode) throw new IllegalStateException();
++            Toast.makeText(getContext(), R.string.vq_ram_saved, Toast.LENGTH_LONG).show();
++        } catch (RuntimeException e) {
++            Toast.makeText(getContext(), R.string.vq_ram_save_failed, Toast.LENGTH_LONG).show();
++        }
++        render();
++    }
++
++    private static int statusMessage(String status) {
++        switch (status) {
++            case "active": return R.string.vq_ram_active;
++            case "default": return R.string.vq_ram_default_status;
++            case "managed": return R.string.vq_ram_managed;
++            case "occupied": return R.string.vq_ram_occupied;
++            case "unsupported": return R.string.vq_ram_unsupported;
++            case "limit": return R.string.vq_ram_limit;
++            case "failed": case "invalid": case "unverified": return R.string.vq_ram_failed;
++            default: return R.string.vq_ram_not_ready;
++        }
++    }
++
++    /** All swap the kernel has on now: the manufacturer's zram and any added here. */
++    public static long swapBytes() {
++        try (BufferedReader in = new BufferedReader(new FileReader("/proc/meminfo"))) {
++            String line;
++            while ((line = in.readLine()) != null) {
++                if (line.startsWith("SwapTotal:")) {
++                    return Long.parseLong(line.replaceAll("[^0-9]", "")) * 1024L;
++                }
 +            }
-+        }); content.addView(save);
-+        label(getString(R.string.vq_ram_footer),14,muted);
++        } catch (IOException | NumberFormatException e) {
++            return 0;
++        }
++        return 0;
 +    }
 +}
 diff --git a/src/com/android/settings/veliqen/VeliqenSimpleModeActivity.java b/src/com/android/settings/veliqen/VeliqenSimpleModeActivity.java
@@ -260397,6 +260501,57 @@ index 0000000000000000000000000000000000000000..ea9917dd4e9aced21bbdeffd7ab75517
 +            }
 +        });
 +    }
++}
+diff --git a/src/com/android/settings/veliqen/VeliqenStyleProvider.java b/src/com/android/settings/veliqen/VeliqenStyleProvider.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a05ab6173ec6c6f34722ba079b3c03607e12864
+--- /dev/null
++++ b/src/com/android/settings/veliqen/VeliqenStyleProvider.java
+@@ -0,0 +1,45 @@
++/*
++ * Copyright (C) 2026 The VELIQEN OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.settings.veliqen;
++
++import android.content.ContentProvider;
++import android.content.ContentValues;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.Binder;
++import android.os.Bundle;
++
++import com.android.settings.widget.VeliqenSettingsStyle;
++
++/** The colours of the current Settings theme, so system screens outside Settings can match them. */
++public final class VeliqenStyleProvider extends ContentProvider {
++    @Override public boolean onCreate() { return true; }
++
++    @Override public Bundle call(String method, String arg, Bundle extras) {
++        if (!"palette".equals(method)) throw new UnsupportedOperationException(method);
++        long token = Binder.clearCallingIdentity();
++        try {
++            VeliqenSettingsStyle.Palette p = VeliqenSettingsStyle.palette(getContext());
++            Bundle result = new Bundle();
++            result.putInt("canvas", p.canvas);
++            result.putInt("surface", p.surface);
++            result.putInt("title", p.title);
++            result.putInt("secondary", p.secondary);
++            result.putInt("accent", p.accent);
++            result.putInt("selected", p.selected);
++            result.putInt("outline", p.outline);
++            result.putInt("ripple", p.ripple);
++            return result;
++        } finally {
++            Binder.restoreCallingIdentity(token);
++        }
++    }
++
++    @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) { return null; }
++    @Override public String getType(Uri uri) { return null; }
++    @Override public Uri insert(Uri uri, ContentValues values) { return null; }
++    @Override public int delete(Uri uri, String selection, String[] args) { return 0; }
++    @Override public int update(Uri uri, ContentValues values, String selection, String[] args) { return 0; }
 +}
 diff --git a/src/com/android/settings/wallpaper/WallpaperTypeSettings.java b/src/com/android/settings/wallpaper/WallpaperTypeSettings.java
 index 2d4a16f2bd9eaa1894e0ed3b1655952be9d78fd6..21e20a7b579ede752e8356bc95083719df1f0a20 100644
@@ -261936,10 +262091,10 @@ index 0000000000000000000000000000000000000000..3bc22c2c47bb058b19c4e7a712db2e71
 +}
 diff --git a/src/com/android/settings/widget/VeliqenAboutTiles.java b/src/com/android/settings/widget/VeliqenAboutTiles.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..f00b8197c92fc071f0c89d19ed0be825ce7992b5
+index 0000000000000000000000000000000000000000..7b011c44eae1cd58f3a7cc009efcfced21cf20f8
 --- /dev/null
 +++ b/src/com/android/settings/widget/VeliqenAboutTiles.java
-@@ -0,0 +1,295 @@
+@@ -0,0 +1,297 @@
 +/* SPDX-License-Identifier: Apache-2.0 */
 +package com.android.settings.widget;
 +
@@ -262040,8 +262195,10 @@ index 0000000000000000000000000000000000000000..f00b8197c92fc071f0c89d19ed0be825
 +        int[] titles = {R.string.veliqen_tile_cpu, R.string.veliqen_tile_android,
 +                R.string.veliqen_tile_ram, R.string.veliqen_tile_storage,
 +                R.string.veliqen_tile_battery, R.string.veliqen_tile_display};
-+        String[] values = {cpu, Build.VERSION.RELEASE,
-+                Formatter.formatFileSize(context, memory.totalMem), storage, charge, resolution};
++        String ram = Formatter.formatFileSize(context, memory.totalMem);
++        long swap = com.android.settings.veliqen.VeliqenRamExpansionFragment.swapBytes();
++        if (swap > 0) ram = ram + " + " + Formatter.formatFileSize(context, swap);
++        String[] values = {cpu, Build.VERSION.RELEASE, ram, storage, charge, resolution};
 +        for (int i = 0; i < titles.length; i += 2) {
 +            LinearLayout pair = row(narrow);
 +            LinearLayout first = card(context.getString(titles[i]), values[i], 108);
@@ -262053,9 +262210,9 @@ index 0000000000000000000000000000000000000000..f00b8197c92fc071f0c89d19ed0be825
 +                        "com.android.settings.deviceinfo.firmwareversion.FirmwareVersionSettings",
 +                        R.string.firmware_version, null));
 +            } else if (i == 2) {
-+                tappable(first, v -> getContext().startActivity(
-+                        new Intent(getContext(),
-+                                com.android.settings.veliqen.VeliqenRamExpansionActivity.class)));
++                tappable(first, v -> openDetails(
++                        "com.android.settings.veliqen.VeliqenRamExpansionFragment",
++                        R.string.vq_ram_title, null));
 +                tappable(second, v -> openDetails(
 +                        "com.android.settings.deviceinfo.StorageDashboardFragment",
 +                        R.string.storage_settings, null));

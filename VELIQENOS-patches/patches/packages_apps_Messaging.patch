@@ -12942,6 +12942,19 @@ index 0000000000000000000000000000000000000000..2159e6c2d4f25afa75ec4e20b5d8d679
 +        }
 +    }
 +}
+diff --git a/src/com/android/messaging/widget/BaseWidgetProvider.java b/src/com/android/messaging/widget/BaseWidgetProvider.java
+index 49086edd1bfbe5b1417a2ba4ca3ea633891d1ea0..0d3ff7ff7eb6f26ff388857093c12b53c6e42ca0 100644
+--- a/src/com/android/messaging/widget/BaseWidgetProvider.java
++++ b/src/com/android/messaging/widget/BaseWidgetProvider.java
+@@ -78,7 +78,7 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
+     @Override
+     public void onEnabled(Context context) {
+         super.onEnabled(context);
+-        context.getApplicationContext().registerReceiver(this, new IntentFilter(getAction()));
++        context.getApplicationContext().registerReceiver(this, new IntentFilter(getAction()), Context.RECEIVER_NOT_EXPORTED);
+     }
+ 
+     protected abstract String getAction();
 diff --git a/src/com/android/messaging/widget/BugleWidgetProvider.java b/src/com/android/messaging/widget/BugleWidgetProvider.java
 index b2b52bd43bb5a1af1baac121a21e84ee04cd0288..f86b73fd047bca0b888d60f22d7ec52d1d22d19a 100644
 --- a/src/com/android/messaging/widget/BugleWidgetProvider.java

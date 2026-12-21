@@ -13,7 +13,7 @@ index 8c785f3..df8f59a 100644
          targetSdkVersion 34
          if (System.properties.containsKey('versionCodeOverride')) {
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 11dab63..4a6aa38 100644
+index 11dab63..a50ee91 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -49,11 +49,25 @@
@@ -25,8 +25,8 @@ index 11dab63..4a6aa38 100644
 -                <category android:name="android.intent.category.LAUNCHER" />
 +                <action android:name="com.veliqen.antivirus.OPEN" />
 +                <category android:name="android.intent.category.DEFAULT" />
-             </intent-filter>
-         </activity>
++            </intent-filter>
++        </activity>
 +        <activity
 +            android:name=".ResultsActivity"
 +            android:label="@string/vq_results_title"
@@ -34,8 +34,8 @@ index 11dab63..4a6aa38 100644
 +            <intent-filter>
 +                <action android:name="com.veliqen.antivirus.RESULTS" />
 +                <category android:name="android.intent.category.DEFAULT" />
-+            </intent-filter>
-+        </activity>
+             </intent-filter>
+         </activity>
 +
 +        <provider
 +            android:name=".VeliqenControl"
@@ -45,7 +45,16 @@ index 11dab63..4a6aa38 100644
          <activity
              android:name=".ShareScanner"
              android:exported="true">
-@@ -69,21 +83,8 @@
+@@ -64,26 +78,17 @@
+             </intent-filter>
+         </activity>
+ 
++        <service
++            android:name=".VeliqenUpdateJob"
++            android:permission="android.permission.BIND_JOB_SERVICE"
++            android:exported="false" />
+         <service
+             android:name=".MalwareScannerService"
              android:enabled="true"
              android:foregroundServiceType="specialUse"
              android:exported="false"
@@ -188,7 +197,7 @@ index 97cf624..8322e42 100644
  
      private fun flushQueue() {
 diff --git a/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt b/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
-index e23c6ce..a518d5f 100644
+index e23c6ce..d5b42ba 100644
 --- a/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
 +++ b/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
 @@ -37,6 +37,7 @@ import android.text.method.ScrollingMovementMethod
@@ -207,7 +216,7 @@ index e23c6ce..a518d5f 100644
  
          handleIntent(intent)
      }
-@@ -225,39 +227,24 @@ class MainActivity : AppCompatActivity() {
+@@ -225,39 +227,42 @@ class MainActivity : AppCompatActivity() {
              } else if (Database.isDatabaseLoading) {
                  log(getString(R.string.lblDatabaseLoading) + "\n")
              } else {
@@ -221,16 +230,33 @@ index e23c6ce..a518d5f 100644
 -                        MT_MIRROR.downloadUrl -> MT_MIRROR.id
 -                        null, "" -> MT_MIRROR.id
 -                        else -> "custom"
--                    }
++                pickServer()
++            }
++
++            R.id.mnuResults -> startActivity(Intent(this, ResultsActivity::class.java))
++
++            R.id.mnuAutoUpdate -> {
++                val choices = VeliqenUpdate.WEEK_CHOICES
++                val names = arrayOf(
++                    getString(R.string.vq_auto_update_off),
++                    getString(R.string.vq_auto_update_1),
++                    getString(R.string.vq_auto_update_2),
++                    getString(R.string.vq_auto_update_4),
++                )
++                AlertDialog.Builder(this)
++                    .setTitle(R.string.vq_auto_update)
++                    .setSingleChoiceItems(names, choices.indexOf(VeliqenUpdate.weeks(this))) { dialog, which ->
++                        VeliqenUpdate.setWeeks(this, choices[which])
++                        dialog.dismiss()
+                     }
 -                    prefs!!.edit().putString("SOURCE_ID", newSourceId)?.apply()
 -                    newSourceId
 -                }
 -                val selectedIndex = sources.indexOfFirst { it.id == selectedId }
-+                pickServer()
++                    .setNegativeButton(android.R.string.cancel, null)
++                    .show()
 +            }
  
-+            R.id.mnuResults -> startActivity(Intent(this, ResultsActivity::class.java))
-+
 +            R.id.mnuResetDatabase -> if (Database.hasDownloadsRunning() || VeliqenUpdate.running) {
 +                log(getString(R.string.lblUpdateRunning) + "\n")
 +            } else if (malwareScanner!!.running) {
@@ -263,7 +289,15 @@ index e23c6ce..a518d5f 100644
                      }
                      .setNegativeButton(android.R.string.cancel, null)
                      .show()
-@@ -487,54 +474,55 @@ class MainActivity : AppCompatActivity() {
+@@ -365,6 +370,7 @@ class MainActivity : AppCompatActivity() {
+                 } else {
+                     stopService(realtimeScanner)
+                     prefs!!.edit().putBoolean("autostart", false).apply()
++                    VeliqenUpdate.schedule(this)
+                 }
+                 item.isChecked = !item.isChecked
+             }
+@@ -487,52 +493,53 @@ class MainActivity : AppCompatActivity() {
              Utils.requestStartOrbot(this)
              log(getString(R.string.lblOnionRoutingEnabledHint) + "\n")
          }
@@ -314,12 +348,12 @@ index e23c6ce..a518d5f 100644
 +        if (Database.isDatabaseLoading) {
              log(getString(R.string.lblDatabaseLoading) + "\n")
 +            return
-+        }
+         }
 +        VeliqenUpdate.run(this, findViewById(R.id.txtLogOutput)) {
 +            log(getString(R.string.lblDatabasesUpdated) + "\n")
-         }
-     }
- 
++        }
++    }
++
 +    private fun pickServer() {
 +        val sources = DatabaseSource.entries
 +        val selectedId = VeliqenUpdate.sourceId(this)
@@ -358,11 +392,9 @@ index e23c6ce..a518d5f 100644
 +                adapter.addAll(labels(times))
 +            }
 +        }.start()
-+    }
-+
+     }
+ 
      private fun updateScanButton(running: Boolean) {
-         if (menu == null || menu!!.findItem(R.id.btnStartScan) == null) {
-             return
 diff --git a/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt b/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt
 index d3a7e04..5770ea8 100644
 --- a/app/src/main/java/us/spotco/malwarescanner/MalwareScanner.kt
@@ -579,12 +611,24 @@ index 0000000..cf41509
 +
 +    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 +}
+diff --git a/app/src/main/java/us/spotco/malwarescanner/Utils.kt b/app/src/main/java/us/spotco/malwarescanner/Utils.kt
+index 904c45b..4b8c32e 100644
+--- a/app/src/main/java/us/spotco/malwarescanner/Utils.kt
++++ b/app/src/main/java/us/spotco/malwarescanner/Utils.kt
+@@ -138,6 +138,7 @@ internal object Utils {
+     }
+ 
+     fun considerStartService(context: Context) {
++        VeliqenUpdate.schedule(context)
+         if (!isServiceRunning(MalwareScannerService::class.java, context)) {
+             val prefs =
+                 context.getSharedPreferences(BuildConfig.APPLICATION_ID, Context.MODE_PRIVATE)
 diff --git a/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt b/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt
 new file mode 100644
-index 0000000..bbe9e2a
+index 0000000..6887400
 --- /dev/null
 +++ b/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,49 @@
 +/*
 +VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
 +*/
@@ -614,13 +658,17 @@ index 0000000..bbe9e2a
 +                VeliqenUpdate.considerUpdate(context)
 +            } else {
 +                context.stopService(Intent(context, MalwareScannerService::class.java))
++                VeliqenUpdate.schedule(context)
 +            }
++        } else if (method == "update_weeks" && arg != null) {
++            arg.toIntOrNull()?.takeIf { it in VeliqenUpdate.WEEK_CHOICES }?.let { VeliqenUpdate.setWeeks(context, it) }
 +        }
 +        return Bundle().apply {
 +            putBoolean("on", prefs.getBoolean("autostart", false))
 +            putBoolean("databases", VeliqenUpdate.hasDatabases(context))
 +            putLong("updated", VeliqenUpdate.updatedAt(context))
 +            putInt("found", Detections.list(context).size)
++            putInt("update_weeks", VeliqenUpdate.weeks(context))
 +        }
 +    }
 +
@@ -632,15 +680,18 @@ index 0000000..bbe9e2a
 +}
 diff --git a/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdate.kt b/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdate.kt
 new file mode 100644
-index 0000000..046d6f4
+index 0000000..5d1d41b
 --- /dev/null
 +++ b/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdate.kt
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,186 @@
 +/*
 +VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
 +*/
 +package us.spotco.malwarescanner
 +
++import android.app.job.JobInfo
++import android.app.job.JobScheduler
++import android.content.ComponentName
 +import android.content.Context
 +import android.os.Handler
 +import android.os.Looper
@@ -660,7 +711,11 @@ index 0000000..046d6f4
 +    private const val UPDATED = "VQ_UPDATED"
 +    private const val PROBE_FILE = "hypatia-sha1-bloom.bin.sig"
 +    private const val PROBE_MS = 6_000
-+    private const val STALE_MS = 7L * 24 * 60 * 60 * 1000
++    private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
++    private const val WEEKS = "VQ_UPDATE_WEEKS"
++    private const val JOB_ID = 4207
++    private const val CHECK_MS = 24L * 60 * 60 * 1000
++    val WEEK_CHOICES = intArrayOf(0, 1, 2, 4)
 +
 +    @Volatile var running = false
 +        private set
@@ -731,10 +786,46 @@ index 0000000..046d6f4
 +
 +    fun updatedAt(context: Context) = prefs(context).getLong(UPDATED, 0L)
 +
-+    /** On a free network, when the databases are missing or a week old. */
-+    fun considerUpdate(context: Context) {
-+        val stale = System.currentTimeMillis() - updatedAt(context) > STALE_MS
-+        if ((stale || !hasDatabases(context)) && Utils.isNetworkAvailable(context) && !Utils.isConnectionMetered(context)) run(context)
++    /** How often the databases update by themselves, in weeks; 0 is never. */
++    fun weeks(context: Context) = prefs(context).getInt(WEEKS, 1).takeIf { it in WEEK_CHOICES } ?: 1
++
++    fun setWeeks(context: Context, weeks: Int) {
++        prefs(context).edit().putInt(WEEKS, weeks).apply()
++        schedule(context)
++    }
++
++    /** A daily look on a free network while the antivirus is on; it updates only when the chosen weeks have passed. */
++    fun schedule(context: Context) {
++        val jobs = context.getSystemService(JobScheduler::class.java) ?: return
++        if (!prefs(context).getBoolean("autostart", false) || weeks(context) == 0) {
++            jobs.cancel(JOB_ID)
++            return
++        }
++        if (jobs.getPendingJob(JOB_ID) != null) return
++        val job = JobInfo.Builder(JOB_ID, ComponentName(context, VeliqenUpdateJob::class.java))
++            .setPeriodic(CHECK_MS)
++            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
++            .setRequiresBatteryNotLow(true)
++            .setPersisted(true)
++            .build()
++        jobs.schedule(job)
++    }
++
++    fun due(context: Context): Boolean {
++        if (!hasDatabases(context)) return true
++        val weeks = weeks(context)
++        return weeks > 0 && System.currentTimeMillis() - updatedAt(context) > weeks * WEEK_MS
++    }
++
++    /** On a free network, when the databases are missing or older than the chosen weeks. */
++    fun considerUpdate(context: Context, done: (() -> Unit)? = null): Boolean {
++        if (due(context) && Utils.isNetworkAvailable(context) && !Utils.isConnectionMetered(context) &&
++            !running && !Database.hasDownloadsRunning()
++        ) {
++            run(context, done = done)
++            return true
++        }
++        return false
 +    }
 +
 +    fun run(context: Context, log: TextView? = null, done: (() -> Unit)? = null) {
@@ -779,8 +870,31 @@ index 0000000..046d6f4
 +        }.start()
 +    }
 +}
+diff --git a/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdateJob.kt b/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdateJob.kt
+new file mode 100644
+index 0000000..f6b9fac
+--- /dev/null
++++ b/app/src/main/java/us/spotco/malwarescanner/VeliqenUpdateJob.kt
+@@ -0,0 +1,17 @@
++/*
++VELIQEN changes to Hypatia (GNU Affero General Public License v3 or later, as Hypatia).
++*/
++package us.spotco.malwarescanner
++
++import android.app.job.JobParameters
++import android.app.job.JobService
++
++/** The scheduled database update: runs only when the chosen weeks have passed. */
++class VeliqenUpdateJob : JobService() {
++    override fun onStartJob(params: JobParameters): Boolean {
++        Utils.context = applicationContext
++        return VeliqenUpdate.considerUpdate(applicationContext) { jobFinished(params, false) }
++    }
++
++    override fun onStopJob(params: JobParameters) = true
++}
 diff --git a/app/src/main/res/menu/menu_main.xml b/app/src/main/res/menu/menu_main.xml
-index bd3bec6..06762a5 100644
+index bd3bec6..3ee9741 100644
 --- a/app/src/main/res/menu/menu_main.xml
 +++ b/app/src/main/res/menu/menu_main.xml
 @@ -8,6 +8,10 @@
@@ -794,7 +908,13 @@ index bd3bec6..06762a5 100644
      <item
          android:id="@+id/toggleOnionRouting"
          android:title="@string/lblOnionRoutingToggle"
-@@ -18,6 +22,9 @@
+@@ -15,9 +19,15 @@
+     <item
+         android:id="@+id/mnuUpdateDatabase"
+         android:title="@string/lblUpdateDatabase" />
++    <item
++        android:id="@+id/mnuAutoUpdate"
++        android:title="@string/vq_auto_update" />
      <item
          android:id="@+id/mnuDatabaseServer"
          android:title="@string/lblDatabaseServer" />
@@ -804,7 +924,7 @@ index bd3bec6..06762a5 100644
      <item
          android:id="@+id/mnuSigningKey"
          android:title="@string/lblSigningKey" />
-@@ -27,6 +34,7 @@
+@@ -27,6 +37,7 @@
          android:checkable="true" />
      <item
          android:id="@+id/toggleLinkScanner"
@@ -840,10 +960,10 @@ index f116536..f4292fd 100644
      <string name="app_db_type_clamav">مدعوم بتوقيعات نمط ClamAV</string>
 diff --git a/app/src/main/res/values-ar/veliqen.xml b/app/src/main/res/values-ar/veliqen.xml
 new file mode 100644
-index 0000000..1e97951
+index 0000000..2188f7b
 --- /dev/null
 +++ b/app/src/main/res/values-ar/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">مكافحة الفيروسات</string>
@@ -867,6 +987,11 @@ index 0000000..1e97951
 +    <string name="vq_reset_db">حذف قواعد البيانات وتنزيلها من جديد</string>
 +    <string name="vq_reset_db_confirm">ستُحذف قواعد البيانات التي تم تنزيلها ثم تُنزَّل من جديد من الخادم المختار.</string>
 +    <string name="vq_results_match">تهديد محتمل</string>
++    <string name="vq_auto_update">التحديث التلقائي لقواعد البيانات</string>
++    <string name="vq_auto_update_off">إيقاف</string>
++    <string name="vq_auto_update_1">كل أسبوع</string>
++    <string name="vq_auto_update_2">كل أسبوعين</string>
++    <string name="vq_auto_update_4">كل 4 أسابيع</string>
 +</resources>
 diff --git a/app/src/main/res/values-bg/strings.xml b/app/src/main/res/values-bg/strings.xml
 index ce6509f..707220d 100644
@@ -909,10 +1034,10 @@ index 4f62ed9..dd40364 100644
      <string name="lblReset">Zurücksetzen</string>
 diff --git a/app/src/main/res/values-de/veliqen.xml b/app/src/main/res/values-de/veliqen.xml
 new file mode 100644
-index 0000000..2380a03
+index 0000000..b44a7dd
 --- /dev/null
 +++ b/app/src/main/res/values-de/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Virenschutz</string>
@@ -936,6 +1061,11 @@ index 0000000..2380a03
 +    <string name="vq_reset_db">Datenbanken löschen und neu laden</string>
 +    <string name="vq_reset_db_confirm">Die geladenen Datenbanken werden gelöscht und vom gewählten Server neu geladen.</string>
 +    <string name="vq_results_match">Mögliche Bedrohung</string>
++    <string name="vq_auto_update">Datenbanken automatisch aktualisieren</string>
++    <string name="vq_auto_update_off">Aus</string>
++    <string name="vq_auto_update_1">Jede Woche</string>
++    <string name="vq_auto_update_2">Alle 2 Wochen</string>
++    <string name="vq_auto_update_4">Alle 4 Wochen</string>
 +</resources>
 diff --git a/app/src/main/res/values-el/strings.xml b/app/src/main/res/values-el/strings.xml
 index a3fc1dd..e36f452 100644
@@ -965,10 +1095,10 @@ index 7656f3c..75daaaf 100644
      <string name="lblReset">Reiniciar</string>
 diff --git a/app/src/main/res/values-es/veliqen.xml b/app/src/main/res/values-es/veliqen.xml
 new file mode 100644
-index 0000000..3fdf2d2
+index 0000000..52b3faa
 --- /dev/null
 +++ b/app/src/main/res/values-es/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivirus</string>
@@ -992,6 +1122,11 @@ index 0000000..3fdf2d2
 +    <string name="vq_reset_db">Borrar bases y descargarlas de nuevo</string>
 +    <string name="vq_reset_db_confirm">Las bases descargadas se borrarán y se descargarán de nuevo del servidor elegido.</string>
 +    <string name="vq_results_match">Posible amenaza</string>
++    <string name="vq_auto_update">Actualización automática de bases</string>
++    <string name="vq_auto_update_off">Desactivada</string>
++    <string name="vq_auto_update_1">Cada semana</string>
++    <string name="vq_auto_update_2">Cada 2 semanas</string>
++    <string name="vq_auto_update_4">Cada 4 semanas</string>
 +</resources>
 diff --git a/app/src/main/res/values-et/strings.xml b/app/src/main/res/values-et/strings.xml
 index 40cb2d6..c3665bc 100644
@@ -1008,10 +1143,10 @@ index 40cb2d6..c3665bc 100644
      <string name="lblReset">Lähtesta</string>
 diff --git a/app/src/main/res/values-fa/veliqen.xml b/app/src/main/res/values-fa/veliqen.xml
 new file mode 100644
-index 0000000..ba80f19
+index 0000000..7d60a26
 --- /dev/null
 +++ b/app/src/main/res/values-fa/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">آنتی‌ویروس</string>
@@ -1035,6 +1170,11 @@ index 0000000..ba80f19
 +    <string name="vq_reset_db">حذف پایگاه‌های داده و دانلود دوباره</string>
 +    <string name="vq_reset_db_confirm">پایگاه‌های داده دانلودشده حذف و از سرور انتخاب‌شده دوباره دانلود می‌شوند.</string>
 +    <string name="vq_results_match">تهدید احتمالی</string>
++    <string name="vq_auto_update">به‌روزرسانی خودکار پایگاه‌ها</string>
++    <string name="vq_auto_update_off">خاموش</string>
++    <string name="vq_auto_update_1">هر هفته</string>
++    <string name="vq_auto_update_2">هر ۲ هفته</string>
++    <string name="vq_auto_update_4">هر ۴ هفته</string>
 +</resources>
 diff --git a/app/src/main/res/values-fi/strings.xml b/app/src/main/res/values-fi/strings.xml
 index 9955bb7..4093d16 100644
@@ -1064,10 +1204,10 @@ index ff30781..4cdc6a6 100644
      <string name="lblReset">Réinitialiser</string>
 diff --git a/app/src/main/res/values-fr/veliqen.xml b/app/src/main/res/values-fr/veliqen.xml
 new file mode 100644
-index 0000000..a39dec5
+index 0000000..b0e1bb8
 --- /dev/null
 +++ b/app/src/main/res/values-fr/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivirus</string>
@@ -1091,6 +1231,11 @@ index 0000000..a39dec5
 +    <string name="vq_reset_db">Supprimer les bases et les retélécharger</string>
 +    <string name="vq_reset_db_confirm">Les bases téléchargées seront supprimées puis retéléchargées depuis le serveur choisi.</string>
 +    <string name="vq_results_match">Menace possible</string>
++    <string name="vq_auto_update">Mise à jour automatique des bases</string>
++    <string name="vq_auto_update_off">Désactivée</string>
++    <string name="vq_auto_update_1">Chaque semaine</string>
++    <string name="vq_auto_update_2">Toutes les 2 semaines</string>
++    <string name="vq_auto_update_4">Toutes les 4 semaines</string>
 +</resources>
 diff --git a/app/src/main/res/values-gl/strings.xml b/app/src/main/res/values-gl/strings.xml
 index eb55819..3c6ea01 100644
@@ -1133,10 +1278,10 @@ index da360e8..65ee938 100644
      <string name="main_database_override">Menggunakan peladen %s</string>
 diff --git a/app/src/main/res/values-in/veliqen.xml b/app/src/main/res/values-in/veliqen.xml
 new file mode 100644
-index 0000000..b19f4bc
+index 0000000..7c58a28
 --- /dev/null
 +++ b/app/src/main/res/values-in/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivirus</string>
@@ -1160,6 +1305,11 @@ index 0000000..b19f4bc
 +    <string name="vq_reset_db">Hapus basis data dan unduh ulang</string>
 +    <string name="vq_reset_db_confirm">Basis data yang diunduh akan dihapus dan diunduh ulang dari server yang dipilih.</string>
 +    <string name="vq_results_match">Kemungkinan ancaman</string>
++    <string name="vq_auto_update">Pembaruan basis data otomatis</string>
++    <string name="vq_auto_update_off">Mati</string>
++    <string name="vq_auto_update_1">Setiap minggu</string>
++    <string name="vq_auto_update_2">Setiap 2 minggu</string>
++    <string name="vq_auto_update_4">Setiap 4 minggu</string>
 +</resources>
 diff --git a/app/src/main/res/values-it/strings.xml b/app/src/main/res/values-it/strings.xml
 index fec0a4e..88e97b0 100644
@@ -1176,10 +1326,10 @@ index fec0a4e..88e97b0 100644
      <string name="lblReset">Reset</string>
 diff --git a/app/src/main/res/values-it/veliqen.xml b/app/src/main/res/values-it/veliqen.xml
 new file mode 100644
-index 0000000..2f51535
+index 0000000..becdd03
 --- /dev/null
 +++ b/app/src/main/res/values-it/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivirus</string>
@@ -1203,6 +1353,11 @@ index 0000000..2f51535
 +    <string name="vq_reset_db">Elimina i database e riscaricali</string>
 +    <string name="vq_reset_db_confirm">I database scaricati verranno eliminati e riscaricati dal server scelto.</string>
 +    <string name="vq_results_match">Possibile minaccia</string>
++    <string name="vq_auto_update">Aggiornamento automatico dei database</string>
++    <string name="vq_auto_update_off">Disattivato</string>
++    <string name="vq_auto_update_1">Ogni settimana</string>
++    <string name="vq_auto_update_2">Ogni 2 settimane</string>
++    <string name="vq_auto_update_4">Ogni 4 settimane</string>
 +</resources>
 diff --git a/app/src/main/res/values-iw/strings.xml b/app/src/main/res/values-iw/strings.xml
 index a5d1ab4..ada2256 100644
@@ -1232,10 +1387,10 @@ index 72f3f26..1ced818 100644
      <string name="main_database_download_success">ダウンロード成功</string>
 diff --git a/app/src/main/res/values-ja/veliqen.xml b/app/src/main/res/values-ja/veliqen.xml
 new file mode 100644
-index 0000000..8daeb65
+index 0000000..7aa7af7
 --- /dev/null
 +++ b/app/src/main/res/values-ja/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">ウイルス対策</string>
@@ -1259,6 +1414,11 @@ index 0000000..8daeb65
 +    <string name="vq_reset_db">データベースを削除して再ダウンロード</string>
 +    <string name="vq_reset_db_confirm">ダウンロード済みのデータベースを削除し、選択したサーバーから再ダウンロードします。</string>
 +    <string name="vq_results_match">脅威の可能性</string>
++    <string name="vq_auto_update">データベースの自動更新</string>
++    <string name="vq_auto_update_off">オフ</string>
++    <string name="vq_auto_update_1">毎週</string>
++    <string name="vq_auto_update_2">2 週間ごと</string>
++    <string name="vq_auto_update_4">4 週間ごと</string>
 +</resources>
 diff --git a/app/src/main/res/values-pl/strings.xml b/app/src/main/res/values-pl/strings.xml
 index b6534c6..2c685e4 100644
@@ -1301,10 +1461,10 @@ index 5186ed8..f422a73 100644
      <string name="main_database_updating">Atualizando %s base de dados…</string>
 diff --git a/app/src/main/res/values-pt/veliqen.xml b/app/src/main/res/values-pt/veliqen.xml
 new file mode 100644
-index 0000000..ab6b933
+index 0000000..4da0b68
 --- /dev/null
 +++ b/app/src/main/res/values-pt/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivírus</string>
@@ -1328,6 +1488,11 @@ index 0000000..ab6b933
 +    <string name="vq_reset_db">Apagar bases e baixar de novo</string>
 +    <string name="vq_reset_db_confirm">As bases baixadas serão apagadas e baixadas de novo do servidor escolhido.</string>
 +    <string name="vq_results_match">Possível ameaça</string>
++    <string name="vq_auto_update">Atualização automática das bases</string>
++    <string name="vq_auto_update_off">Desativada</string>
++    <string name="vq_auto_update_1">Toda semana</string>
++    <string name="vq_auto_update_2">A cada 2 semanas</string>
++    <string name="vq_auto_update_4">A cada 4 semanas</string>
 +</resources>
 diff --git a/app/src/main/res/values-ro/strings.xml b/app/src/main/res/values-ro/strings.xml
 index 454ae2e..035c411 100644
@@ -1357,10 +1522,10 @@ index 52ded7e..1755b17 100644
      <string name="lblReset">Сбросить</string>
 diff --git a/app/src/main/res/values-ru/veliqen.xml b/app/src/main/res/values-ru/veliqen.xml
 new file mode 100644
-index 0000000..5f3e21c
+index 0000000..b498e2b
 --- /dev/null
 +++ b/app/src/main/res/values-ru/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Антивирус</string>
@@ -1384,6 +1549,11 @@ index 0000000..5f3e21c
 +    <string name="vq_reset_db">Удалить базы и скачать заново</string>
 +    <string name="vq_reset_db_confirm">Скачанные базы будут удалены и загружены заново с выбранного сервера.</string>
 +    <string name="vq_results_match">Возможная угроза</string>
++    <string name="vq_auto_update">Автообновление баз</string>
++    <string name="vq_auto_update_off">Выкл.</string>
++    <string name="vq_auto_update_1">Каждую неделю</string>
++    <string name="vq_auto_update_2">Каждые 2 недели</string>
++    <string name="vq_auto_update_4">Каждые 4 недели</string>
 +</resources>
 diff --git a/app/src/main/res/values-sk/strings.xml b/app/src/main/res/values-sk/strings.xml
 index 269d8cd..25dd01b 100644
@@ -1413,10 +1583,10 @@ index 641421a..0d8fba3 100644
      <string name="lblReset">Sıfırla</string>
 diff --git a/app/src/main/res/values-tr/veliqen.xml b/app/src/main/res/values-tr/veliqen.xml
 new file mode 100644
-index 0000000..0930b9a
+index 0000000..eaf4d02
 --- /dev/null
 +++ b/app/src/main/res/values-tr/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivirüs</string>
@@ -1440,6 +1610,11 @@ index 0000000..0930b9a
 +    <string name="vq_reset_db">Veritabanlarını sil ve yeniden indir</string>
 +    <string name="vq_reset_db_confirm">İndirilen veritabanları silinip seçilen sunucudan yeniden indirilecek.</string>
 +    <string name="vq_results_match">Olası tehdit</string>
++    <string name="vq_auto_update">Veritabanlarını otomatik güncelle</string>
++    <string name="vq_auto_update_off">Kapalı</string>
++    <string name="vq_auto_update_1">Her hafta</string>
++    <string name="vq_auto_update_2">2 haftada bir</string>
++    <string name="vq_auto_update_4">4 haftada bir</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
 index 047e9f1..7ee8966 100644
@@ -1456,10 +1631,10 @@ index 047e9f1..7ee8966 100644
      <string name="main_database_updating">Оновлення %s баз даних…</string>
 diff --git a/app/src/main/res/values-uk/veliqen.xml b/app/src/main/res/values-uk/veliqen.xml
 new file mode 100644
-index 0000000..acaae2c
+index 0000000..c6cef21
 --- /dev/null
 +++ b/app/src/main/res/values-uk/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Антивірус</string>
@@ -1483,13 +1658,18 @@ index 0000000..acaae2c
 +    <string name="vq_reset_db">Видалити бази й завантажити знову</string>
 +    <string name="vq_reset_db_confirm">Завантажені бази буде видалено й завантажено знову з вибраного сервера.</string>
 +    <string name="vq_results_match">Можлива загроза</string>
++    <string name="vq_auto_update">Автооновлення баз</string>
++    <string name="vq_auto_update_off">Вимк.</string>
++    <string name="vq_auto_update_1">Щотижня</string>
++    <string name="vq_auto_update_2">Кожні 2 тижні</string>
++    <string name="vq_auto_update_4">Кожні 4 тижні</string>
 +</resources>
 diff --git a/app/src/main/res/values-vi/veliqen.xml b/app/src/main/res/values-vi/veliqen.xml
 new file mode 100644
-index 0000000..b4b5f43
+index 0000000..9826aff
 --- /dev/null
 +++ b/app/src/main/res/values-vi/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Chống virus</string>
@@ -1513,6 +1693,11 @@ index 0000000..b4b5f43
 +    <string name="vq_reset_db">Xóa cơ sở dữ liệu và tải lại</string>
 +    <string name="vq_reset_db_confirm">Cơ sở dữ liệu đã tải sẽ bị xóa và tải lại từ máy chủ đã chọn.</string>
 +    <string name="vq_results_match">Mối đe dọa có thể</string>
++    <string name="vq_auto_update">Tự động cập nhật cơ sở dữ liệu</string>
++    <string name="vq_auto_update_off">Tắt</string>
++    <string name="vq_auto_update_1">Mỗi tuần</string>
++    <string name="vq_auto_update_2">Mỗi 2 tuần</string>
++    <string name="vq_auto_update_4">Mỗi 4 tuần</string>
 +</resources>
 diff --git a/app/src/main/res/values-zh-rCN/strings.xml b/app/src/main/res/values-zh-rCN/strings.xml
 index 8dcc389..a58bcc3 100644
@@ -1529,10 +1714,10 @@ index 8dcc389..a58bcc3 100644
      <string name="lblReset">重置</string>
 diff --git a/app/src/main/res/values-zh-rCN/veliqen.xml b/app/src/main/res/values-zh-rCN/veliqen.xml
 new file mode 100644
-index 0000000..17bd074
+index 0000000..37842c8
 --- /dev/null
 +++ b/app/src/main/res/values-zh-rCN/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">病毒防护</string>
@@ -1556,6 +1741,11 @@ index 0000000..17bd074
 +    <string name="vq_reset_db">删除数据库并重新下载</string>
 +    <string name="vq_reset_db_confirm">已下载的数据库将被删除，并从所选服务器重新下载。</string>
 +    <string name="vq_results_match">可能的威胁</string>
++    <string name="vq_auto_update">自动更新病毒库</string>
++    <string name="vq_auto_update_off">关闭</string>
++    <string name="vq_auto_update_1">每周</string>
++    <string name="vq_auto_update_2">每 2 周</string>
++    <string name="vq_auto_update_4">每 4 周</string>
 +</resources>
 diff --git a/app/src/main/res/values-zh-rTW/strings.xml b/app/src/main/res/values-zh-rTW/strings.xml
 index 042717d..c556a87 100644
@@ -1585,10 +1775,10 @@ index 916c842..f816040 100644
      <string name="lblReset">Reset</string>
 diff --git a/app/src/main/res/values/veliqen.xml b/app/src/main/res/values/veliqen.xml
 new file mode 100644
-index 0000000..b047c35
+index 0000000..e543897
 --- /dev/null
 +++ b/app/src/main/res/values/veliqen.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,29 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">Antivirus</string>
@@ -1612,4 +1802,9 @@ index 0000000..b047c35
 +    <string name="vq_reset_db">Delete databases and download again</string>
 +    <string name="vq_reset_db_confirm">The downloaded databases will be deleted and downloaded again from the chosen server.</string>
 +    <string name="vq_results_match">Possible threat</string>
++    <string name="vq_auto_update">Automatic database updates</string>
++    <string name="vq_auto_update_off">Off</string>
++    <string name="vq_auto_update_1">Every week</string>
++    <string name="vq_auto_update_2">Every 2 weeks</string>
++    <string name="vq_auto_update_4">Every 4 weeks</string>
 +</resources>

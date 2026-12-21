@@ -59,12 +59,12 @@ packages/apps/Glimpse	389b8758e58d0b259ef7da73367863815e3f5ce4	29	158	94	patches
 packages/apps/Jelly	25e3c9a1e8f697f1658a216dfb6999f4ea279cd8	20	94	105	patches/packages_apps_Jelly.patch
 packages/apps/Launcher3	d28fad2de589eaac1861f690bd7468c2d6ee167c	1838	10117	1115	patches/packages_apps_Launcher3.patch
 packages/apps/LineageParts	c4709df47418206a0b1ae2e5174a0459b7a2d344	4	44	331	patches/packages_apps_LineageParts.patch
-packages/apps/Messaging	fdd09215cc9fde3d3d380c92797a9ab6895cc29f	49	429	425	patches/packages_apps_Messaging.patch
+packages/apps/Messaging	fdd09215cc9fde3d3d380c92797a9ab6895cc29f	50	430	426	patches/packages_apps_Messaging.patch
 packages/apps/MusicFX	f77abb40ac7fe8cafb41b3856eca7a8943dadc76	5	9	1	patches/packages_apps_MusicFX.patch
 packages/apps/QcRilAm	dc599b67cc1e7e9a62ca15eef605e3b2546d0d42	2	105	65	patches/packages_apps_QcRilAm.patch
 packages/apps/Recorder	28c19e7e57839cb28c924b2bea9f34846966e6ca	87	2028	158	patches/packages_apps_Recorder.patch
 packages/apps/Seedvault	cd6ab3fa1631d8c230b16a66239faca1e370b27e	5	9	1	patches/packages_apps_Seedvault.patch
-packages/apps/Settings	43296e921508de6d1152c3b44d736bd528d09ff3	424	15143	5904	patches/packages_apps_Settings.patch
+packages/apps/Settings	43296e921508de6d1152c3b44d736bd528d09ff3	426	15288	5904	patches/packages_apps_Settings.patch
 packages/apps/SettingsIntelligence	cd1325fdb721479d6936b3b045a13107584fd134	1	27	1	patches/packages_apps_SettingsIntelligence.patch
 packages/apps/SetupWizard	4465a90710837dae1308a60423c2f506a23c5401	78	3868	526	patches/packages_apps_SetupWizard.patch
 packages/apps/Stk	e151371efea4f06f1ef54f0bbf58524d76c84c88	4	13	3	patches/packages_apps_Stk.patch

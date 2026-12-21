@@ -3,5 +3,6 @@
     <privapp-permissions package="com.chiller3.bcr">
         <permission name="android.permission.CAPTURE_AUDIO_OUTPUT" />
         <permission name="android.permission.CONTROL_INCALL_EXPERIENCE" />
+        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
     </privapp-permissions>
 </permissions>

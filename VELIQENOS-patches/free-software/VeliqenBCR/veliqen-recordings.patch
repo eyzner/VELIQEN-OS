@@ -1,11 +1,14 @@
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index cf67e65..831d5fa 100644
+index cf67e65..aedc075 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -20,6 +20,8 @@
+@@ -20,6 +20,11 @@
          android:name="android.permission.CONTROL_INCALL_EXPERIENCE"
          tools:ignore="ProtectedPermissions" />
      <uses-permission android:name="android.permission.RECORD_AUDIO" />
++    <uses-permission
++        android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"
++        tools:ignore="ProtectedPermissions" />
 +    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
 +        tools:ignore="ScopedStorage" />
      <uses-permission android:name="android.permission.READ_CONTACTS" />
