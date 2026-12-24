@@ -6,7 +6,7 @@ build/release	c85f4aebe46714235599a9bd6430a0fe30c6e8d5	3	8	2	patches/build_relea
 build/soong	e25cd8c9937ec7a739a209a310986064d4785dce	2	27	2	patches/build_soong.patch
 device/generic/common	2daf417b6d1ed7c43e45ad166343b9792a3b06f6	1	1	1	patches/device_generic_common.patch
 device/lineage/atv	24042ea763730b9968670b0f9bb6db3fc1a2b060	1	0	3	patches/device_lineage_atv.patch
-device/phh/treble	ad694645eb591f00b3acced10b546397812435ec	68	1212	76	patches/device_phh_treble.patch
+device/phh/treble	ad694645eb591f00b3acced10b546397812435ec	69	1332	79	patches/device_phh_treble.patch
 device/qcom/sepolicy	98d96fe9b1f4ea0b35a8bb5ce0ac2ae3bf766647	2	5	0	patches/device_qcom_sepolicy.patch
 device/qcom/sepolicy_vndr/legacy-um	d8b5ffdf51074f0931096991d9e9a9294ad31c98	5	107	62	patches/device_qcom_sepolicy_vndr_legacy-um.patch
 device/qcom/sepolicy_vndr/sm8450	a6bcda4da1e7fc3677c61b24495e00671294dfc5	1	4	0	patches/device_qcom_sepolicy_vndr_sm8450.patch
