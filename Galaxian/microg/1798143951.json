@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1798152802,
+    "type": "unofficial",
+    "version": "26-12-25",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-25-microg-Galaxian-from-26-12-24B-ota.zip",
+        "sha256": "c97f8d36bef244950c904ce603ce41c7bb419f397d981b8143802d29d4a32e00",
+        "size": 28876200,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-25/VELIQEN-26-12-25-microg-Galaxian-from-26-12-24B-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3650:126899,payload.bin:3650:28869321,payload_properties.txt:28873029:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+      }
+    ]
+  }
+]
