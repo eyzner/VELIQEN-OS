@@ -78,10 +78,80 @@ index 11dab63..a50ee91 100644
          <receiver
              android:name=".EventReceiver"
 diff --git a/app/src/main/java/us/spotco/malwarescanner/Database.kt b/app/src/main/java/us/spotco/malwarescanner/Database.kt
-index 5865362..0163a66 100644
+index 5865362..f66fd1e 100644
 --- a/app/src/main/java/us/spotco/malwarescanner/Database.kt
 +++ b/app/src/main/java/us/spotco/malwarescanner/Database.kt
-@@ -450,6 +450,12 @@ internal class Database(log: TextView?) {
+@@ -30,14 +30,11 @@ import us.spotco.malwarescanner.HypatiaLogger.log
+ import us.spotco.malwarescanner.Utils.getDatabaseURL
+ import us.spotco.malwarescanner.Utils.getSigningKey
+ import us.spotco.malwarescanner.Utils.threadPoolExecutor
+-import us.spotco.malwarescanner.Utils.waitUntilOrbotIsAvailable
+ import java.io.File
+ import java.io.FileInputStream
+ import java.io.FileOutputStream
+ import java.io.IOException
+ import java.net.HttpURLConnection
+-import java.net.InetSocketAddress
+-import java.net.Proxy
+ import java.net.URL
+ import java.text.DateFormat
+ import java.util.Date
+@@ -63,23 +60,15 @@ internal class Database(log: TextView?) {
+ 
+         @Deprecated("Deprecated in Java")
+         override fun doInBackground(vararg objects: Any?): String? {
+-            val onionRouting = objects[0] as Boolean
+-            val url = objects[1] as String
+-            val out = File(objects[2] as String)
+-            val outNew = File(objects[2].toString() + ".new")
+-            val baseURL = objects[3] as String
++            val url = objects[0] as String
++            val out = File(objects[1] as String)
++            val outNew = File(objects[1].toString() + ".new")
++            val baseURL = objects[2] as String
+             try {
+                 if (outNew.exists()) {
+                     outNew.delete()
+                 }
+-                val connection: HttpURLConnection
+-                if (onionRouting) {
+-                    waitUntilOrbotIsAvailable()
+-                    val orbot = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", 9050))
+-                    connection = URL(url).openConnection(orbot) as HttpURLConnection
+-                } else {
+-                    connection = URL(url).openConnection() as HttpURLConnection
+-                }
++                val connection = URL(url).openConnection() as HttpURLConnection
+ 
+                 connection.connectTimeout = 90000
+                 connection.readTimeout = 30000
+@@ -280,10 +269,8 @@ internal class Database(log: TextView?) {
+                 )
+             }
+             changedDownload = false
+-            val onionRouting: Boolean = prefs!!.getBoolean("ONION_ROUTING", false)
+             Downloader().executeOnExecutor(
+                 threadPoolExecutor,
+-                onionRouting,
+                 getDatabaseURL(context) + "gpg.key",
+                 "$databasePath/gpg.key",
+                 getDatabaseURL(context)
+@@ -292,14 +279,12 @@ internal class Database(log: TextView?) {
+             for (signatureDatabase in signatureDatabases) {
+                 Downloader().executeOnExecutor(
+                     threadPoolExecutor,
+-                    onionRouting,
+                     signatureDatabase.url,
+                     databasePath.toString() + "/" + signatureDatabase.name,
+                     signatureDatabase.baseUrl
+                 )
+                 Downloader().executeOnExecutor(
+                     threadPoolExecutor,
+-                    onionRouting,
+                     signatureDatabase.url + ".sig",
+                     databasePath.toString() + "/" + signatureDatabase.name + ".sig",
+                     signatureDatabase.baseUrl
+@@ -450,6 +435,12 @@ internal class Database(log: TextView?) {
                  }
  
                  fileOutputStream.close()
@@ -197,18 +267,21 @@ index 97cf624..8322e42 100644
  
      private fun flushQueue() {
 diff --git a/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt b/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
-index e23c6ce..d5b42ba 100644
+index e23c6ce..884a839 100644
 --- a/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
 +++ b/app/src/main/java/us/spotco/malwarescanner/MainActivity.kt
-@@ -37,6 +37,7 @@ import android.text.method.ScrollingMovementMethod
+@@ -37,9 +37,9 @@ import android.text.method.ScrollingMovementMethod
  import android.view.Menu
  import android.view.MenuItem
  import android.view.WindowManager
 +import android.widget.ArrayAdapter
  import android.widget.EditText
  import android.widget.TextView
- import android.widget.Toast
-@@ -101,6 +102,7 @@ class MainActivity : AppCompatActivity() {
+-import android.widget.Toast
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.appcompat.app.AppCompatActivity
+ import androidx.appcompat.content.res.AppCompatResources
+@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
          requestAllPermissions()
  
          Utils.considerStartService(this)
@@ -216,7 +289,38 @@ index e23c6ce..d5b42ba 100644
  
          handleIntent(intent)
      }
-@@ -225,39 +227,42 @@ class MainActivity : AppCompatActivity() {
+@@ -132,8 +133,6 @@ class MainActivity : AppCompatActivity() {
+         this.menu = menu
+         menu.findItem(R.id.toggleRealtime).isChecked =
+             Utils.isServiceRunning(MalwareScannerService::class.java, this)
+-        menu.findItem(R.id.toggleOnionRouting).isChecked =
+-            prefs!!.getBoolean("ONION_ROUTING", false)
+         menu.findItem(R.id.toggleExtended).isChecked =
+             prefs!!.getBoolean("SIGNATURES_EXTENDED", false)
+         menu.findItem(R.id.toggleLinkScanner).isChecked =
+@@ -177,21 +176,6 @@ class MainActivity : AppCompatActivity() {
+ 
+     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+         when (item.itemId) {
+-            R.id.toggleOnionRouting -> if (!item.isChecked) {
+-                if (Utils.isOrbotInstalled(this)) {
+-                    prefs!!.edit().putBoolean("ONION_ROUTING", !item.isChecked).apply()
+-                    item.isChecked = true
+-                } else {
+-                    prefs!!.edit().putBoolean("ONION_ROUTING", false).apply()
+-                    item.isChecked = false
+-                    Toast.makeText(this, R.string.lblOnionRoutingNotInstalled, Toast.LENGTH_SHORT)
+-                        .show()
+-                }
+-            } else {
+-                prefs!!.edit().putBoolean("ONION_ROUTING", false).apply()
+-                item.isChecked = false
+-            }
+-
+             R.id.mnuUpdateDatabase -> if (Database.hasDownloadsRunning()) {
+                 log(getString(R.string.lblUpdateRunning))
+             } else if (malwareScanner!!.running) {
+@@ -225,39 +209,42 @@ class MainActivity : AppCompatActivity() {
              } else if (Database.isDatabaseLoading) {
                  log(getString(R.string.lblDatabaseLoading) + "\n")
              } else {
@@ -289,7 +393,7 @@ index e23c6ce..d5b42ba 100644
                      }
                      .setNegativeButton(android.R.string.cancel, null)
                      .show()
-@@ -365,6 +370,7 @@ class MainActivity : AppCompatActivity() {
+@@ -365,6 +352,7 @@ class MainActivity : AppCompatActivity() {
                  } else {
                      stopService(realtimeScanner)
                      prefs!!.edit().putBoolean("autostart", false).apply()
@@ -297,9 +401,16 @@ index e23c6ce..d5b42ba 100644
                  }
                  item.isChecked = !item.isChecked
              }
-@@ -487,52 +493,53 @@ class MainActivity : AppCompatActivity() {
-             Utils.requestStartOrbot(this)
-             log(getString(R.string.lblOnionRoutingEnabledHint) + "\n")
+@@ -483,56 +471,53 @@ class MainActivity : AppCompatActivity() {
+     }
+ 
+     private fun updateDatabase() {
+-        if (prefs!!.getBoolean("ONION_ROUTING", false)) {
+-            Utils.requestStartOrbot(this)
+-            log(getString(R.string.lblOnionRoutingEnabledHint) + "\n")
++        if (Database.isDatabaseLoading) {
++            log(getString(R.string.lblDatabaseLoading) + "\n")
++            return
          }
 -        Database(findViewById(R.id.txtLogOutput))
 -        if (!Database.isDatabaseLoading) {
@@ -343,12 +454,6 @@ index e23c6ce..d5b42ba 100644
 -                        Database.loadDatabase(applicationContext, false, Database.signatureDatabases)
 -                    }
 -                }
--            }
--        } else {
-+        if (Database.isDatabaseLoading) {
-             log(getString(R.string.lblDatabaseLoading) + "\n")
-+            return
-         }
 +        VeliqenUpdate.run(this, findViewById(R.id.txtLogOutput)) {
 +            log(getString(R.string.lblDatabasesUpdated) + "\n")
 +        }
@@ -367,11 +472,13 @@ index e23c6ce..d5b42ba 100644
 +                times == null -> getString(R.string.vq_mirror_checking)
 +                times[source] == null -> getString(R.string.vq_mirror_no_answer)
 +                else -> getString(R.string.vq_mirror_ms, times[source])
-+            }
+             }
+-        } else {
+-            log(getString(R.string.lblDatabaseLoading) + "\n")
 +            val best = times?.let { VeliqenUpdate.fastest(it) }
 +            val auto = getString(R.string.vq_mirror_auto) + (best?.let { " — " + it.displayName } ?: "")
 +            return listOf(auto) + sources.map { it.displayName + " — " + state(it) } + getString(R.string.database_switcher_custom)
-+        }
+         }
 +        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_single_choice, labels(null).toMutableList())
 +        AlertDialog.Builder(this)
 +            .setTitle(getString(R.string.lblDatabaseServer))
@@ -612,10 +719,18 @@ index 0000000..cf41509
 +    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 +}
 diff --git a/app/src/main/java/us/spotco/malwarescanner/Utils.kt b/app/src/main/java/us/spotco/malwarescanner/Utils.kt
-index 904c45b..4b8c32e 100644
+index 904c45b..e525747 100644
 --- a/app/src/main/java/us/spotco/malwarescanner/Utils.kt
 +++ b/app/src/main/java/us/spotco/malwarescanner/Utils.kt
-@@ -138,6 +138,7 @@ internal object Utils {
+@@ -30,7 +30,6 @@ import android.widget.Toast
+ import us.spotco.malwarescanner.DatabaseSource.MT_MIRROR
+ import java.io.File
+ import java.io.PrintWriter
+-import java.net.Socket
+ import java.util.Random
+ import java.util.concurrent.ConcurrentHashMap
+ import java.util.concurrent.LinkedBlockingQueue
+@@ -138,6 +137,7 @@ internal object Utils {
      }
  
      fun considerStartService(context: Context) {
@@ -623,6 +738,51 @@ index 904c45b..4b8c32e 100644
          if (!isServiceRunning(MalwareScannerService::class.java, context)) {
              val prefs =
                  context.getSharedPreferences(BuildConfig.APPLICATION_ID, Context.MODE_PRIVATE)
+@@ -169,44 +169,6 @@ internal object Utils {
+         return true
+     }
+ 
+-    fun isOrbotInstalled(context: Context): Boolean {
+-        return isPackageInstalled(context, "org.torproject.android")
+-    }
+-
+-    //Credit: OrbotHelper/NetCipher
+-    fun requestStartOrbot(context: Context) {
+-        val intent = Intent("org.torproject.android.intent.action.START")
+-        intent.setPackage("org.torproject.android")
+-        intent.putExtra(
+-            "org.torproject.android.intent.extra.PACKAGE_NAME",
+-            context.packageName
+-        )
+-        context.sendBroadcast(intent)
+-    }
+-
+-    //Credit: https://www.geekality.net/2013/04/30/java-simple-check-to-see-if-a-server-is-listening-on-a-port/
+-    fun isPortListening(host: String?, port: Int): Boolean {
+-        try {
+-            Socket(host, port).use { s ->
+-                s.close()
+-                return true
+-            }
+-        } catch (_: Exception) {
+-        }
+-        return false
+-    }
+-
+-    fun waitUntilOrbotIsAvailable() {
+-        var tries = 0
+-        while (!isPortListening("127.0.0.1", 9050) && tries <= 60) {
+-            tries++
+-            try {
+-                Thread.sleep(1000)
+-            } catch (_: Exception) {
+-            }
+-        }
+-    }
+-
+     fun isConnectionMetered(context: Context): Boolean {
+         val connectivityManager =
+             context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager?
 diff --git a/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt b/app/src/main/java/us/spotco/malwarescanner/VeliqenControl.kt
 new file mode 100644
 index 0000000..6887400
@@ -894,21 +1054,19 @@ index 0000000..f6b9fac
 +    override fun onStopJob(params: JobParameters) = true
 +}
 diff --git a/app/src/main/res/menu/menu_main.xml b/app/src/main/res/menu/menu_main.xml
-index bd3bec6..3ee9741 100644
+index bd3bec6..8fcf74f 100644
 --- a/app/src/main/res/menu/menu_main.xml
 +++ b/app/src/main/res/menu/menu_main.xml
-@@ -8,6 +8,10 @@
-         android:title="@string/scan_control"
+@@ -9,15 +9,21 @@
          android:icon="@android:drawable/ic_media_play"
          app:showAsAction="always" />
-+    <item
+     <item
+-        android:id="@+id/toggleOnionRouting"
+-        android:title="@string/lblOnionRoutingToggle"
+-        android:checkable="true" />
 +        android:id="@+id/mnuResults"
 +        android:title="@string/vq_results_menu"
 +        app:showAsAction="ifRoom" />
-     <item
-         android:id="@+id/toggleOnionRouting"
-         android:title="@string/lblOnionRoutingToggle"
-@@ -15,9 +19,15 @@
      <item
          android:id="@+id/mnuUpdateDatabase"
          android:title="@string/lblUpdateDatabase" />
@@ -924,7 +1082,7 @@ index bd3bec6..3ee9741 100644
      <item
          android:id="@+id/mnuSigningKey"
          android:title="@string/lblSigningKey" />
-@@ -27,6 +37,7 @@
+@@ -27,6 +33,7 @@
          android:checkable="true" />
      <item
          android:id="@+id/toggleLinkScanner"

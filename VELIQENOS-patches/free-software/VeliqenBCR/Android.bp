@@ -1,5 +1,6 @@
 // BCR 3.12 (GPL-3.0, github.com/chenxiaolong/BCR) built from its v3.12 tag with veliqen-recordings.patch, which
-// saves to the shared Recordings folder until another folder is chosen, and records calls until turned off. START_ACTIVITIES_FROM_BACKGROUND lets
+// saves to the shared Recordings folder until another folder is chosen, and reopens a capture Android silenced (pure zeros in the first
+// seconds of a call). Recording stays off until turned on in the app. START_ACTIVITIES_FROM_BACKGROUND lets
 // its foreground service keep the microphone, which Android otherwise silences for an app started in the background. Records calls on its own: the
 // privileged permissions, the runtime ones and the battery exemption below replace its Magisk scripts.
 android_app_import {

@@ -2,11 +2,11 @@ project	base_commit	files_changed	insertions	deletions	patch
 bionic	ff3bb041547924ac1a7504e4b3bd3ea18169ca2f	5	139	10	patches/bionic.patch
 bootable/recovery	1cdebe4061372e9abb5dc738002ad6c707f7c534	1	1	1	patches/bootable_recovery.patch
 build/make	90d006387398ae6899145e6531a304500cfa0f70	9	28	6	patches/build_make.patch
-build/release	c85f4aebe46714235599a9bd6430a0fe30c6e8d5	2	7	1	patches/build_release.patch
+build/release	c85f4aebe46714235599a9bd6430a0fe30c6e8d5	3	8	2	patches/build_release.patch
 build/soong	e25cd8c9937ec7a739a209a310986064d4785dce	2	27	2	patches/build_soong.patch
 device/generic/common	2daf417b6d1ed7c43e45ad166343b9792a3b06f6	1	1	1	patches/device_generic_common.patch
 device/lineage/atv	24042ea763730b9968670b0f9bb6db3fc1a2b060	1	0	3	patches/device_lineage_atv.patch
-device/phh/treble	ad694645eb591f00b3acced10b546397812435ec	68	1205	76	patches/device_phh_treble.patch
+device/phh/treble	ad694645eb591f00b3acced10b546397812435ec	68	1212	76	patches/device_phh_treble.patch
 device/qcom/sepolicy	98d96fe9b1f4ea0b35a8bb5ce0ac2ae3bf766647	2	5	0	patches/device_qcom_sepolicy.patch
 device/qcom/sepolicy_vndr/legacy-um	d8b5ffdf51074f0931096991d9e9a9294ad31c98	5	107	62	patches/device_qcom_sepolicy_vndr_legacy-um.patch
 device/qcom/sepolicy_vndr/sm8450	a6bcda4da1e7fc3677c61b24495e00671294dfc5	1	4	0	patches/device_qcom_sepolicy_vndr_sm8450.patch
@@ -21,8 +21,8 @@ external/libjxl	8f6c04effd294e395427e0bac642145e0fa28712	1	0	1	patches/external_
 external/openthread	39a30a1f966eebc95599d22550e904a6d2568d64	1	2	2	patches/external_openthread.patch
 external/selinux	fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4	8	142	17	patches/external_selinux.patch
 external/setupcompat	15f79d6014e9cc3c70819d81ccb70687ed2dab28	2	15	0	patches/external_setupcompat.patch
-frameworks/av	ae8bda2e78587e102674a90c4f473c5653c863dd	30	1291	64	patches/frameworks_av.patch
-frameworks/base	2944bd692daa13ad76fdf9a1914f15d62b2f846f	267	11764	582	patches/frameworks_base.patch
+frameworks/av	ae8bda2e78587e102674a90c4f473c5653c863dd	31	1307	64	patches/frameworks_av.patch
+frameworks/base	2944bd692daa13ad76fdf9a1914f15d62b2f846f	270	11792	613	patches/frameworks_base.patch
 frameworks/native	2366c0f273df2d37a667e96c1c267d3459bf4568	55	760	43	patches/frameworks_native.patch
 frameworks/opt/net/ims	314c843f3627f936c46c9e6d61cb30017bd71fd3	2	49	0	patches/frameworks_opt_net_ims.patch
 frameworks/opt/telephony	3e3411c08a55b32f42dd5d7cbcd10bc33c12f705	14	467	6	patches/frameworks_opt_telephony.patch
@@ -64,7 +64,7 @@ packages/apps/MusicFX	f77abb40ac7fe8cafb41b3856eca7a8943dadc76	5	9	1	patches/pac
 packages/apps/QcRilAm	dc599b67cc1e7e9a62ca15eef605e3b2546d0d42	2	105	65	patches/packages_apps_QcRilAm.patch
 packages/apps/Recorder	28c19e7e57839cb28c924b2bea9f34846966e6ca	87	2028	158	patches/packages_apps_Recorder.patch
 packages/apps/Seedvault	cd6ab3fa1631d8c230b16a66239faca1e370b27e	5	9	1	patches/packages_apps_Seedvault.patch
-packages/apps/Settings	43296e921508de6d1152c3b44d736bd528d09ff3	426	15288	5904	patches/packages_apps_Settings.patch
+packages/apps/Settings	43296e921508de6d1152c3b44d736bd528d09ff3	444	15545	5904	patches/packages_apps_Settings.patch
 packages/apps/SettingsIntelligence	cd1325fdb721479d6936b3b045a13107584fd134	1	27	1	patches/packages_apps_SettingsIntelligence.patch
 packages/apps/SetupWizard	4465a90710837dae1308a60423c2f506a23c5401	78	3868	526	patches/packages_apps_SetupWizard.patch
 packages/apps/Stk	e151371efea4f06f1ef54f0bbf58524d76c84c88	4	13	3	patches/packages_apps_Stk.patch
@@ -94,9 +94,9 @@ system/linkerconfig	f6b4bd983b909a907cf7e9fae8a6365d827638b6	1	1	1	patches/syste
 system/memory/lmkd	c3601e823bd07c9c190f67e2f9bc7486e4978328	1	7	3	patches/system_memory_lmkd.patch
 system/netd	fb7e47052620fd1139522e2b3d1343c8680f7c0f	4	40	17	patches/system_netd.patch
 system/security	123cc4af487922618cd99f28d05736e47eba7b00	1	19	4	patches/system_security.patch
-system/sepolicy	d61fd80832f558d52de026097d30d695634e8b0f	1251	122143	15	patches/system_sepolicy.patch
+system/sepolicy	d61fd80832f558d52de026097d30d695634e8b0f	1253	122178	15	patches/system_sepolicy.patch
 system/update_engine	b12fb307bb2f96c06370d143e38c3630f14044e0	1	52	8	patches/system_update_engine.patch
-system/vold	11d8982f824d52e8122c7aa732207ba66b8f23c8	8	45	8	patches/system_vold.patch
+system/vold	11d8982f824d52e8122c7aa732207ba66b8f23c8	10	171	7	patches/system_vold.patch
 system/zygote	166764c54adc90f0f375da0e8a692042b28604b6	2	12	10	patches/system_zygote.patch
 vendor/apn	2842825e44b5ad6e247467bd7a16c1d8bf80407f	1	16	0	patches/vendor_apn.patch
 vendor/hardware_overlay	bb0bbb9e1314e5312f718ca1d3ea320137d14370	22	320	4	patches/vendor_hardware_overlay.patch

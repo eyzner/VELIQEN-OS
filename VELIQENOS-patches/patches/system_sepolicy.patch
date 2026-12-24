@@ -399,7 +399,7 @@ diff --git a/compat/plat_sepolicy_genfs_202404.cil b/compat/plat_sepolicy_genfs_
 new file mode 100644
 index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/contexts/file_contexts_test_data b/contexts/file_contexts_test_data
-index 999976f7109446e7454fe07e3c20ef185b5db703..4c8777547fc5945bfdda5a3123d6d18e35009682 100644
+index 999976f7109446e7454fe07e3c20ef185b5db703..3fc4de7b7db3905dd304c72a4c8ed3f82abd99ff 100644
 --- a/contexts/file_contexts_test_data
 +++ b/contexts/file_contexts_test_data
 @@ -160,6 +160,7 @@
@@ -410,7 +410,15 @@ index 999976f7109446e7454fe07e3c20ef185b5db703..4c8777547fc5945bfdda5a3123d6d18e
  /dev/keychord                                                     keychord_device
  /dev/loop-control                                                 loop_control_device
  /dev/modem                                                        radio_device
-@@ -467,8 +468,8 @@
+@@ -364,6 +365,7 @@
+ /system/bin/iw                                                    iw_exec
+ /system/bin/netutils-wrapper-1.0                                  netutils_wrapper_exec
+ /system/bin/vold                                                  vold_exec
++/system/bin/veliqen_ram_setup                                     veliqen_ram_setup_exec
+ /system/bin/netd                                                  netd_exec
+ /system/bin/audioserver                                           audioserver_exec
+ /system/bin/mediadrmserver                                        mediadrmserver_exec
+@@ -467,8 +469,8 @@
  /system/etc/seccomp_policy/crash_dump.x86.policy                  system_seccomp_policy_file
  /system/etc/security/cacerts                                      system_security_cacerts_file
  /system/etc/security/cacerts/123                                  system_security_cacerts_file
@@ -129483,15 +129491,16 @@ index 4cc8f1f7daa7821f49eed15d3874c2ca4cd741f8..120b7124b05cfadece37c569a40f2373
  remote_auth_service
  role_service
 diff --git a/private/property.te b/private/property.te
-index 762f92d03f65ce56f96e1fe3575ab4e97c28ac1c..6c03166e7c8acb97ad8fca4b569b4b968f39f9e2 100644
+index 762f92d03f65ce56f96e1fe3575ab4e97c28ac1c..927140267b04b79d69bb67771d2f5cc690bba9a7 100644
 --- a/private/property.te
 +++ b/private/property.te
-@@ -917,3 +917,11 @@ neverallow {
+@@ -917,3 +917,12 @@ neverallow {
      -init
      -statsd
  } statsd_atoms_list_version_prop:property_service set;
 +
 +system_internal_prop(veliqen_ram_config_prop)
++system_internal_prop(veliqen_hwui_prop)
 +system_internal_prop(veliqen_ram_status_prop)
 +
 +system_internal_prop(veliqen_gapps_choice_prop)
@@ -129499,10 +129508,10 @@ index 762f92d03f65ce56f96e1fe3575ab4e97c28ac1c..6c03166e7c8acb97ad8fca4b569b4b96
 +system_internal_prop(veliqen_gapps_build_prop)
 +system_internal_prop(veliqen_bastyon_mode_prop)
 diff --git a/private/property_contexts b/private/property_contexts
-index 38f3fea1e83db3634cdb174eb6c5f6339a660b0e..4c2838537f19f2282f002f1451d8300927bba688 100644
+index 38f3fea1e83db3634cdb174eb6c5f6339a660b0e..3e5bd09c6444b1083cbd513ea21f90d3b13ca5f5 100644
 --- a/private/property_contexts
 +++ b/private/property_contexts
-@@ -1964,3 +1964,12 @@ service.aiseal. u:object_r:aiseal_prop:s0
+@@ -1964,3 +1964,13 @@ service.aiseal. u:object_r:aiseal_prop:s0
  
  # Wear dynamic thermal profile property
  thermal.dynamic_config_profile    u:object_r:thermal_profile_prop:s0 exact enum default setup kids_setup kids
@@ -129515,6 +129524,7 @@ index 38f3fea1e83db3634cdb174eb6c5f6339a660b0e..4c2838537f19f2282f002f1451d83009
 +ro.veliqen.gapps.universal u:object_r:veliqen_gapps_build_prop:s0 exact bool
 +persist.sys.phh.ims.aosp_mixer u:object_r:veliqen_ims_mixer_prop:s0 exact bool
 +persist.sys.veliqen.bastyon_mode u:object_r:veliqen_bastyon_mode_prop:s0 exact bool
++persist.sys.veliqen.hwui_vulkan u:object_r:veliqen_hwui_prop:s0 exact bool
 diff --git a/private/rs.te b/private/rs.te
 index 77e63d39e4607b1363389472549b25bdf9ca59e5..c6fab4330e8c843951857f4c0b22813a7d3a80e5 100644
 --- a/private/rs.te
@@ -129857,6 +129867,14 @@ index 2eadc5be5aaab2114b9ac753e4b3978bb7f42b2f..d3836a3d236f8d8c3454906a91e4faf3
  
  # Access to suspend_hal system properties
  get_prop(system_suspend, suspend_prop)
+diff --git a/private/veliqen_hwui.te b/private/veliqen_hwui.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f32eac7eabb439491d7dfb3fc46a1e2d1c2e86d
+--- /dev/null
++++ b/private/veliqen_hwui.te
+@@ -0,0 +1,2 @@
++# Settings stores the UI renderer choice; init applies it to debug.hwui.renderer.
++set_prop(system_app, veliqen_hwui_prop)
 diff --git a/private/veliqen_ims_mixer.te b/private/veliqen_ims_mixer.te
 new file mode 100644
 index 0000000000000000000000000000000000000000..206a776017e7d0447094a14469871121da83a40b
@@ -129866,6 +129884,42 @@ index 0000000000000000000000000000000000000000..206a776017e7d0447094a14469871121
 +system_internal_prop(veliqen_ims_mixer_prop)
 +set_prop(system_app, veliqen_ims_mixer_prop)
 +get_prop(radio, veliqen_ims_mixer_prop)
+diff --git a/private/veliqen_legacy_kernel.te b/private/veliqen_legacy_kernel.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4074a2f55d2e07f9276ec4e3b780ebdad242cdc
+--- /dev/null
++++ b/private/veliqen_legacy_kernel.te
+@@ -0,0 +1,30 @@
++# Vendor kernels 4.9 (e.g. Samsung Exynos 9810, Galaxy Note 10 Lite) boot the
++# GSI with labels and services the policy does not otherwise expect. Without
++# these, logd and the keymaster bring-up are denied and init reboots before
++# the boot animation.
++
++allow init kernel:system module_request;
++allow init exported_system_prop:property_service set;
++allow init ctl_interface_start_prop:property_service set;
++allow init default_prop:property_service set;
++
++allow logd rootfs:file { read execute getattr entrypoint };
++allow logd rootfs:dir read;
++
++allow recovery hal_keymaster_hwservice:hwservice_manager find;
++allow recovery keystore_compat_hal_service:service_manager { add find };
++allow recovery vndbinder_device:chr_file { read write open ioctl };
++allow recovery recovery:netlink_selinux_socket { create bind };
++allow recovery selinuxfs:dir read;
++allow recovery selinuxfs:file { read write open };
++allow recovery kernel:security compute_av;
++allow recovery recovery:binder { set_context_mgr call transfer };
++allow recovery recovery:capability2 wake_alarm;
++allow recovery hidl_token_hwservice:hwservice_manager add;
++allow recovery hwservicemanager_prop:property_service set;
++allow recovery sysfs:file { getattr write open read };
++allow recovery rootfs:dir { write add_name create remove_name };
++allow recovery rootfs:lnk_file { create unlink };
++allow recovery media_rw_data_file:file { getattr read open };
++allow recovery mnt_vendor_file:file { getattr read open };
++allow recovery rootfs:file setattr;
 diff --git a/private/veliqen_ram_setup.te b/private/veliqen_ram_setup.te
 new file mode 100644
 index 0000000000000000000000000000000000000000..fc090cc95ec6cd02fcb983e7cb94323686b0135c

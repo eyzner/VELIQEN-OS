@@ -248132,6 +248132,18 @@ index 0000000000000000000000000000000000000000..da31250bb250daff0187c680f2add00f
 +    <item type="mipmap" name="ic_veliqen_kids_mode">@drawable/vq_hq_kids_mode</item>
 +    <item type="mipmap" name="ic_veliqen_settings">@drawable/vq_hq_settings</item>
 +</resources>
+diff --git a/res/values-ar/veliqen_guarddo_strings.xml b/res/values-ar/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5a26e12378e94ea6765e120970b35e6aae35545
+--- /dev/null
++++ b/res/values-ar/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">المكالمات</string>
++    <string name="vq_voice_changer_title">مغيّر الصوت</string>
++    <string name="vq_voice_changer_summary">صوت مختلف في المكالمات واختيار الصوت</string>
++</resources>
 diff --git a/res/values-b+sr+Latn/veliqen_microg.xml b/res/values-b+sr+Latn/veliqen_microg.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..74e60570f982d1c90558e2bcb094e0230b82371e
@@ -248174,6 +248186,18 @@ index 0000000000000000000000000000000000000000..e322357881f76f4f553db14fc5033dec
 +    <string name="vq_native_warning_title">Podešavanja hardverske kompatibilnosti</string>
 +    <string name="vq_native_warning_message">Promena ovih podešavanja može da onemogući rad operativnog sistema. Uključite opciju samo ako znate čemu služi ili pratite uputstvo za svoj uređaj.</string>
 +    <string name="vq_native_warning_continue">Nastavi</string>
++</resources>
+diff --git a/res/values-de/veliqen_guarddo_strings.xml b/res/values-de/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2aeab5a64a51956bea9d04a28dcf53fafae295d3
+--- /dev/null
++++ b/res/values-de/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Anrufe</string>
++    <string name="vq_voice_changer_title">Stimmverzerrer</string>
++    <string name="vq_voice_changer_summary">Andere Stimme in Anrufen und Auswahl der Stimme</string>
 +</resources>
 diff --git a/res/values-en-rAU/strings.xml b/res/values-en-rAU/strings.xml
 index c181c5bc2b2e6f9b0c9ea41c169d7f64b1bf6c38..7fb5734dcfebb700af4521eb3bca6e50efc9e690 100644
@@ -248227,6 +248251,42 @@ index 28a57a30e88d247f51c8079fa9fcd02db7d5bc1a..1e89578c2afbe540acc68a41f4453dce
      <string name="smart_battery_title" msgid="9095903608520254254">"Manage apps automatically"</string>
      <string name="smart_battery_footer" msgid="8407121907452993645">"When Battery Manager detects that apps are draining battery, you’ll have the option to restrict these apps. Restricted apps may not work properly and notifications may be delayed."</string>
      <string name="restricted_app_title" msgid="6585080822121007436">"Restricted apps"</string>
+diff --git a/res/values-es/veliqen_guarddo_strings.xml b/res/values-es/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d78d4ce7af7f2c17eaa3575899a8d7330bff31af
+--- /dev/null
++++ b/res/values-es/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Llamadas</string>
++    <string name="vq_voice_changer_title">Cambiador de voz</string>
++    <string name="vq_voice_changer_summary">Otra voz en las llamadas y elección de la voz</string>
++</resources>
+diff --git a/res/values-fa/veliqen_guarddo_strings.xml b/res/values-fa/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..85ac8bfcc40d6701ab7ba831d90265e9ac7d0bc7
+--- /dev/null
++++ b/res/values-fa/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">تماس‌ها</string>
++    <string name="vq_voice_changer_title">تغییردهنده صدا</string>
++    <string name="vq_voice_changer_summary">صدای دیگر در تماس‌ها و انتخاب صدا</string>
++</resources>
+diff --git a/res/values-fr/veliqen_guarddo_strings.xml b/res/values-fr/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7f45652dbcb115a54bae903d8bc68dd92908766
+--- /dev/null
++++ b/res/values-fr/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Appels</string>
++    <string name="vq_voice_changer_title">Modificateur de voix</string>
++    <string name="vq_voice_changer_summary">Une autre voix pendant les appels et choix de la voix</string>
++</resources>
 diff --git a/res/values-hr/strings.xml b/res/values-hr/strings.xml
 index 27152893848783fca9fce4a2cbe52aed3f92d35f..8d0d413d3e08ec703274cd3d2aa25145d1a4cf11 100644
 --- a/res/values-hr/strings.xml
@@ -248240,6 +248300,42 @@ index 27152893848783fca9fce4a2cbe52aed3f92d35f..8d0d413d3e08ec703274cd3d2aa25145
      <string name="smart_battery_title" msgid="9095903608520254254">"Automatski upravljaj aplikacijama"</string>
      <string name="smart_battery_footer" msgid="8407121907452993645">"Kada Battery Manager otkrije da aplikacije prazne bateriju, moći ćete ograničiti te aplikacije. Ograničene aplikacije možda neće funkcionirati pravilno i obavijesti mogu kasniti."</string>
      <string name="restricted_app_title" msgid="6585080822121007436">"Ograničene aplikacije"</string>
+diff --git a/res/values-in/veliqen_guarddo_strings.xml b/res/values-in/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..338c0ad4a580629f3141fbe5e910527c788383fb
+--- /dev/null
++++ b/res/values-in/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Panggilan</string>
++    <string name="vq_voice_changer_title">Pengubah suara</string>
++    <string name="vq_voice_changer_summary">Suara lain dalam panggilan dan pilihan suara</string>
++</resources>
+diff --git a/res/values-it/veliqen_guarddo_strings.xml b/res/values-it/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a28e95184b5441c40d9085c7515d6bb1f1a34f79
+--- /dev/null
++++ b/res/values-it/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Chiamate</string>
++    <string name="vq_voice_changer_title">Modificatore vocale</string>
++    <string name="vq_voice_changer_summary">Un\'altra voce nelle chiamate e scelta della voce</string>
++</resources>
+diff --git a/res/values-ja/veliqen_guarddo_strings.xml b/res/values-ja/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..38cfca28a3939cfdb3631f80099d464b6f73ebd8
+--- /dev/null
++++ b/res/values-ja/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">通話</string>
++    <string name="vq_voice_changer_title">ボイスチェンジャー</string>
++    <string name="vq_voice_changer_summary">通話中の声を変えて、声を選ぶ</string>
++</resources>
 diff --git a/res/values-ka/strings.xml b/res/values-ka/strings.xml
 index 4e2229c956875a10f379b9ea74f6f75911c959a1..41080af7ac6b5647d6abaacd45d63f957f387257 100644
 --- a/res/values-ka/strings.xml
@@ -248304,6 +248400,18 @@ index bddbda8fc03caa0e9ceb259e2e261708ba9061b4..6467e6a5f9ab8cfdc5fa38ccdc04813a
      <string name="smart_battery_title" msgid="9095903608520254254">"Gerir apps automaticamente"</string>
      <string name="smart_battery_footer" msgid="8407121907452993645">"Quando o Battery Manager deteta a existência de aplicações a consumir a bateria rapidamente, tem a opção de restringir estas aplicações. As aplicações restringidas poderão não funcionar corretamente e as notificações poderão sofrer atrasos."</string>
      <string name="restricted_app_title" msgid="6585080822121007436">"Apps restritas"</string>
+diff --git a/res/values-pt/veliqen_guarddo_strings.xml b/res/values-pt/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..eaeb81f59b761fe4a37829c1dd72ef35cceb0c48
+--- /dev/null
++++ b/res/values-pt/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Chamadas</string>
++    <string name="vq_voice_changer_title">Modificador de voz</string>
++    <string name="vq_voice_changer_summary">Outra voz nas chamadas e escolha da voz</string>
++</resources>
 diff --git a/res/values-ro/strings.xml b/res/values-ro/strings.xml
 index 4a8fdf438f1766541eb77abc565c1ecad525e0a2..3e0a215879ad0f94c7a88adf1bc8eba7bc8246a8 100644
 --- a/res/values-ro/strings.xml
@@ -248484,10 +248592,10 @@ index 0000000000000000000000000000000000000000..36e6f34a75d66a477381183e93d7ee14
 +</resources>
 diff --git a/res/values-ru/veliqen_guarddo_strings.xml b/res/values-ru/veliqen_guarddo_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..3e22757149cacfe7a51722d747f6bb6c42dd07f8
+index 0000000000000000000000000000000000000000..731a8664a77c1882ee465e33d42f56664b49d9d0
 --- /dev/null
 +++ b/res/values-ru/veliqen_guarddo_strings.xml
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,62 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="vq_guarddo_title">Усиленная безопасность</string>
@@ -248512,7 +248620,9 @@ index 0000000000000000000000000000000000000000..3e22757149cacfe7a51722d747f6bb6c
 +    <string name="vq_guarddo_admin_name">VELIQEN AizSecret</string>
 +    <string name="vq_guarddo_admin_description">Сброс устройства после выбранного числа неверных кодов блокировки</string>
 +    <string name="vq_guarddo_admin_explanation">Нужно, чтобы Android мог выполнить включённый пользователем сброс устройства после выбранного числа неверных кодов блокировки подряд.</string>
-+    <string name="vq_recording_title">Запись</string>
++    <string name="vq_calls_title">Звонки</string>
++    <string name="vq_voice_changer_title">Смена голоса</string>
++    <string name="vq_voice_changer_summary">Другой голос в звонках и выбор голоса</string>
 +    <string name="vq_call_recording_title">Запись звонков</string>
 +    <string name="vq_call_recording_summary">Автоматическая запись разговоров и папка для записей</string>
 +    <string name="vq_guard_intro">Включайте по порядку: сначала блокировка экрана, затем защита данных. У каждого шага написано, что ему нужно.</string>
@@ -248581,6 +248691,18 @@ index 0000000000000000000000000000000000000000..36eeb409c477bf0c4e99dba1945088a9
 +        <item>Будильники</item>
 +        <item>Включить или выключить фонарик</item>
 +    </string-array>
++</resources>
+diff --git a/res/values-ru/veliqen_hwui.xml b/res/values-ru/veliqen_hwui.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..30f82db404c31291000677ec34c6036cc5de03d5
+--- /dev/null
++++ b/res/values-ru/veliqen_hwui.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hwui_vulkan_title">Отрисовка интерфейса через Vulkan</string>
++    <string name="veliqen_hwui_vulkan_summary">Часто плавнее, чем OpenGL. Применится после перезапуска. Выключите, если на экране появятся артефакты.</string>
++    <string name="veliqen_hwui_vulkan_restart">Перезапустите телефон, чтобы применить ко всем приложениям</string>
 +</resources>
 diff --git a/res/values-ru/veliqen_impulse_controls.xml b/res/values-ru/veliqen_impulse_controls.xml
 new file mode 100644
@@ -249159,6 +249281,42 @@ index a6144165d7380a0d075324d3ca2b564d10584f17..57c60df9bd50496d0e2f5a34c8e49145
      <string name="smart_battery_title" msgid="9095903608520254254">"Awtomatikong pamahalaan ang mga app"</string>
      <string name="smart_battery_footer" msgid="8407121907452993645">"Kapag natutukoy ng Battery Manager na umuubos ng baterya ang mga app, magkakaroon ka ng opsyon na paghigpitan ang mga app na ito. Maaaring hindi gumana nang maayos ang mga pinaghihigpitang app at maaaring maantala ang mga notification."</string>
      <string name="restricted_app_title" msgid="6585080822121007436">"Mga pinaghihigpitang app"</string>
+diff --git a/res/values-tr/veliqen_guarddo_strings.xml b/res/values-tr/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c1ee2181c908311cd53d40a104d856b041e0332
+--- /dev/null
++++ b/res/values-tr/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Aramalar</string>
++    <string name="vq_voice_changer_title">Ses değiştirici</string>
++    <string name="vq_voice_changer_summary">Aramalarda farklı ses ve ses seçimi</string>
++</resources>
+diff --git a/res/values-uk/veliqen_guarddo_strings.xml b/res/values-uk/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a703997e3e7ab353a914582d7a30d82d26f4721
+--- /dev/null
++++ b/res/values-uk/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Дзвінки</string>
++    <string name="vq_voice_changer_title">Зміна голосу</string>
++    <string name="vq_voice_changer_summary">Інший голос у дзвінках і вибір голосу</string>
++</resources>
+diff --git a/res/values-vi/veliqen_guarddo_strings.xml b/res/values-vi/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0dcc0fcb077757574812f3e6be6fa8025e4fe357
+--- /dev/null
++++ b/res/values-vi/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">Cuộc gọi</string>
++    <string name="vq_voice_changer_title">Bộ đổi giọng</string>
++    <string name="vq_voice_changer_summary">Giọng khác trong cuộc gọi và chọn giọng</string>
++</resources>
 diff --git a/res/values-zh-rTW/strings.xml b/res/values-zh-rTW/strings.xml
 index 39c4c1bed73d57037bb87869204ca7ee878f53f4..bf0bdb8dc9a584ebb21e05b40ba8b83e101cc331 100644
 --- a/res/values-zh-rTW/strings.xml
@@ -249172,6 +249330,18 @@ index 39c4c1bed73d57037bb87869204ca7ee878f53f4..bf0bdb8dc9a584ebb21e05b40ba8b83e
      <string name="smart_battery_title" msgid="9095903608520254254">"自動管理應用程式"</string>
      <string name="smart_battery_footer" msgid="8407121907452993645">"當電池管理員偵測到應用程式正在耗用大量電力時，你可以選擇限制這些應用程式。受限制的應用程式可能無法正常運作，且相關通知可能會延遲。"</string>
      <string name="restricted_app_title" msgid="6585080822121007436">"受限制的應用程式"</string>
+diff --git a/res/values-zh/veliqen_guarddo_strings.xml b/res/values-zh/veliqen_guarddo_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e88ccc9fbe9de8ea92ca65c7fb0c57ace455c431
+--- /dev/null
++++ b/res/values-zh/veliqen_guarddo_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_calls_title">通话</string>
++    <string name="vq_voice_changer_title">变声器</string>
++    <string name="vq_voice_changer_summary">在通话中改变声音并选择声音</string>
++</resources>
 diff --git a/res/values/ar_signin_entry.xml b/res/values/ar_signin_entry.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..209391649e196988399505f1761fd2e4f5ad53db
@@ -249412,10 +249582,10 @@ index 0000000000000000000000000000000000000000..7644677c2815597c7c9da95f48139d98
 +</resources>
 diff --git a/res/values/veliqen_guarddo_strings.xml b/res/values/veliqen_guarddo_strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..bdb86dc05708e1f17fe0adf6e687ef8b1ba0247f
+index 0000000000000000000000000000000000000000..a51fcee43ccee3cc378201b132819693ac7e4dc7
 --- /dev/null
 +++ b/res/values/veliqen_guarddo_strings.xml
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,66 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="vq_guarddo_title">Enhanced security</string>
@@ -249440,7 +249610,9 @@ index 0000000000000000000000000000000000000000..bdb86dc05708e1f17fe0adf6e687ef8b
 +    <string name="vq_guarddo_admin_name">VELIQEN AizSecret</string>
 +    <string name="vq_guarddo_admin_description">Device wipe after the chosen number of failed lock-screen credentials</string>
 +    <string name="vq_guarddo_admin_explanation">Required to let Android enforce the opt-in device wipe after the chosen number of consecutive incorrect lock-screen credentials.</string>
-+    <string name="vq_recording_title">Recording</string>
++    <string name="vq_calls_title">Calls</string>
++    <string name="vq_voice_changer_title">Voice changer</string>
++    <string name="vq_voice_changer_summary">Change your voice in calls and choose the voice</string>
 +    <string name="vq_call_recording_title">Call recording</string>
 +    <string name="vq_call_recording_summary">Record calls automatically and choose where recordings are kept</string>
 +    <string name="vq_guard_intro">Turn these on in order: first a screen lock, then data protection. Each step says what it needs.</string>
@@ -249523,6 +249695,18 @@ index 0000000000000000000000000000000000000000..c8eda22bccad132179234e6db8ecf5ff
 +<resources>
 +    <item type="id" name="vq_settings_status_strip" />
 +    <item type="id" name="vq_settings_header_corners" />
++</resources>
+diff --git a/res/values/veliqen_hwui.xml b/res/values/veliqen_hwui.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..25548e1da255b855cb7ed3ab66340481067b85ce
+--- /dev/null
++++ b/res/values/veliqen_hwui.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hwui_vulkan_title">Render the interface with Vulkan</string>
++    <string name="veliqen_hwui_vulkan_summary">Often smoother than OpenGL. Applies after a restart. Turn off if the screen shows glitches.</string>
++    <string name="veliqen_hwui_vulkan_restart">Restart the phone to apply to all apps</string>
 +</resources>
 diff --git a/res/values/veliqen_ids.xml b/res/values/veliqen_ids.xml
 new file mode 100644
@@ -250193,6 +250377,22 @@ index d30ceaa280b2cd3b64c8414641c9c2a744d9767d..7bce850159b23af9b5dd6834e723c2bc
 +    </Preference>
  </PreferenceScreen>
  
+diff --git a/res/xml/development_settings.xml b/res/xml/development_settings.xml
+index 9867b26c07269c49ada2e2412db73341940f3017..4452ff839caa0394adfbfe8b9699ec5ce581c0b5 100644
+--- a/res/xml/development_settings.xml
++++ b/res/xml/development_settings.xml
+@@ -478,6 +478,11 @@
+         android:title="@string/debug_hw_drawing_category"
+         android:order="700">
+ 
++        <SwitchPreferenceCompat
++            android:key="veliqen_hwui_vulkan"
++            android:title="@string/veliqen_hwui_vulkan_title"
++            android:summary="@string/veliqen_hwui_vulkan_summary" />
++
+         <SwitchPreferenceCompat
+             android:key="show_hw_screen_updates"
+             android:title="@string/show_hw_screen_updates"
 diff --git a/res/xml/display_settings.xml b/res/xml/display_settings.xml
 index 65fddf3ae9f469f5b4c5d028ff88db227db7e2d0..34de3c68048fb91678909fad749f56597eab034b 100644
 --- a/res/xml/display_settings.xml
@@ -251637,10 +251837,10 @@ index 0000000000000000000000000000000000000000..86a4f52bab372fb496e77861dfda9a6b
 +</device-admin>
 diff --git a/res/xml/veliqen_guarddo_settings.xml b/res/xml/veliqen_guarddo_settings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..6c88f21d2b449a38af0ed856e776ed83da05008e
+index 0000000000000000000000000000000000000000..3bf286debd72ee1682a2de9d3f1d689462fa1f4b
 --- /dev/null
 +++ b/res/xml/veliqen_guarddo_settings.xml
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,144 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:title="@string/vq_guarddo_title">
@@ -251704,8 +251904,8 @@ index 0000000000000000000000000000000000000000..6c88f21d2b449a38af0ed856e776ed83
 +    </PreferenceCategory>
 +
 +    <PreferenceCategory
-+        android:key="veliqen_recording"
-+        android:title="@string/vq_recording_title">
++        android:key="veliqen_calls"
++        android:title="@string/vq_calls_title">
 +        <Preference
 +            android:key="veliqen_call_recording"
 +            android:title="@string/vq_call_recording_title"
@@ -251713,6 +251913,13 @@ index 0000000000000000000000000000000000000000..6c88f21d2b449a38af0ed856e776ed83
 +            <intent android:action="android.intent.action.MAIN"
 +                android:targetPackage="com.chiller3.bcr"
 +                android:targetClass="com.chiller3.bcr.settings.SettingsActivity" />
++        </Preference>
++        <Preference
++            android:key="veliqen_voice_changer"
++            android:title="@string/vq_voice_changer_title"
++            android:summary="@string/vq_voice_changer_summary">
++            <intent android:action="com.veliqen.voice.SETTINGS"
++                android:targetPackage="com.veliqen.voice" />
 +        </Preference>
 +    </PreferenceCategory>
 +
@@ -252695,6 +252902,18 @@ index b55de4b74469b2d10c5dc97d92bddf9e3df604da..3660fff0e3e8dcd3ba74aed6f2a569a2
      /**
       * Displays resource based tiles.
       */
+diff --git a/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java b/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java
+index 0d6ff75450c7f3b4b0be913be4838974df635a16..4a82ed0d775be53435f5d7cbf6cfc840680ebed1 100644
+--- a/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java
++++ b/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java
+@@ -577,6 +577,7 @@ public class DevelopmentSettingsDashboardFragment extends RestrictedDashboardFra
+         controllers.add(new TransitionAnimationScalePreferenceController(context));
+         controllers.add(new AnimatorDurationScalePreferenceController(context));
+         controllers.add(new SecondaryDisplayPreferenceController(context));
++        controllers.add(new VeliqenHwuiVulkanPreferenceController(context));
+         controllers.add(new GpuViewUpdatesPreferenceController(context));
+         controllers.add(new HardwareLayersUpdatesPreferenceController(context));
+         controllers.add(new DebugGpuOverdrawPreferenceController(context));
 diff --git a/src/com/android/settings/development/OemUnlockPreferenceController.java b/src/com/android/settings/development/OemUnlockPreferenceController.java
 index 73b4798b02e3004300172791a70817549fc82d2c..7806d1db68258c68bfd8cb95371444f8e9ec3ef5 100644
 --- a/src/com/android/settings/development/OemUnlockPreferenceController.java
@@ -252709,6 +252928,81 @@ index 73b4798b02e3004300172791a70817549fc82d2c..7806d1db68258c68bfd8cb95371444f8
      }
  
      @Override
+diff --git a/src/com/android/settings/development/VeliqenHwuiVulkanPreferenceController.java b/src/com/android/settings/development/VeliqenHwuiVulkanPreferenceController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d8c4ad299d6c73ea34e07bca123ba42734ce7235
+--- /dev/null
++++ b/src/com/android/settings/development/VeliqenHwuiVulkanPreferenceController.java
+@@ -0,0 +1,69 @@
++/*
++ * Copyright (C) 2026 The VELIQEN OS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.development;
++
++import android.content.Context;
++import android.os.SystemProperties;
++import android.widget.Toast;
++
++import androidx.preference.Preference;
++import androidx.preference.TwoStatePreference;
++
++import com.android.settings.R;
++import com.android.settings.core.PreferenceControllerMixin;
++import com.android.settingslib.development.DeveloperOptionsPreferenceController;
++
++/**
++ * Renders the UI with Vulkan instead of OpenGL. Vendors that do not set ro.hwui.use_vulkan
++ * keep HWUI on OpenGL even when they ship a Vulkan driver; init applies the choice to
++ * debug.hwui.renderer, which every app reads when it starts.
++ */
++public class VeliqenHwuiVulkanPreferenceController extends DeveloperOptionsPreferenceController
++        implements Preference.OnPreferenceChangeListener, PreferenceControllerMixin {
++
++    private static final String KEY = "veliqen_hwui_vulkan";
++    static final String PROPERTY = "persist.sys.veliqen.hwui_vulkan";
++    private static final String VENDOR_DEFAULT = "ro.hwui.use_vulkan";
++
++    public VeliqenHwuiVulkanPreferenceController(Context context) {
++        super(context);
++    }
++
++    @Override
++    public String getPreferenceKey() {
++        return KEY;
++    }
++
++    @Override
++    public boolean isAvailable() {
++        return mContext.getPackageManager().hasSystemFeature(
++                android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x401000);
++    }
++
++    @Override
++    public boolean onPreferenceChange(Preference preference, Object newValue) {
++        SystemProperties.set(PROPERTY, ((Boolean) newValue) ? "true" : "false");
++        Toast.makeText(mContext, R.string.veliqen_hwui_vulkan_restart, Toast.LENGTH_LONG).show();
++        return true;
++    }
++
++    @Override
++    public void updateState(Preference preference) {
++        ((TwoStatePreference) mPreference).setChecked(SystemProperties.getBoolean(PROPERTY,
++                SystemProperties.getBoolean(VENDOR_DEFAULT, false)));
++    }
++
++    @Override
++    protected void onDeveloperOptionsSwitchDisabled() {
++        super.onDeveloperOptionsSwitchDisabled();
++        if (!SystemProperties.get(PROPERTY).isEmpty()) {
++            SystemProperties.set(PROPERTY, SystemProperties.getBoolean(VENDOR_DEFAULT, false)
++                    ? "true" : "false");
++        }
++        ((TwoStatePreference) mPreference).setChecked(
++                SystemProperties.getBoolean(VENDOR_DEFAULT, false));
++    }
++}
 diff --git a/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java b/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
 index 4b5d22bf9ca2e99b0452140ff471b7888c952515..c2c06c45deb1dcf8af9ed87d140ccb995d2e9db8 100644
 --- a/src/com/android/settings/deviceinfo/DeviceNamePreferenceController.java
@@ -256673,23 +256967,29 @@ index 0000000000000000000000000000000000000000..5a8a12a0b92a6d6c2e604306c87d896c
 +}
 diff --git a/src/com/android/settings/veliqen/DeskControlProvider.java b/src/com/android/settings/veliqen/DeskControlProvider.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a54c7e87064433c5613fd9f7baeb9bd6abab06da
+index 0000000000000000000000000000000000000000..1b6ebfca6c01489ebbef7a30db863ee84fae08ef
 --- /dev/null
 +++ b/src/com/android/settings/veliqen/DeskControlProvider.java
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,206 @@
 +package com.android.settings.veliqen;
 +
++import android.app.UiModeManager;
 +import android.bluetooth.BluetoothAdapter;
 +import android.bluetooth.BluetoothManager;
 +import android.content.ContentProvider;
 +import android.content.ContentValues;
 +import android.database.Cursor;
++import android.hardware.display.ColorDisplayManager;
++import android.media.AudioManager;
 +import android.location.LocationManager;
 +import android.net.ConnectivityManager;
++import android.net.TetheringManager;
 +import android.net.Uri;
 +import android.net.wifi.WifiManager;
++import android.nfc.NfcAdapter;
 +import android.os.Binder;
 +import android.os.Bundle;
++import android.os.PowerManager;
 +import android.os.Process;
 +import android.os.UserHandle;
 +import android.provider.Settings;
@@ -256697,7 +256997,8 @@ index 0000000000000000000000000000000000000000..a54c7e87064433c5613fd9f7baeb9bd6
 +
 +/**
 + * Quick switches for VELIQEN Launcher's voice commands: Wi-Fi, Bluetooth, mobile data, airplane mode, location,
-+ * auto-rotate and brightness. Each call takes "on", "off" or "toggle" (brightness: a percent or "auto") and answers
++ * auto-rotate, hotspot, dark theme, battery saver, NFC, night light, ringer mode and brightness. Each call takes
++ * "on", "off" or "toggle" (brightness: a percent or "auto"; ringer: "normal", "vibrate" or "silent") and answers
 + * with the state after it.
 + */
 +public final class DeskControlProvider extends ContentProvider {
@@ -256718,6 +257019,12 @@ index 0000000000000000000000000000000000000000..a54c7e87064433c5613fd9f7baeb9bd6
 +                case "location": result.putBoolean("on", location(arg)); break;
 +                case "rotation": result.putBoolean("on", rotation(arg)); break;
 +                case "brightness": result.putInt("percent", brightness(arg)); break;
++                case "hotspot": result.putBoolean("on", hotspot(arg)); break;
++                case "dark": result.putBoolean("on", dark(arg)); break;
++                case "saver": result.putBoolean("on", saver(arg)); break;
++                case "nfc": result.putBoolean("on", nfc(arg)); break;
++                case "nightlight": result.putBoolean("on", nightLight(arg)); break;
++                case "ringer": result.putString("mode", ringer(arg)); break;
 +                default: throw new UnsupportedOperationException(method);
 +            }
 +            return result;
@@ -256781,6 +257088,68 @@ index 0000000000000000000000000000000000000000..a54c7e87064433c5613fd9f7baeb9bd6
 +        boolean on = wanted(arg, now);
 +        Settings.System.putInt(getContext().getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, on ? 1 : 0);
 +        return on;
++    }
++
++    @SuppressWarnings("deprecation")
++    private boolean hotspot(String arg) {
++        WifiManager wifi = getContext().getSystemService(WifiManager.class);
++        boolean now = wifi.isWifiApEnabled();
++        boolean on = wanted(arg, now);
++        if (on == now) return on;
++        TetheringManager tethering = getContext().getSystemService(TetheringManager.class);
++        if (on) {
++            tethering.startTethering(new TetheringManager.TetheringRequest.Builder(TetheringManager.TETHERING_WIFI)
++                    .setShouldShowEntitlementUi(false).build(), getContext().getMainExecutor(),
++                    new TetheringManager.StartTetheringCallback() {});
++        } else {
++            tethering.stopTethering(TetheringManager.TETHERING_WIFI);
++        }
++        return on;
++    }
++
++    private boolean dark(String arg) {
++        UiModeManager uiMode = getContext().getSystemService(UiModeManager.class);
++        boolean now = (getContext().getResources().getConfiguration().uiMode
++                & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
++        boolean on = wanted(arg, now);
++        if (on != now) uiMode.setNightModeActivated(on);
++        return on;
++    }
++
++    private boolean saver(String arg) {
++        PowerManager power = getContext().getSystemService(PowerManager.class);
++        boolean now = power.isPowerSaveMode();
++        boolean on = wanted(arg, now);
++        if (on != now) power.setPowerSaveModeEnabled(on);
++        return on;
++    }
++
++    private boolean nfc(String arg) {
++        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(getContext());
++        if (adapter == null) return false;
++        boolean now = adapter.isEnabled();
++        boolean on = wanted(arg, now);
++        if (on != now) {
++            if (on) adapter.enable(); else adapter.disable();
++        }
++        return on;
++    }
++
++    private boolean nightLight(String arg) {
++        ColorDisplayManager display = getContext().getSystemService(ColorDisplayManager.class);
++        boolean now = display.isNightDisplayActivated();
++        boolean on = wanted(arg, now);
++        if (on != now) display.setNightDisplayActivated(on);
++        return on;
++    }
++
++    private String ringer(String arg) {
++        AudioManager audio = getContext().getSystemService(AudioManager.class);
++        int mode = "vibrate".equals(arg) ? AudioManager.RINGER_MODE_VIBRATE
++                : "silent".equals(arg) ? AudioManager.RINGER_MODE_SILENT : AudioManager.RINGER_MODE_NORMAL;
++        audio.setRingerModeInternal(mode);
++        int now = audio.getRingerModeInternal();
++        return now == AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : now == AudioManager.RINGER_MODE_SILENT ? "silent" : "normal";
 +    }
 +
 +    private int brightness(String arg) {
@@ -258782,10 +259151,10 @@ index 0000000000000000000000000000000000000000..a45d61d88f1149318d639d57e6cb3c7b
 +}
 diff --git a/src/com/android/settings/veliqen/VeliqenGuardDoFragment.java b/src/com/android/settings/veliqen/VeliqenGuardDoFragment.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..17ee9c9e6c090661710018e4c21f96680ea708df
+index 0000000000000000000000000000000000000000..96a4417eec5b264306a93d9037a8b79393b0965f
 --- /dev/null
 +++ b/src/com/android/settings/veliqen/VeliqenGuardDoFragment.java
-@@ -0,0 +1,536 @@
+@@ -0,0 +1,542 @@
 +/*
 + * Copyright (C) 2026 The VELIQEN OS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -258886,10 +259255,16 @@ index 0000000000000000000000000000000000000000..17ee9c9e6c090661710018e4c21f9668
 +            VeliqenEmergencyDialog.show(getActivity());
 +            return true;
 +        });
-+        Preference recording = findPreference("veliqen_call_recording");
-+        if (recording != null && recording.getIntent() != null && recording.getIntent()
-+                .resolveActivity(getContext().getPackageManager()) == null) {
-+            getPreferenceScreen().removePreference(findPreference("veliqen_recording"));
++        PreferenceCategory calls = findPreference("veliqen_calls");
++        if (calls != null) {
++            for (String key : new String[] {"veliqen_call_recording", "veliqen_voice_changer"}) {
++                Preference entry = findPreference(key);
++                if (entry != null && entry.getIntent() != null && entry.getIntent()
++                        .resolveActivity(getContext().getPackageManager()) == null) {
++                    calls.removePreference(entry);
++                }
++            }
++            if (calls.getPreferenceCount() == 0) getPreferenceScreen().removePreference(calls);
 +        }
 +        setUpAntivirus();
 +        setUpRelated();

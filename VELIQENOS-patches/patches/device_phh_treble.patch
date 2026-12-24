@@ -58,7 +58,7 @@ index 0000000000000000000000000000000000000000..364ae14cbedc03fa2ec48db3b53c4ccf
 +    setprop sys.phh.8849.other_cal "$other"
 +fi
 diff --git a/base.mk b/base.mk
-index 56d03d3e737a535ba674fc5624bea11a80b0351f..007e16532975e3e78edcd2758b54aa68c30a61b6 100644
+index 56d03d3e737a535ba674fc5624bea11a80b0351f..091c7842c12ce044319d15ad727051bf0fb33460 100644
 --- a/base.mk
 +++ b/base.mk
 @@ -24,6 +24,8 @@ $(call inherit-product, vendor/hardware_overlay/overlay.mk)
@@ -164,7 +164,7 @@ index 56d03d3e737a535ba674fc5624bea11a80b0351f..007e16532975e3e78edcd2758b54aa68
 +PRODUCT_PACKAGES += VeliqenGuide
 +
 +# VELIQEN call recording: BCR, opened from Settings > Enhanced security
-+PRODUCT_PACKAGES += VeliqenBCR
++PRODUCT_PACKAGES += VeliqenBCR VeliqenVoice
 +
 +# VELIQEN antivirus: Hypatia, switched on and off from Settings > Enhanced security
 +PRODUCT_PACKAGES += VeliqenAntivirus
@@ -877,7 +877,7 @@ index 0000000000000000000000000000000000000000..b27757926170d2613865b8c91245175a
 +    restorecon /dev/ion
 +    chmod 0666 /dev/ion
 diff --git a/lineage.mk b/lineage.mk
-index 172bb012af4e1e21bcfdf25476583b88fd005507..857b809643cee59afc7758d4d832cf2db0fc07a9 100644
+index 172bb012af4e1e21bcfdf25476583b88fd005507..3805d4af97ec01ffa16f71532c634637e9501b95 100644
 --- a/lineage.mk
 +++ b/lineage.mk
 @@ -1,3 +1,47 @@
@@ -893,7 +893,7 @@ index 172bb012af4e1e21bcfdf25476583b88fd005507..857b809643cee59afc7758d4d832cf2d
 +PRODUCT_PACKAGES += VeliqenCalendar
 +
 +# VELIQEN optional additional compressed swap
-+PRODUCT_PACKAGES += veliqen_ram_setup
++PRODUCT_PACKAGES += veliqen_ram_setup init.veliqen.hwui.rc
 +
 +# VELIQEN OTA A/B updater (privileged system app)
 +
@@ -106115,7 +106115,7 @@ index db19f19cae21acc697957a062d6a05dc619adb6a..75f69e9725f5e31cbbc4dca6210e8e96
  	if mount -o bind /mnt/phh/empty /sbin/adbd;then
  		setprop sys.phh.five true
 diff --git a/vndk.rc b/vndk.rc
-index 2f566803088dbfab0964d629608ddb16b2f1c71b..ddfb23189742b711d017dd4632644f80127b942a 100644
+index 2f566803088dbfab0964d629608ddb16b2f1c71b..97bfa03765bdc4fef99e9912ea148d102d21a2be 100644
 --- a/vndk.rc
 +++ b/vndk.rc
 @@ -13,11 +13,19 @@ on early-boot
@@ -106187,7 +106187,7 @@ index 2f566803088dbfab0964d629608ddb16b2f1c71b..ddfb23189742b711d017dd4632644f80
      class core
      oneshot
      disabled
-@@ -115,3 +147,40 @@ service watchdogd-gsi /system/bin/watchdogd 10 20
+@@ -115,3 +147,47 @@ service watchdogd-gsi /system/bin/watchdogd 10 20
  on property:persist.sys.phh.adb_secure=1
      exec u:r:phhsu_daemon:s0 root -- /system/bin/resetprop_phh ro.adb.secure 1
      restart adbd
@@ -106228,3 +106228,10 @@ index 2f566803088dbfab0964d629608ddb16b2f1c71b..ddfb23189742b711d017dd4632644f80
 +# lost on this device, which beats not booting.
 +on property:init.svc.wifidisplayhalservice=running && property:ro.product.device=OP6190L1
 +    stop wifidisplayhalservice
++
++# stock init.rc hands these to system on samsung, the gsi does not. without it
++# system_server cannot write battery_cycle and the health hal cannot set batt_type.
++on post-fs-data && property:ro.product.vendor.manufacturer=samsung
++    chown system radio /sys/class/power_supply/battery/battery_cycle
++    chown system radio /sys/class/power_supply/battery/batt_type
++    chmod 0660 /sys/class/power_supply/battery/batt_type

@@ -177,7 +177,7 @@ index 593c5b95af5600b949d286461cd7a55927c517fe..b831df746ad64d944499b0f9cd6b98cd
  	if (rc != SEPOL_OK) {
  		goto exit;
 diff --git a/libsepol/cil/src/cil_post.c b/libsepol/cil/src/cil_post.c
-index d63a54966e8bf7c82eed0842719974435e178cde..12582ebc30ff4550bbce94992629202dec975643 100644
+index d63a54966e8bf7c82eed0842719974435e178cde..2017decf1164afaf28d32a0461262d3934898c97 100644
 --- a/libsepol/cil/src/cil_post.c
 +++ b/libsepol/cil/src/cil_post.c
 @@ -498,7 +498,36 @@ static int cil_post_genfscon_context_compare(const void *a, const void *b)
@@ -205,7 +205,7 @@ index d63a54966e8bf7c82eed0842719974435e178cde..12582ebc30ff4550bbce94992629202d
 +		 */
 +		if(strncmp(a_genfscon->path_str, "/sys/vm/", 8) == 0)
 +			bypass = 1;
-+		if(strcmp(a_genfscon->fs_str, "exfat") == 0 || strcmp(a_genfscon->fs_str, "esdfs") == 0 || strcmp(a_genfscon->fs_str, "fuseblk") == 0) {
++		if(strcmp(a_genfscon->fs_str, "exfat") == 0 || strcmp(a_genfscon->fs_str, "esdfs") == 0 || strcmp(a_genfscon->fs_str, "fuseblk") == 0 || strcmp(a_genfscon->fs_str, "iso9660") == 0 || strcmp(a_genfscon->fs_str, "udf") == 0) {
 +            if(strcmp(a_genfscon->path_str, "/") == 0)
 +                bypass = 1;
 +        }

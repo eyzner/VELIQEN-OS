@@ -11,6 +11,7 @@ packages/apps/VeliqenDesk
 packages/apps/VeliqenFDroid
 packages/apps/VeliqenGuide
 packages/apps/VeliqenTitanium
+packages/apps/VeliqenVoice
 packages/apps/VeliqenWeather
 packages/apps/VeliqenWidgets
 vendor/veliqen-launcher

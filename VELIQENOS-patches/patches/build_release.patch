@@ -10,6 +10,18 @@ index 0000000000000000000000000000000000000000..af51ebd0a2d61144d5b52cc699780523
 +  state: ENABLED
 +  permission: READ_ONLY
 +}
+diff --git a/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto b/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto
+index 56f7709f446dba69880234fe55d86ab99196cfd2..8d990f5d0146df001c37d07946df3967ddbdb023 100644
+--- a/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto
++++ b/aconfig/cp2a/com.android.apex.flags/mount_before_data_flag_values.textproto
+@@ -1,6 +1,6 @@
+ flag_value {
+   package: "com.android.apex.flags"
+   name: "mount_before_data"
+-  state: ENABLED
++  state: DISABLED
+   permission: READ_ONLY
+ }
 diff --git a/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto b/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto
 index 234da30b72d7f99e2fc772dc1ffd4fef92799c12..f98b2004aead9600410babd6f290a005e724c2d3 100644
 --- a/aconfig/cp2a/com.android.graphics.libui.flags/require_gralloc4_or_newer_flag_values.textproto

@@ -48,6 +48,30 @@ index ba33ffe63b940bcd57d8a35f7edc77ed60e97c34..88437b1695fa11d3ad6c59e2aedd61d9
      // Values for light special effects
      // Low-light enhancement mode
      static const char LIGHTFX_LOWLIGHT[];
+diff --git a/media/audioaidlconversion/AidlConversionCppNdk.cpp b/media/audioaidlconversion/AidlConversionCppNdk.cpp
+index 09f29dcb8c7bec3b414f4606bb73f57393fd9900..8e32416834e6313e3abacceac61f0a5af8ab91da 100644
+--- a/media/audioaidlconversion/AidlConversionCppNdk.cpp
++++ b/media/audioaidlconversion/AidlConversionCppNdk.cpp
+@@ -1060,6 +1060,19 @@ ConversionResult<AudioChannelLayout> legacy2aidl_audio_channel_mask_t_AudioChann
+                 layoutMatch.ok()) {
+             return layoutMatch;
+         }
++        // GSI compatibility fallback:
++        // Some legacy vendors expose raw stereo input mask 0x3 for communication /
++        // SCO related ports without a valid predefined voice mapping. Rejecting it
++        // here causes BAD_VALUE during port conversion, which can cascade into
++        // listAudioPorts() failures and broken BT call routing. Accept it as a
++        // regular stereo input layout instead of aborting conversion.
++        if (isInput && audio_channel_mask_get_bits(legacy) == 0x3) {
++            ALOGW("%s: fallback legacy input audio_channel_mask_t 0x%x to "
++                  "AudioChannelLayout::LAYOUT_STEREO for compatibility",
++                  __func__, legacy);
++            return AudioChannelLayout::make<Tag::layoutMask>(
++                    AudioChannelLayout::LAYOUT_STEREO);
++        }
+         // If a match for a predefined layout wasn't found, make a custom one from bits,
+         // rejecting those with voice channel bits.
+         if (!isInput ||
 diff --git a/media/libaudiohal/Android.bp b/media/libaudiohal/Android.bp
 index 09f4282c0568df455c5aae10fa90c1bf297b46a3..9f37e6c742a73b8d380fee7ced6aae1839d2f323 100644
 --- a/media/libaudiohal/Android.bp
@@ -330,7 +354,7 @@ index ca2b2775e76b60f5db1018ee528efb69c50d6b0f..93702bfd81874c8dcccb1195b3693d57
  }
  
 diff --git a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
-index 6f19a7a145963238fa90d69746963d44becb916d..aa43faeb50e1a78cc6f29ba852b0658459b0fc02 100644
+index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3779e1450 100644
 --- a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
 +++ b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
 @@ -22,9 +22,12 @@
@@ -679,7 +703,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..aa43faeb50e1a78cc6f29ba852b06584
      // Let's deserialize children
      // Modules
      ModuleTraits::Collection modules;
-@@ -895,6 +1087,30 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
+@@ -895,6 +1087,33 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
      if (status != NO_ERROR) {
          return status;
      }
@@ -698,13 +722,16 @@ index 6f19a7a145963238fa90d69746963d44becb916d..aa43faeb50e1a78cc6f29ba852b06584
 +		    }
 +		    if (it == modules.end()) break;
 +	    }
-+	    const char* a2dpFileName = "/system/etc/sysbta_audio_policy_configuration.xml";
-+	    if (version == "7.0")
-+		    a2dpFileName = "/system/etc/sysbta_audio_policy_configuration_7_0.xml";
-+	    auto doc = make_xmlUnique(xmlParseFile(a2dpFileName));
-+	    xmlNodePtr root = xmlDocGetRootElement(doc.get());
-+	    auto maybeA2dpModule = deserialize<ModuleTraits>(root, config);
-+	    modules.add(std::get<1>(maybeA2dpModule));
++	    // The MediaTek split above may already have built sysbta from the vendor ports
++	    if (modules.getModuleFromName("sysbta") == nullptr) {
++		    const char* a2dpFileName = "/system/etc/sysbta_audio_policy_configuration.xml";
++		    if (version == "7.0" || version == "7.1")
++			    a2dpFileName = "/system/etc/sysbta_audio_policy_configuration_7_0.xml";
++		    auto doc = make_xmlUnique(xmlParseFile(a2dpFileName));
++		    xmlNodePtr root = xmlDocGetRootElement(doc.get());
++		    auto maybeA2dpModule = deserialize<ModuleTraits>(root, config);
++		    modules.add(std::get<1>(maybeA2dpModule));
++	    }
 +    }
 +
      config->setHwModules(modules);

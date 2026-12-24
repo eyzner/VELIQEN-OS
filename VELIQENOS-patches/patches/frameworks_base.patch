@@ -79,6 +79,44 @@ index 31b87d852bd5071e294d697164f77535c0a8db4e..ab35b67f2ccca66ae4193aab7743d847
          // Rotate the boot animation according to the value specified in the sysprop
          // ro.bootanim.set_orientation_<display_id>. Four values are supported: ORIENTATION_0,
          // ORIENTATION_90, ORIENTATION_180 and ORIENTATION_270.
+diff --git a/core/java/android/content/pm/parsing/FrameworkParsingPackageUtils.java b/core/java/android/content/pm/parsing/FrameworkParsingPackageUtils.java
+index ac267623662d2db31dd275b4cc78555e585a11b5..8600084b249484dc81c3e8398f3168ff8cf4ba04 100644
+--- a/core/java/android/content/pm/parsing/FrameworkParsingPackageUtils.java
++++ b/core/java/android/content/pm/parsing/FrameworkParsingPackageUtils.java
+@@ -232,14 +232,31 @@ public class FrameworkParsingPackageUtils {
+             if ("*".equals(propValues[i])) {
+                 continue;
+             }
+-            // 3. Check if prop is equal to expected value.
+-            if (!currValue.equals(propValues[i])) {
++            // 3. Check if prop is equal to expected value. A value starting with "+" is a
++            // pattern searched for in the property, "*" matching any text; device overlays use
++            // it to target a family of fingerprints or models.
++            final String value = propValues[i];
++            if (value.startsWith("+")) {
++                if (!matchesPropertyPattern(currValue, value.substring(1))) {
++                    return false;
++                }
++            } else if (!currValue.equals(value)) {
+                 return false;
+             }
+         }
+         return true;
+     }
+ 
++    private static boolean matchesPropertyPattern(String value, String pattern) {
++        try {
++            return java.util.regex.Pattern.compile(pattern.replace("*", ".*"))
++                    .matcher(value).find();
++        } catch (java.util.regex.PatternSyntaxException e) {
++            Slog.w(TAG, "Disabling overlay - invalid property pattern '+" + pattern + "'");
++            return false;
++        }
++    }
++
+     @CheckResult
+     public static ParseResult<SigningDetails> getSigningDetails(ParseInput input,
+             String baseCodePath, boolean skipVerify, boolean isStaticSharedLibrary,
 diff --git a/core/java/android/hardware/Camera.java b/core/java/android/hardware/Camera.java
 index 14d8a28546bece3b5dce9bdc73623f0c50a60dec..bbcafde7287ed1e601c1e1ce0dab66c0a31ffabe 100644
 --- a/core/java/android/hardware/Camera.java
@@ -2070,30 +2108,52 @@ index e01c42fadf7f2c7075b16878cb6a81cb56d0eacc..2bb80a2075b5409fecd48912dfb70b48
  
          // Workaround b/149851140 in AParcel_writeParcelFileDescriptor
 diff --git a/packages/SettingsLib/DisplayUtils/src/com/android/settingslib/display/BrightnessUtils.java b/packages/SettingsLib/DisplayUtils/src/com/android/settingslib/display/BrightnessUtils.java
-index 3c06f8ae9972f8cd205cca14303e3e7de9de6a8c..6bc5f7cd1aab95629b137e1fb1e37c3760eb7a0a 100644
+index 3c06f8ae9972f8cd205cca14303e3e7de9de6a8c..6396f524a692f577c0c047640bc11485a2f6b073 100644
 --- a/packages/SettingsLib/DisplayUtils/src/com/android/settingslib/display/BrightnessUtils.java
 +++ b/packages/SettingsLib/DisplayUtils/src/com/android/settingslib/display/BrightnessUtils.java
-@@ -85,6 +85,9 @@ public class BrightnessUtils {
+@@ -25,6 +25,12 @@ public class BrightnessUtils {
+     public static final boolean sDisableGammaConversion =
+             SystemProperties.getBoolean("sys.brightness.disable_gamma_conversion", false);
+ 
++    // TrebleApp toggles: a linear slider for backlights the gamma curve does not suit
++    private static boolean useLinearSlider() {
++        return SystemProperties.getBoolean("persist.sys.phh.linear_brightness", false)
++                || SystemProperties.getBoolean("persist.sys.phh.low_gamma_brightness", false);
++    }
++
+     public static final int GAMMA_SPACE_MIN = 0;
+     public static final int GAMMA_SPACE_MAX = 65535;
+ 
+@@ -59,7 +65,7 @@ public class BrightnessUtils {
+     public static final int convertGammaToLinear(int val, int min, int max) {
+         final float normalizedVal = MathUtils.norm(GAMMA_SPACE_MIN, GAMMA_SPACE_MAX, val);
+ 
+-        if (sDisableGammaConversion) {
++        if (sDisableGammaConversion || useLinearSlider()) {
+             return Math.round(MathUtils.lerp(min, max, normalizedVal));
+         }
+ 
+@@ -85,6 +91,9 @@ public class BrightnessUtils {
       * @return The corresponding setting value.
       */
      public static final float convertGammaToLinearFloat(int val, float min, float max) {
-+        if (SystemProperties.getBoolean("persist.sys.phh.linear_brightness", false)) {
++        if (useLinearSlider()) {
 +            return MathUtils.lerp(min, max, MathUtils.norm(GAMMA_SPACE_MIN, GAMMA_SPACE_MAX, val));
 +        }
          final float normalizedVal = MathUtils.norm(GAMMA_SPACE_MIN, GAMMA_SPACE_MAX, val);
  
          if (sDisableGammaConversion) {
-@@ -136,6 +139,10 @@ public class BrightnessUtils {
-     /**
-      * Version of {@link #convertLinearToGamma} that takes float values.
-      * TODO: brightnessfloat merge with above method(?)
-+        if (SystemProperties.getBoolean("persist.sys.phh.linear_brightness", false)) {
+@@ -142,6 +151,10 @@ public class BrightnessUtils {
+      * @return The corresponding slider value
+      */
+     public static final int convertLinearToGammaFloat(float val, float min, float max) {
++        if (useLinearSlider()) {
 +            return Math.round(MathUtils.lerp(GAMMA_SPACE_MIN, GAMMA_SPACE_MAX,
 +                    MathUtils.constrain(MathUtils.norm(min, max, val), 0f, 1f)));
 +        }
-      * @param val The brightness setting value.
-      * @param min The minimum acceptable value for the setting.
-      * @param max The maximum acceptable value for the setting.
+         if (sDisableGammaConversion) {
+             final float normalizedVal = MathUtils.norm(min, max, val);
+             return Math.round(MathUtils.lerp(GAMMA_SPACE_MIN, GAMMA_SPACE_MAX, normalizedVal));
 diff --git a/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java b/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
 index 1496e468ca6d6e292433bd57178864bf70b5933b..9ccd162c9c2ba53e4643a120f3f5cf7c30f30010 100644
 --- a/packages/SettingsLib/Tile/src/com/android/settingslib/drawer/TileUtils.java
@@ -13949,6 +14009,45 @@ index 897ff9c8216764008d49f37ff12e540e22adaed5..00d1312f0869bb7dbe8ccac4b84c44f3
          }
      }
  
+diff --git a/services/core/java/com/android/server/am/ActivityManagerService.java b/services/core/java/com/android/server/am/ActivityManagerService.java
+index e63c7c7b97b53207414bfcb9726de2aedd530d53..5232d917da60994733250f9e52b50071de3c0495 100644
+--- a/services/core/java/com/android/server/am/ActivityManagerService.java
++++ b/services/core/java/com/android/server/am/ActivityManagerService.java
+@@ -6020,33 +6020,7 @@ public class ActivityManagerService extends IActivityManager.Stub
+     }
+ 
+     private void showConsoleNotificationIfActive() {
+-        if (!SystemProperties.get("init.svc.console").equals("running")) {
+-            return;
+-        }
+-        String title = mContext
+-                .getString(com.android.internal.R.string.console_running_notification_title);
+-        String message = mContext
+-                .getString(com.android.internal.R.string.console_running_notification_message);
+-        Notification notification =
+-                new Notification.Builder(mContext, SystemNotificationChannels.DEVELOPER)
+-                        .setSmallIcon(com.android.internal.R.drawable.stat_sys_adb)
+-                        .setWhen(0)
+-                        .setOngoing(true)
+-                        .setTicker(title)
+-                        .setDefaults(0)  // please be quiet
+-                        .setColor(mContext.getColor(
+-                                com.android.internal.R.color
+-                                        .system_notification_accent_color))
+-                        .setContentTitle(title)
+-                        .setContentText(message)
+-                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+-                        .build();
+-
+-        NotificationManager notificationManager =
+-                mContext.getSystemService(NotificationManager.class);
+-        notificationManager.notifyAsUser(
+-                null, SystemMessage.NOTE_SERIAL_CONSOLE_ENABLED, notification, UserHandle.ALL);
+-
++        // Disabled for TrebleDroid - GSIs don't need this notification
+     }
+ 
+     private void showMteOverrideNotificationIfActive() {
 diff --git a/services/core/java/com/android/server/am/ProcessList.java b/services/core/java/com/android/server/am/ProcessList.java
 index d8e2cfaae0671d20740f11da8698eace47e925d4..b3c1b3a27faa20b1b39dc3a8a2f3b66575e20239 100644
 --- a/services/core/java/com/android/server/am/ProcessList.java
@@ -18084,6 +18183,19 @@ index acfb8658cd9f41b9ace959c2680109ba6b3548e1..89b2708d620d257497d03d0cfe41a75f
      /**
       * Filter values in bundle to only basic types.
       */
+diff --git a/telephony/java/android/telephony/CarrierConfigManager.java b/telephony/java/android/telephony/CarrierConfigManager.java
+index 54df026681fcb56e508f6d84db350d1ab10c22b5..d9b5816ff4ec39eafcd90151dfe278263870c67c 100644
+--- a/telephony/java/android/telephony/CarrierConfigManager.java
++++ b/telephony/java/android/telephony/CarrierConfigManager.java
+@@ -11910,7 +11910,7 @@ public class CarrierConfigManager {
+         sDefaults.putBoolean(KEY_PREFER_2G_BOOL, false);
+         sDefaults.putBoolean(KEY_PREFER_3G_VISIBILITY_BOOL, true);
+         sDefaults.putBoolean(KEY_4G_ONLY_BOOL, false);
+-        sDefaults.putBoolean(KEY_SHOW_APN_SETTING_CDMA_BOOL, false);
++        sDefaults.putBoolean(KEY_SHOW_APN_SETTING_CDMA_BOOL, true);
+         sDefaults.putBoolean(KEY_SHOW_CDMA_CHOICES_BOOL, false);
+         sDefaults.putBoolean(KEY_SMS_REQUIRES_DESTINATION_NUMBER_CONVERSION_BOOL, false);
+         sDefaults.putBoolean(KEY_SUPPORT_EMERGENCY_SMS_OVER_IMS_BOOL, false);
 diff --git a/telephony/java/android/telephony/NetworkRegistrationInfo.java b/telephony/java/android/telephony/NetworkRegistrationInfo.java
 index 59045cf5d743d65d61db43fbdb96dcb1ea5a9c82..2c2d8698a3b363f6c6b716b84563d229fd25ce94 100644
 --- a/telephony/java/android/telephony/NetworkRegistrationInfo.java

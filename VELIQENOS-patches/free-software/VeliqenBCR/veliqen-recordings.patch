@@ -15,7 +15,7 @@ index cf67e65..aedc075 100644
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
          tools:ignore="ForegroundServicesPolicy" />
 diff --git a/app/src/main/java/com/chiller3/bcr/Preferences.kt b/app/src/main/java/com/chiller3/bcr/Preferences.kt
-index e23b944..7cc284c 100644
+index e23b944..2da7a0c 100644
 --- a/app/src/main/java/com/chiller3/bcr/Preferences.kt
 +++ b/app/src/main/java/com/chiller3/bcr/Preferences.kt
 @@ -246,7 +246,12 @@ class Preferences(initialContext: Context) {
@@ -41,12 +41,122 @@ index e23b944..7cc284c 100644
  
                  DocumentsContract.buildDocumentUri(DOCUMENTSUI_AUTHORITY, "primary:$relPath")
              }
-@@ -291,7 +296,7 @@ class Preferences(initialContext: Context) {
+diff --git a/app/src/main/java/com/chiller3/bcr/RecorderThread.kt b/app/src/main/java/com/chiller3/bcr/RecorderThread.kt
+index 394ba87..3795727 100644
+--- a/app/src/main/java/com/chiller3/bcr/RecorderThread.kt
++++ b/app/src/main/java/com/chiller3/bcr/RecorderThread.kt
+@@ -596,23 +596,7 @@ class RecorderThread(
  
-     /** Whether call recording is enabled. */
-     var isCallRecordingEnabled: Boolean
--        get() = prefs.getBoolean(PREF_CALL_RECORDING, false)
-+        get() = prefs.getBoolean(PREF_CALL_RECORDING, true)
-         set(enabled) = prefs.edit { putBoolean(PREF_CALL_RECORDING, enabled) }
+         try {
+             for (source in sources) {
+-                val audioRecord = AudioRecord(
+-                    source,
+-                    sampleRate.toInt(),
+-                    CHANNEL_CONFIG,
+-                    ENCODING,
+-                    // On some devices, MediaCodec occasionally has sudden spikes in processing time, so
+-                    // use a larger internal buffer to reduce the chance of overrun on the recording
+-                    // side.
+-                    minBufSize * 6,
+-                )
+-
+-                Log.d(tag, "Created AudioRecord instance:")
+-                Log.d(tag, "- Source: ${audioRecord.audioSource}")
+-                Log.d(tag, "- Initial buffer size in frames: ${audioRecord.bufferSizeInFrames}")
+-                Log.d(tag, "- Format: ${audioRecord.format}")
+-
+-                audioRecords.add(audioRecord)
++                audioRecords.add(createAudioRecord(source, minBufSize))
+             }
+         } catch (e: Exception) {
+             audioRecords.forEach(AudioRecord::release)
+@@ -652,6 +636,50 @@ class RecorderThread(
+         }
+     }
  
-     /** Raw JSON of the record rules for migration. */
++    @SuppressLint("MissingPermission")
++    private fun createAudioRecord(source: Int, minBufSize: Int): AudioRecord {
++        val audioRecord = AudioRecord(
++            source,
++            sampleRate.toInt(),
++            CHANNEL_CONFIG,
++            ENCODING,
++            // On some devices, MediaCodec occasionally has sudden spikes in processing time, so
++            // use a larger internal buffer to reduce the chance of overrun on the recording
++            // side.
++            minBufSize * 6,
++        )
++
++        Log.d(tag, "Created AudioRecord instance:")
++        Log.d(tag, "- Source: ${audioRecord.audioSource}")
++        Log.d(tag, "- Initial buffer size in frames: ${audioRecord.bufferSizeInFrames}")
++        Log.d(tag, "- Format: ${audioRecord.format}")
++
++        return audioRecord
++    }
++
++    /**
++     * Replace every [AudioRecord] with a new one. Android silences a capture whose app op check
++     * failed when it was opened (for example when the foreground service had not taken effect
++     * yet) and never lifts it for that capture, so a new one is opened instead.
++     */
++    private fun reopenAudioRecords(audioRecords: MutableList<AudioRecord>, minBufSize: Int) {
++        for (i in audioRecords.indices) {
++            val old = audioRecords[i]
++            val source = old.audioSource
++            old.stop()
++            old.release()
++
++            val new = try {
++                createAudioRecord(source, minBufSize)
++            } catch (e: Exception) {
++                audioRecords.removeAt(i)
++                throw e
++            }
++            audioRecords[i] = new
++            new.startRecording()
++        }
++    }
++
+     /**
+      * Main loop for encoding captured raw audio into an output file.
+      *
+@@ -671,10 +699,11 @@ class RecorderThread(
+      * @throws Exception if the audio recorder or encoder encounters an error
+      */
+     private fun encodeLoop(
+-        audioRecords: List<AudioRecord>,
++        audioRecords: MutableList<AudioRecord>,
+         encoder: Encoder,
+         bufSize: Int,
+     ): RecordingInfo {
++        var silenceReopens = 0
+         var numFramesTotal = 0L
+         var numFramesEncoded = 0L
+         var bufferOverruns = 0
+@@ -777,6 +806,16 @@ class RecorderThread(
+             buffersIn.forEach(ByteBuffer::compact)
+             bufferOut.clear()
+ 
++            if (wasPureSilence && !isCancelled && silenceReopens < SILENCE_REOPEN_MAX
++                    && numFramesTotal >= (silenceReopens + 1L) * SILENCE_REOPEN_SECONDS
++                        * sampleRate.toLong()) {
++                silenceReopens += 1
++                Log.w(tag, "Pure silence after ${numFramesTotal / sampleRate.toLong()}s; " +
++                        "reopening audio sources (attempt $silenceReopens)")
++                reopenAudioRecords(audioRecords, bufSize)
++                buffersIn.forEach(ByteBuffer::clear)
++            }
++
+             val minSamplesToFull = buffersIn.minOf { it.remaining() } / BYTES_PER_SAMPLE
+             val minTimeToFullNs = minSamplesToFull * 1_000_000_000L / sampleRate.toLong()
+ 
+@@ -838,6 +877,8 @@ class RecorderThread(
+         private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
+         private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
+         const val BYTES_PER_SAMPLE = 2
++        private const val SILENCE_REOPEN_SECONDS = 2L
++        private const val SILENCE_REOPEN_MAX = 3
+ 
+         const val MIME_LOGCAT = "text/plain"
+         const val MIME_METADATA = "application/json"
