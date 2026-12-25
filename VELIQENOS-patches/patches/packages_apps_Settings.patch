@@ -248144,6 +248144,17 @@ index 0000000000000000000000000000000000000000..f5a26e12378e94ea6765e120970b35e6
 +    <string name="vq_voice_changer_title">مغيّر الصوت</string>
 +    <string name="vq_voice_changer_summary">صوت مختلف في المكالمات واختيار الصوت</string>
 +</resources>
+diff --git a/res/values-ar/veliqen_hires_audio.xml b/res/values-ar/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1304f6c2375ed70f8dd3241bc929abf11a34f857
+--- /dev/null
++++ b/res/values-ar/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">صوت Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">وضع Hi-Fi لسماعات الرأس السلكية: صوت أنقى وأكثر تفصيلًا. يستهلك البطارية أكثر قليلًا.</string>
++</resources>
 diff --git a/res/values-b+sr+Latn/veliqen_microg.xml b/res/values-b+sr+Latn/veliqen_microg.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..74e60570f982d1c90558e2bcb094e0230b82371e
@@ -248198,6 +248209,17 @@ index 0000000000000000000000000000000000000000..2aeab5a64a51956bea9d04a28dcf53fa
 +    <string name="vq_calls_title">Anrufe</string>
 +    <string name="vq_voice_changer_title">Stimmverzerrer</string>
 +    <string name="vq_voice_changer_summary">Andere Stimme in Anrufen und Auswahl der Stimme</string>
++</resources>
+diff --git a/res/values-de/veliqen_hires_audio.xml b/res/values-de/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..84d08cb36a42fc15afce13dae5cf3f6b4f281df3
+--- /dev/null
++++ b/res/values-de/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Hi-Res-Audio</string>
++    <string name="veliqen_hires_audio_summary">Hi-Fi-Modus für kabelgebundene Kopfhörer: klarerer, detailreicherer Klang. Braucht etwas mehr Akku.</string>
 +</resources>
 diff --git a/res/values-en-rAU/strings.xml b/res/values-en-rAU/strings.xml
 index c181c5bc2b2e6f9b0c9ea41c169d7f64b1bf6c38..7fb5734dcfebb700af4521eb3bca6e50efc9e690 100644
@@ -248263,6 +248285,17 @@ index 0000000000000000000000000000000000000000..d78d4ce7af7f2c17eaa3575899a8d733
 +    <string name="vq_voice_changer_title">Cambiador de voz</string>
 +    <string name="vq_voice_changer_summary">Otra voz en las llamadas y elección de la voz</string>
 +</resources>
+diff --git a/res/values-es/veliqen_hires_audio.xml b/res/values-es/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ee2a39a83405152cdae4c9f30fe0938d5ae7a43
+--- /dev/null
++++ b/res/values-es/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Audio Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">Modo Hi-Fi para auriculares con cable: sonido más limpio y detallado. Consume un poco más de batería.</string>
++</resources>
 diff --git a/res/values-fa/veliqen_guarddo_strings.xml b/res/values-fa/veliqen_guarddo_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..85ac8bfcc40d6701ab7ba831d90265e9ac7d0bc7
@@ -248275,6 +248308,17 @@ index 0000000000000000000000000000000000000000..85ac8bfcc40d6701ab7ba831d90265e9
 +    <string name="vq_voice_changer_title">تغییردهنده صدا</string>
 +    <string name="vq_voice_changer_summary">صدای دیگر در تماس‌ها و انتخاب صدا</string>
 +</resources>
+diff --git a/res/values-fa/veliqen_hires_audio.xml b/res/values-fa/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..93c13bce997dc832a625fa4fd7040618013b74a6
+--- /dev/null
++++ b/res/values-fa/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">صدای Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">حالت Hi-Fi برای هدفون‌های سیم‌دار: صدای شفاف‌تر و پرجزئیات‌تر. کمی باتری بیشتری مصرف می‌کند.</string>
++</resources>
 diff --git a/res/values-fr/veliqen_guarddo_strings.xml b/res/values-fr/veliqen_guarddo_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..b7f45652dbcb115a54bae903d8bc68dd92908766
@@ -248286,6 +248330,17 @@ index 0000000000000000000000000000000000000000..b7f45652dbcb115a54bae903d8bc68dd
 +    <string name="vq_calls_title">Appels</string>
 +    <string name="vq_voice_changer_title">Modificateur de voix</string>
 +    <string name="vq_voice_changer_summary">Une autre voix pendant les appels et choix de la voix</string>
++</resources>
+diff --git a/res/values-fr/veliqen_hires_audio.xml b/res/values-fr/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d0a215c304ac7905f92334c71514825786f808b
+--- /dev/null
++++ b/res/values-fr/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Audio Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">Mode Hi-Fi pour les écouteurs filaires : son plus clair et plus détaillé. Consomme un peu plus de batterie.</string>
 +</resources>
 diff --git a/res/values-hr/strings.xml b/res/values-hr/strings.xml
 index 27152893848783fca9fce4a2cbe52aed3f92d35f..8d0d413d3e08ec703274cd3d2aa25145d1a4cf11 100644
@@ -248312,6 +248367,17 @@ index 0000000000000000000000000000000000000000..338c0ad4a580629f3141fbe5e910527c
 +    <string name="vq_voice_changer_title">Pengubah suara</string>
 +    <string name="vq_voice_changer_summary">Suara lain dalam panggilan dan pilihan suara</string>
 +</resources>
+diff --git a/res/values-in/veliqen_hires_audio.xml b/res/values-in/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a60e1ed47b02625e1490c8fcf8178ca1a491eef1
+--- /dev/null
++++ b/res/values-in/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Audio Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">Mode Hi-Fi untuk headphone berkabel: suara lebih jernih dan detail. Sedikit lebih boros baterai.</string>
++</resources>
 diff --git a/res/values-it/veliqen_guarddo_strings.xml b/res/values-it/veliqen_guarddo_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..a28e95184b5441c40d9085c7515d6bb1f1a34f79
@@ -248324,6 +248390,17 @@ index 0000000000000000000000000000000000000000..a28e95184b5441c40d9085c7515d6bb1
 +    <string name="vq_voice_changer_title">Modificatore vocale</string>
 +    <string name="vq_voice_changer_summary">Un\'altra voce nelle chiamate e scelta della voce</string>
 +</resources>
+diff --git a/res/values-it/veliqen_hires_audio.xml b/res/values-it/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0db3704b448e916ceab29bcc8b9e48b632377465
+--- /dev/null
++++ b/res/values-it/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Audio Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">Modalità Hi-Fi per cuffie con filo: suono più pulito e dettagliato. Consuma un po\' più di batteria.</string>
++</resources>
 diff --git a/res/values-ja/veliqen_guarddo_strings.xml b/res/values-ja/veliqen_guarddo_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..38cfca28a3939cfdb3631f80099d464b6f73ebd8
@@ -248335,6 +248412,17 @@ index 0000000000000000000000000000000000000000..38cfca28a3939cfdb3631f80099d464b
 +    <string name="vq_calls_title">通話</string>
 +    <string name="vq_voice_changer_title">ボイスチェンジャー</string>
 +    <string name="vq_voice_changer_summary">通話中の声を変えて、声を選ぶ</string>
++</resources>
+diff --git a/res/values-ja/veliqen_hires_audio.xml b/res/values-ja/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d69ba06be1e9371354bc8bb2418c465f6bd5e80f
+--- /dev/null
++++ b/res/values-ja/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">ハイレゾオーディオ</string>
++    <string name="veliqen_hires_audio_summary">有線ヘッドホン向けの Hi-Fi モード：よりクリアで細かな音になります。バッテリーの消費が少し増えます。</string>
 +</resources>
 diff --git a/res/values-ka/strings.xml b/res/values-ka/strings.xml
 index 4e2229c956875a10f379b9ea74f6f75911c959a1..41080af7ac6b5647d6abaacd45d63f957f387257 100644
@@ -248411,6 +248499,17 @@ index 0000000000000000000000000000000000000000..eaeb81f59b761fe4a37829c1dd72ef35
 +    <string name="vq_calls_title">Chamadas</string>
 +    <string name="vq_voice_changer_title">Modificador de voz</string>
 +    <string name="vq_voice_changer_summary">Outra voz nas chamadas e escolha da voz</string>
++</resources>
+diff --git a/res/values-pt/veliqen_hires_audio.xml b/res/values-pt/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..6944dbcc7b465b407a0bf340bb3ed53b0ab37bcc
+--- /dev/null
++++ b/res/values-pt/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Áudio Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">Modo Hi-Fi para fones com fio: som mais limpo e detalhado. Gasta um pouco mais de bateria.</string>
 +</resources>
 diff --git a/res/values-ro/strings.xml b/res/values-ro/strings.xml
 index 4a8fdf438f1766541eb77abc565c1ecad525e0a2..3e0a215879ad0f94c7a88adf1bc8eba7bc8246a8 100644
@@ -248691,6 +248790,17 @@ index 0000000000000000000000000000000000000000..36eeb409c477bf0c4e99dba1945088a9
 +        <item>Будильники</item>
 +        <item>Включить или выключить фонарик</item>
 +    </string-array>
++</resources>
+diff --git a/res/values-ru/veliqen_hires_audio.xml b/res/values-ru/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..27edae0eead12476425d071317d98391a870f5c4
+--- /dev/null
++++ b/res/values-ru/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Hi-Res звук</string>
++    <string name="veliqen_hires_audio_summary">Режим Hi-Fi для проводных наушников: чище и детальнее звук. Расход батареи чуть выше.</string>
 +</resources>
 diff --git a/res/values-ru/veliqen_hwui.xml b/res/values-ru/veliqen_hwui.xml
 new file mode 100644
@@ -249293,6 +249403,17 @@ index 0000000000000000000000000000000000000000..3c1ee2181c908311cd53d40a104d856b
 +    <string name="vq_voice_changer_title">Ses değiştirici</string>
 +    <string name="vq_voice_changer_summary">Aramalarda farklı ses ve ses seçimi</string>
 +</resources>
+diff --git a/res/values-tr/veliqen_hires_audio.xml b/res/values-tr/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d780277e25b0b2cce40ec3cc896780ff9a12e2da
+--- /dev/null
++++ b/res/values-tr/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Hi-Res ses</string>
++    <string name="veliqen_hires_audio_summary">Kablolu kulaklıklar için Hi-Fi modu: daha temiz ve ayrıntılı ses. Biraz daha fazla pil kullanır.</string>
++</resources>
 diff --git a/res/values-uk/veliqen_guarddo_strings.xml b/res/values-uk/veliqen_guarddo_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..0a703997e3e7ab353a914582d7a30d82d26f4721
@@ -249305,6 +249426,17 @@ index 0000000000000000000000000000000000000000..0a703997e3e7ab353a914582d7a30d82
 +    <string name="vq_voice_changer_title">Зміна голосу</string>
 +    <string name="vq_voice_changer_summary">Інший голос у дзвінках і вибір голосу</string>
 +</resources>
+diff --git a/res/values-uk/veliqen_hires_audio.xml b/res/values-uk/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..70724aa3df45c9f1e4172fd84ebd201e911cee90
+--- /dev/null
++++ b/res/values-uk/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Hi-Res звук</string>
++    <string name="veliqen_hires_audio_summary">Режим Hi-Fi для дротових навушників: чистіший і детальніший звук. Витрата батареї трохи вища.</string>
++</resources>
 diff --git a/res/values-vi/veliqen_guarddo_strings.xml b/res/values-vi/veliqen_guarddo_strings.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..0dcc0fcb077757574812f3e6be6fa8025e4fe357
@@ -249316,6 +249448,17 @@ index 0000000000000000000000000000000000000000..0dcc0fcb077757574812f3e6be6fa802
 +    <string name="vq_calls_title">Cuộc gọi</string>
 +    <string name="vq_voice_changer_title">Bộ đổi giọng</string>
 +    <string name="vq_voice_changer_summary">Giọng khác trong cuộc gọi và chọn giọng</string>
++</resources>
+diff --git a/res/values-vi/veliqen_hires_audio.xml b/res/values-vi/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ee85088bed357f1b2e6f2eec1dcc4f8d3ad1237
+--- /dev/null
++++ b/res/values-vi/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Âm thanh Hi-Res</string>
++    <string name="veliqen_hires_audio_summary">Chế độ Hi-Fi cho tai nghe có dây: âm thanh trong và chi tiết hơn. Tốn pin hơn một chút.</string>
 +</resources>
 diff --git a/res/values-zh-rTW/strings.xml b/res/values-zh-rTW/strings.xml
 index 39c4c1bed73d57037bb87869204ca7ee878f53f4..bf0bdb8dc9a584ebb21e05b40ba8b83e101cc331 100644
@@ -249341,6 +249484,17 @@ index 0000000000000000000000000000000000000000..e88ccc9fbe9de8ea92ca65c7fb0c57ac
 +    <string name="vq_calls_title">通话</string>
 +    <string name="vq_voice_changer_title">变声器</string>
 +    <string name="vq_voice_changer_summary">在通话中改变声音并选择声音</string>
++</resources>
+diff --git a/res/values-zh/veliqen_hires_audio.xml b/res/values-zh/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..c39f24200e26dae0a6454105c4f93d07a609ad2f
+--- /dev/null
++++ b/res/values-zh/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Hi-Res 音频</string>
++    <string name="veliqen_hires_audio_summary">有线耳机的 Hi-Fi 模式：声音更清晰、更细腻。耗电略有增加。</string>
 +</resources>
 diff --git a/res/values/ar_signin_entry.xml b/res/values/ar_signin_entry.xml
 new file mode 100644
@@ -249695,6 +249849,17 @@ index 0000000000000000000000000000000000000000..c8eda22bccad132179234e6db8ecf5ff
 +<resources>
 +    <item type="id" name="vq_settings_status_strip" />
 +    <item type="id" name="vq_settings_header_corners" />
++</resources>
+diff --git a/res/values/veliqen_hires_audio.xml b/res/values/veliqen_hires_audio.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5fa1ffcdabf6c542fecbd20ad2f0549bcfbcf39
+--- /dev/null
++++ b/res/values/veliqen_hires_audio.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="veliqen_hires_audio_title">Hi-Res audio</string>
++    <string name="veliqen_hires_audio_summary">Hi-Fi mode for wired headphones: clearer, more detailed sound. Uses a little more battery.</string>
 +</resources>
 diff --git a/res/values/veliqen_hwui.xml b/res/values/veliqen_hwui.xml
 new file mode 100644
@@ -250662,13 +250827,21 @@ index 49a56255981f5e816d435c6c069df5168a312577..38a06aa33117cae5f6f13d22f0264f8d
  
      <PreferenceCategory
 diff --git a/res/xml/sound_settings.xml b/res/xml/sound_settings.xml
-index 2ddbd52e2593d19ce54632047809a9831be6a220..04e4c9b40e43dab50f1fa6fd48b0e9fb24cfcddb 100644
+index 2ddbd52e2593d19ce54632047809a9831be6a220..8dfec6ce655747766dc8d455bb9fb32452c2b608 100644
 --- a/res/xml/sound_settings.xml
 +++ b/res/xml/sound_settings.xml
-@@ -172,6 +172,14 @@
+@@ -172,6 +172,22 @@
              android:order="-107"
              settings:controller="com.android.settings.notification.SpatialAudioParentPreferenceController"/>
  
++        <SwitchPreferenceCompat
++            android:key="veliqen_hires_audio"
++            android:title="@string/veliqen_hires_audio_title"
++            android:summary="@string/veliqen_hires_audio_summary"
++            android:order="-102"
++            android:persistent="false"
++            settings:controller="com.android.settings.sound.VeliqenHiResAudioController"/>
++
 +        <SwitchPreferenceCompat
 +            android:key="veliqen_bluetooth_media_compat"
 +            android:title="@string/veliqen_bt_media_compat_title"
@@ -250680,7 +250853,7 @@ index 2ddbd52e2593d19ce54632047809a9831be6a220..04e4c9b40e43dab50f1fa6fd48b0e9fb
          <Preference
              android:key="media_controls"
              android:title="@string/media_controls_title"
-@@ -270,4 +278,10 @@
+@@ -270,4 +286,10 @@
              android:order="100"
              settings:controller="com.android.settings.notification.WorkSoundsPreferenceController"/>
      </PreferenceCategory>
@@ -252130,7 +252303,7 @@ index 5562158557e9ab4ac94536d6759e2dda7f77f785..689e785d6174c534cde91486fa930753
      public static class PaymentSettingsActivity extends SettingsActivity { /* empty */ }
      public static class PrintSettingsActivity extends SettingsActivity { /* empty */ }
 diff --git a/src/com/android/settings/SettingsActivity.java b/src/com/android/settings/SettingsActivity.java
-index a369a9b67e1017184c49fe11b63780e6855dacb3..c564a5bb5e21def0d3d5ad4353b4137172608b81 100644
+index a369a9b67e1017184c49fe11b63780e6855dacb3..1428fd3e37be881f77323b9cd1da69560b259c66 100644
 --- a/src/com/android/settings/SettingsActivity.java
 +++ b/src/com/android/settings/SettingsActivity.java
 @@ -85,6 +85,15 @@ public class SettingsActivity extends SettingsBaseActivity
@@ -252170,13 +252343,16 @@ index a369a9b67e1017184c49fe11b63780e6855dacb3..c564a5bb5e21def0d3d5ad4353b41371
                  && tryStartMultiPaneDeepLink(this, intent, mHighlightMenuKey)) {
              finish();
              super.onCreate(savedState);
-@@ -296,12 +317,19 @@ public class SettingsActivity extends SettingsBaseActivity
+@@ -296,12 +317,22 @@ public class SettingsActivity extends SettingsBaseActivity
  
          // Getting Intent properties can only be done after the super.onCreate(...)
          final String initialFragmentName = getInitialFragmentName(intent);
 +        if ("com.android.settings.display.darkmode.DarkModeSettingsFragment".equals(initialFragmentName)) {
 +            ComponentName target = com.android.settings.display.VeliqenPersonalization.resolve(this);
-+            if (target != null) startActivity(new Intent().setComponent(target));
++            if (target != null) {
++                startActivity(new Intent(com.android.settings.display.VeliqenPersonalization.ACTION)
++                        .setComponent(target));
++            }
 +            finish();
 +            return;
 +        }
@@ -252191,7 +252367,7 @@ index a369a9b67e1017184c49fe11b63780e6855dacb3..c564a5bb5e21def0d3d5ad4353b41371
              int themeId = SettingsThemeHelper.isExpressiveTheme(this)
                      ? R.style.Theme_SubSettings_Expressive : R.style.Theme_SubSettings;
              setTheme(themeId);
-@@ -499,15 +527,24 @@ public class SettingsActivity extends SettingsBaseActivity
+@@ -499,15 +530,24 @@ public class SettingsActivity extends SettingsBaseActivity
      protected void onApplyThemeResource(Theme theme, int resid, boolean first) {
          theme.applyStyle(R.style.SetupWizardPartnerResource, true);
          super.onApplyThemeResource(theme, resid, first);
@@ -253999,7 +254175,7 @@ index 4fb2fe09eab3250a96aa7a0cf237816fb4c69c16..555f2d8a2aa228dc0e38e90d2cfa40c5
  
          PackageManager packageManager = mContext.getPackageManager();
 diff --git a/src/com/android/settings/display/TopLevelWallpaperPreferenceController.java b/src/com/android/settings/display/TopLevelWallpaperPreferenceController.java
-index 6f4f37888f17916f085d6ac52a49fc8b37a3dc3a..05726d01894c19666a349c557de08c920ef5a19b 100644
+index 6f4f37888f17916f085d6ac52a49fc8b37a3dc3a..15f3c6f984534a6f40f5f192d3defdeeb4d0b917 100644
 --- a/src/com/android/settings/display/TopLevelWallpaperPreferenceController.java
 +++ b/src/com/android/settings/display/TopLevelWallpaperPreferenceController.java
 @@ -60,7 +60,11 @@ public class TopLevelWallpaperPreferenceController extends BasePreferenceControl
@@ -254039,13 +254215,14 @@ index 6f4f37888f17916f085d6ac52a49fc8b37a3dc3a..05726d01894c19666a349c557de08c92
          if ((TextUtils.isEmpty(mWallpaperClass) && TextUtils.isEmpty(mStylesAndWallpaperClass))
                  || TextUtils.isEmpty(mWallpaperPackage)) {
              Log.e(TAG, "No Wallpaper picker specified!");
-@@ -100,6 +110,11 @@ public class TopLevelWallpaperPreferenceController extends BasePreferenceControl
+@@ -100,6 +110,12 @@ public class TopLevelWallpaperPreferenceController extends BasePreferenceControl
      @Override
      public boolean handlePreferenceTreeClick(Preference preference) {
          if (getPreferenceKey().equals(preference.getKey())) {
 +            ComponentName personalization = VeliqenPersonalization.resolve(mContext);
 +            if (personalization != null) {
-+                preference.getContext().startActivity(new Intent().setComponent(personalization));
++                preference.getContext().startActivity(
++                        new Intent(VeliqenPersonalization.ACTION).setComponent(personalization));
 +                return true;
 +            }
              final Intent intent = new Intent().setComponent(
@@ -254916,7 +255093,7 @@ index 0000000000000000000000000000000000000000..9a38e1c727f7f41ec896212cad6f5f5b
 +}
 diff --git a/src/com/android/settings/display/VeliqenPersonalization.java b/src/com/android/settings/display/VeliqenPersonalization.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..3435730fda7ec883bb65b106b6b4bb86ae3d90b1
+index 0000000000000000000000000000000000000000..f2ada841f68d0882262e7c896ba1311526b1d689
 --- /dev/null
 +++ b/src/com/android/settings/display/VeliqenPersonalization.java
 @@ -0,0 +1,41 @@
@@ -254930,7 +255107,7 @@ index 0000000000000000000000000000000000000000..3435730fda7ec883bb65b106b6b4bb86
 +
 +/** Resolves the same system activity advertised by the VELIQEN launcher. */
 +public final class VeliqenPersonalization {
-+    private static final String ACTION = "com.android.launcher3.action.VELIQEN_PERSONALIZATION";
++    public static final String ACTION = "com.android.launcher3.action.VELIQEN_PERSONALIZATION";
 +
 +    private VeliqenPersonalization() {}
 +
@@ -255564,7 +255741,7 @@ index 0000000000000000000000000000000000000000..f089fd3a8cf66651a1f6c3fc2acb2012
 +    @Override public int update(Uri uri, ContentValues values, String where, String[] args) { throw new UnsupportedOperationException(); }
 +}
 diff --git a/src/com/android/settings/display/WallpaperPreferenceController.java b/src/com/android/settings/display/WallpaperPreferenceController.java
-index cbdae5ceb03bf5d32f0f8dc99460c059ef4bb365..7e72431205b461600ffe81e5adc8d86086c56dc9 100644
+index cbdae5ceb03bf5d32f0f8dc99460c059ef4bb365..c7636b92a5484f31d1b2aac92bf3022a71223d56 100644
 --- a/src/com/android/settings/display/WallpaperPreferenceController.java
 +++ b/src/com/android/settings/display/WallpaperPreferenceController.java
 @@ -66,11 +66,16 @@ public class WallpaperPreferenceController extends BasePreferenceController {
@@ -255592,13 +255769,14 @@ index cbdae5ceb03bf5d32f0f8dc99460c059ef4bb365..7e72431205b461600ffe81e5adc8d860
          if ((TextUtils.isEmpty(mWallpaperClass) && TextUtils.isEmpty(mStylesAndWallpaperClass))
                  || TextUtils.isEmpty(mWallpaperPackage)) {
              Log.e(TAG, "No Wallpaper picker specified!");
-@@ -109,6 +115,11 @@ public class WallpaperPreferenceController extends BasePreferenceController {
+@@ -109,6 +115,12 @@ public class WallpaperPreferenceController extends BasePreferenceController {
      @Override
      public boolean handlePreferenceTreeClick(Preference preference) {
          if (getPreferenceKey().equals(preference.getKey())) {
 +            ComponentName personalization = VeliqenPersonalization.resolve(mContext);
 +            if (personalization != null) {
-+                preference.getContext().startActivity(new Intent().setComponent(personalization));
++                preference.getContext().startActivity(
++                        new Intent(VeliqenPersonalization.ACTION).setComponent(personalization));
 +                return true;
 +            }
              final Intent intent = new Intent().setComponent(
@@ -256292,6 +256470,70 @@ index 0000000000000000000000000000000000000000..0d90da10670f0cce839e6a370f7fdca5
 +        Toast.makeText(mContext, saved ? R.string.veliqen_bt_restart :
 +                R.string.veliqen_bt_save_failed, Toast.LENGTH_LONG).show();
 +        return saved;
++    }
++
++    @Override
++    public int getSliceHighlightMenuRes() {
++        return R.string.menu_key_sound;
++    }
++
++    @Override
++    public boolean isSliceable() {
++        return false;
++    }
++}
+diff --git a/src/com/android/settings/sound/VeliqenHiResAudioController.java b/src/com/android/settings/sound/VeliqenHiResAudioController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1892fb0a41c9e9f80ff120f0d0ad6a42bce4d012
+--- /dev/null
++++ b/src/com/android/settings/sound/VeliqenHiResAudioController.java
+@@ -0,0 +1,58 @@
++package com.android.settings.sound;
++
++import android.content.Context;
++import android.media.AudioManager;
++import android.os.SystemProperties;
++
++import com.android.settings.R;
++import com.android.settings.core.TogglePreferenceController;
++
++/** MediaTek's own Hi-Fi mode for wired headphones. The vendor audio HAL keeps the state. */
++public final class VeliqenHiResAudioController extends TogglePreferenceController {
++    private static final String SUPPORTED = "ro.vendor.mtk_hifiaudio_support";
++    private static final String KEY = "hifi_state";
++
++    public VeliqenHiResAudioController(Context context, String key) {
++        super(context, key);
++    }
++
++    private String state() {
++        AudioManager audio = mContext.getSystemService(AudioManager.class);
++        String value = audio == null ? null : audio.getParameters(KEY);
++        return value == null ? "" : value.trim();
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        if (!"1".equals(SystemProperties.get(SUPPORTED))) {
++            return UNSUPPORTED_ON_DEVICE;
++        }
++        // Only a HAL that answers for the key has the mode
++        return state().startsWith(KEY + "=") ? AVAILABLE : UNSUPPORTED_ON_DEVICE;
++    }
++
++    @Override
++    public boolean isChecked() {
++        return (KEY + "=1").equals(state());
++    }
++
++    @Override
++    public boolean setChecked(boolean checked) {
++        AudioManager audio = mContext.getSystemService(AudioManager.class);
++        if (audio == null) {
++            return false;
++        }
++        audio.setParameters(KEY + "=" + (checked ? 1 : 0));
++        return isChecked() == checked;
 +    }
 +
 +    @Override
@@ -260928,8 +261170,46 @@ index 0000000000000000000000000000000000000000..4a05ab6173ec6c6f34722ba079b3c036
 +    @Override public int delete(Uri uri, String selection, String[] args) { return 0; }
 +    @Override public int update(Uri uri, ContentValues values, String selection, String[] args) { return 0; }
 +}
+diff --git a/src/com/android/settings/wallpaper/StyleSuggestionActivityBase.java b/src/com/android/settings/wallpaper/StyleSuggestionActivityBase.java
+index 965d55658465152973181a5c15b5a2ffe777d6df..cacc5a577e2c104f57e7d449ca79b50047ca0306 100644
+--- a/src/com/android/settings/wallpaper/StyleSuggestionActivityBase.java
++++ b/src/com/android/settings/wallpaper/StyleSuggestionActivityBase.java
+@@ -17,6 +17,7 @@
+ package com.android.settings.wallpaper;
+ 
+ import android.app.settings.SettingsEnums;
++import android.content.ComponentName;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.pm.PackageManager;
+@@ -27,6 +28,7 @@ import androidx.fragment.app.FragmentActivity;
+ 
+ import com.android.settings.R;
+ import com.android.settings.core.SubSettingLauncher;
++import com.android.settings.display.VeliqenPersonalization;
+ import com.android.settings.display.WallpaperPreferenceController;
+ 
+ import com.google.android.setupcompat.util.WizardManagerHelper;
+@@ -37,10 +39,15 @@ public abstract class StyleSuggestionActivityBase extends FragmentActivity {
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+         final PackageManager pm = getPackageManager();
++        final ComponentName target = new WallpaperPreferenceController(this, "unused key")
++                .getComponentName();
+         final Intent intent = new Intent()
+-                .setComponent(new WallpaperPreferenceController(this, "unused key")
+-                        .getComponentName())
++                .setComponent(target)
+                 .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT);
++        // VELIQEN: the launcher shows its personalization page only for this action
++        if (target.equals(VeliqenPersonalization.resolve(this))) {
++            intent.setAction(VeliqenPersonalization.ACTION);
++        }
+ 
+         // passing the necessary extra to next page
+         WizardManagerHelper.copyWizardManagerExtras(getIntent(), intent);
 diff --git a/src/com/android/settings/wallpaper/WallpaperTypeSettings.java b/src/com/android/settings/wallpaper/WallpaperTypeSettings.java
-index 2d4a16f2bd9eaa1894e0ed3b1655952be9d78fd6..21e20a7b579ede752e8356bc95083719df1f0a20 100644
+index 2d4a16f2bd9eaa1894e0ed3b1655952be9d78fd6..4469b81d81710ededcc8007b34ad7a6f926a2f24 100644
 --- a/src/com/android/settings/wallpaper/WallpaperTypeSettings.java
 +++ b/src/com/android/settings/wallpaper/WallpaperTypeSettings.java
 @@ -17,14 +17,30 @@
@@ -260954,7 +261234,7 @@ index 2d4a16f2bd9eaa1894e0ed3b1655952be9d78fd6..21e20a7b579ede752e8356bc95083719
 +        ComponentName personalization = VeliqenPersonalization.resolve(requireContext());
 +        if (personalization != null) {
 +            if (savedInstanceState == null) {
-+                startActivity(new Intent().setComponent(personalization));
++                startActivity(new Intent(VeliqenPersonalization.ACTION).setComponent(personalization));
 +            }
 +            finish();
 +        }

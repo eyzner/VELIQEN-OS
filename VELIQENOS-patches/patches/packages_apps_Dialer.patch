@@ -475,6 +475,135 @@ index 0000000000000000000000000000000000000000..5a162c1ed8ca5bfa6fc341753f4b036e
 +    android:shape="rectangle">
 +    <solid android:color="#263640"/>
 +</shape>
+diff --git a/java/com/android/dialer/app/calllog/CallLogAdapter.java b/java/com/android/dialer/app/calllog/CallLogAdapter.java
+index c7dd5e0ddfd0f5aceabe6aaa3d006a578dc60e8a..941ebe2926791a19f52cab34dd384ff4697c4fad 100644
+--- a/java/com/android/dialer/app/calllog/CallLogAdapter.java
++++ b/java/com/android/dialer/app/calllog/CallLogAdapter.java
+@@ -63,6 +63,7 @@ import com.android.dialer.app.voicemail.VoicemailPlaybackPresenter.OnVoicemailDe
+ import com.android.dialer.blocking.FilteredNumberAsyncQueryHandler;
+ import com.android.dialer.calldetails.CallDetailsEntries;
+ import com.android.dialer.calldetails.CallDetailsEntries.CallDetailsEntry;
++import com.android.dialer.callerid.CallerId;
+ import com.android.dialer.calllogutils.CallbackActionHelper.CallbackAction;
+ import com.android.dialer.calllogutils.PhoneCallDetails;
+ import com.android.dialer.common.Assert;
+@@ -936,6 +937,21 @@ public class CallLogAdapter extends GroupingListAdapter
+     if (!TextUtils.isEmpty(info.geoDescription)) {
+       details.geocode = info.geoDescription;
+     }
++    // VELIQEN: offline caller ID: operator and place, scam and spam marks.
++    if (PhoneNumberHelper.canPlaceCallsTo(details.number, details.numberPresentation)
++        && !isVoicemailNumber) {
++      CallerId.Result callerId =
++          CallerId.lookup(activity, details.number.toString(), details.countryIso);
++      if (callerId != null) {
++        if (callerId.warning != null) {
++          details.isSpam = true;
++          details.spamLabel = callerId.warning;
++        }
++        if (callerId.details != null) {
++          details.geocode = callerId.details;
++        }
++      }
++    }
+ 
+     views.info = info;
+     views.numberType = getNumberType(activity.getResources(), details);
+diff --git a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+index 6ed0a9fe67a4cadd24e9dd28fe3f1ad925df73bf..b449d4816846900d3550d1e489c09749ae2eb141 100644
+--- a/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
++++ b/java/com/android/dialer/app/calllog/CallLogListItemViewHolder.java
+@@ -65,6 +65,7 @@ import com.android.dialer.app.voicemail.VoicemailPlaybackLayout;
+ import com.android.dialer.app.voicemail.VoicemailPlaybackPresenter;
+ import com.android.dialer.calldetails.CallDetailsEntries;
+ import com.android.dialer.calldetails.OldCallDetailsActivity;
++import com.android.dialer.callerid.MarkNumberDialog;
+ import com.android.dialer.calllogutils.CallbackActionHelper.CallbackAction;
+ import com.android.dialer.clipboard.ClipboardUtils;
+ import com.android.dialer.common.LogUtil;
+@@ -139,6 +140,7 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+   public View blockReportView;
+   public View blockView;
+   public View unblockView;
++  public View markNumberView;
+   public View reportNotSpamView;
+   public View detailsButtonView;
+   public View callWithNoteButtonView;
+@@ -381,6 +383,9 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+       unblockView = actionsView.findViewById(R.id.unblock_action);
+       unblockView.setOnClickListener(this);
+ 
++      markNumberView = actionsView.findViewById(R.id.vq_mark_number_action);
++      markNumberView.setOnClickListener(this);
++
+       reportNotSpamView = actionsView.findViewById(R.id.report_not_spam_action);
+       reportNotSpamView.setOnClickListener(this);
+ 
+@@ -486,6 +491,7 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+       blockReportView.setVisibility(View.GONE);
+       blockView.setVisibility(View.GONE);
+       unblockView.setVisibility(View.GONE);
++      markNumberView.setVisibility(View.GONE);
+       reportNotSpamView.setVisibility(View.GONE);
+       voicemailPlaybackView.setVisibility(View.GONE);
+ 
+@@ -511,6 +517,7 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+       blockReportView.setVisibility(View.GONE);
+       blockView.setVisibility(View.GONE);
+       unblockView.setVisibility(View.GONE);
++      markNumberView.setVisibility(View.GONE);
+       reportNotSpamView.setVisibility(View.GONE);
+ 
+       voicemailPlaybackView.setVisibility(View.VISIBLE);
+@@ -848,6 +855,20 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+       return;
+     }
+ 
++    if (view.getId() == R.id.vq_mark_number_action) {
++      MarkNumberDialog.show(
++          context,
++          number,
++          countryIso,
++          () -> {
++            RecyclerView.Adapter<?> adapter = getBindingAdapter();
++            if (adapter != null) {
++              adapter.notifyDataSetChanged();
++            }
++          });
++      return;
++    }
++
+     if (view.getId() == R.id.block_action) {
+       blockReportListener.onBlock(
+               displayNumber, number, countryIso, callType, info.sourceType);
+@@ -944,6 +965,12 @@ public final class CallLogListItemViewHolder extends RecyclerView.ViewHolder
+     blockView.setVisibility(View.GONE);
+     unblockView.setVisibility(View.GONE);
+     reportNotSpamView.setVisibility(View.GONE);
++    markNumberView.setVisibility(
++        canPlaceCallToNumber
++                && !isVoicemailNumber
++                && !PhoneNumberHelper.isEmergencyNumber(context, number, countryIso)
++            ? View.VISIBLE
++            : View.GONE);
+ 
+     if (!canPlaceCallToNumber
+         || isVoicemailNumber
+diff --git a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+index de22ef7354cff07bb27323c10fcd4c5f6c6e2489..0c0fc8a49801087e21f7bf67c149e3061da7319f 100644
+--- a/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
++++ b/java/com/android/dialer/app/calllog/PhoneCallDetailsHelper.java
+@@ -234,7 +234,9 @@ public class PhoneCallDetailsHelper {
+    */
+   public CharSequence getCallTypeOrLocation(PhoneCallDetails details) {
+     if (details.isSpam) {
+-      return resources.getString(R.string.spam_number_call_log_label);
++      return TextUtils.isEmpty(details.spamLabel)
++          ? resources.getString(R.string.spam_number_call_log_label)
++          : details.spamLabel;
+     } else if (details.isBlocked) {
+       return resources.getString(R.string.blocked_number_call_log_label);
+     }
 diff --git a/java/com/android/dialer/app/res/layout/call_log_list_item.xml b/java/com/android/dialer/app/res/layout/call_log_list_item.xml
 index 40db1ce358e0ca6019139dc8ff22576340581416..46911b0685a4573e26fab1cbf757a6442695cc86 100644
 --- a/java/com/android/dialer/app/res/layout/call_log_list_item.xml
@@ -492,6 +621,31 @@ index 40db1ce358e0ca6019139dc8ff22576340581416..46911b0685a4573e26fab1cbf757a644
  
        </LinearLayout>
  
+diff --git a/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml b/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml
+index 7416b648b82e71d2fa367a28ecedcdad06d2d27d..d2960ce778e1fc0cbd77da7258dcd8aff1c6dcff 100644
+--- a/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml
++++ b/java/com/android/dialer/app/res/layout/call_log_list_item_actions.xml
+@@ -186,6 +186,20 @@
+       android:text="@string/call_log_action_unblock_number"/>
+   </LinearLayout>
+ 
++  <LinearLayout
++    android:id="@+id/vq_mark_number_action"
++    style="@style/CallLogActionStyle"
++    android:visibility="gone">
++
++    <ImageView
++      style="@style/CallLogActionIconStyle"
++      android:src="@drawable/quantum_ic_report_vd_theme_24"/>
++
++    <TextView
++      style="@style/CallLogActionTextStyle"
++      android:text="@string/vq_callerid_mark_number"/>
++  </LinearLayout>
++
+   <LinearLayout
+     android:id="@+id/details_action"
+     style="@style/CallLogActionStyle">
 diff --git a/java/com/android/dialer/app/res/raw/vq_dialpad_0.wav b/java/com/android/dialer/app/res/raw/vq_dialpad_0.wav
 new file mode 100644
 index 0000000000000000000000000000000000000000..4c4ffe36216b94c171450bfd94f24c76df3fb548
@@ -4073,6 +4227,158 @@ nlCzY%Wy^VTsqBy`830J-t#7lkOEX{ubbuNl01QBsI1u<hNj>XA
 literal 0
 HcmV?d00001
 
+diff --git a/java/com/android/dialer/app/res/values-ar/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-ar/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a2f059afe36340db55e120cbc4b33c9a0606a6d
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-ar/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">محتالون</string>
++    <string name="vq_callerid_spam">مزعج</string>
++    <string name="vq_callerid_ads">تسويق هاتفي</string>
++    <string name="vq_callerid_collectors">تحصيل ديون</string>
++    <string name="vq_callerid_survey">استطلاع</string>
++    <string name="vq_callerid_safe">ليس مزعجًا</string>
++    <string name="vq_callerid_spoofed">ربما رقم مزيّف</string>
++    <string name="vq_callerid_mark_number">وضع علامة على الرقم</string>
++    <string name="vq_callerid_clear_mark">إزالة العلامة</string>
++    <string name="vq_callerid_incoming_call">مكالمة واردة: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-de/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-de/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..325249bed2c1f2e49dc79d8df0cfb17f49901e06
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-de/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Betrüger</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Werbung</string>
++    <string name="vq_callerid_collectors">Inkasso</string>
++    <string name="vq_callerid_survey">Umfrage</string>
++    <string name="vq_callerid_safe">Kein Spam</string>
++    <string name="vq_callerid_spoofed">Nummer vielleicht gefälscht</string>
++    <string name="vq_callerid_mark_number">Nummer markieren</string>
++    <string name="vq_callerid_clear_mark">Markierung entfernen</string>
++    <string name="vq_callerid_incoming_call">Eingehender Anruf: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-es/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-es/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0728672d0ac0d73bbc0fb88d8aa8bb4dacefc8ac
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-es/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Estafadores</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Publicidad</string>
++    <string name="vq_callerid_collectors">Cobradores</string>
++    <string name="vq_callerid_survey">Encuesta</string>
++    <string name="vq_callerid_safe">No es spam</string>
++    <string name="vq_callerid_spoofed">Número posiblemente falso</string>
++    <string name="vq_callerid_mark_number">Marcar número</string>
++    <string name="vq_callerid_clear_mark">Quitar marca</string>
++    <string name="vq_callerid_incoming_call">Llamada entrante: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-fa/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-fa/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..69b3ab01a3c6d1785136abec74a5cac6dd01f48e
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-fa/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">کلاهبردار</string>
++    <string name="vq_callerid_spam">اسپم</string>
++    <string name="vq_callerid_ads">بازاریابی تلفنی</string>
++    <string name="vq_callerid_collectors">وصول مطالبات</string>
++    <string name="vq_callerid_survey">نظرسنجی</string>
++    <string name="vq_callerid_safe">اسپم نیست</string>
++    <string name="vq_callerid_spoofed">شاید شماره جعلی باشد</string>
++    <string name="vq_callerid_mark_number">علامت‌گذاری شماره</string>
++    <string name="vq_callerid_clear_mark">حذف علامت</string>
++    <string name="vq_callerid_incoming_call">تماس ورودی: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-fr/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-fr/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..00680d69d34bf38b562943f25fab9442bb052576
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-fr/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Arnaqueurs</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Démarchage</string>
++    <string name="vq_callerid_collectors">Recouvrement</string>
++    <string name="vq_callerid_survey">Sondage</string>
++    <string name="vq_callerid_safe">Pas du spam</string>
++    <string name="vq_callerid_spoofed">Numéro peut-être usurpé</string>
++    <string name="vq_callerid_mark_number">Marquer le numéro</string>
++    <string name="vq_callerid_clear_mark">Retirer la marque</string>
++    <string name="vq_callerid_incoming_call">Appel entrant : %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-in/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-in/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..020da14bfa210dd7b2f4b7a498a5884590c8b842
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-in/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Penipu</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Telemarketing</string>
++    <string name="vq_callerid_collectors">Penagih utang</string>
++    <string name="vq_callerid_survey">Survei</string>
++    <string name="vq_callerid_safe">Bukan spam</string>
++    <string name="vq_callerid_spoofed">Mungkin nomor palsu</string>
++    <string name="vq_callerid_mark_number">Tandai nomor</string>
++    <string name="vq_callerid_clear_mark">Hapus tanda</string>
++    <string name="vq_callerid_incoming_call">Panggilan masuk: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-it/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-it/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..92306777ced5bc80d50cf88160f36470726ccff2
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-it/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Truffatori</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Telemarketing</string>
++    <string name="vq_callerid_collectors">Recupero crediti</string>
++    <string name="vq_callerid_survey">Sondaggio</string>
++    <string name="vq_callerid_safe">Non è spam</string>
++    <string name="vq_callerid_spoofed">Numero forse falsificato</string>
++    <string name="vq_callerid_mark_number">Segna numero</string>
++    <string name="vq_callerid_clear_mark">Rimuovi segno</string>
++    <string name="vq_callerid_incoming_call">Chiamata in arrivo: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-ja/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-ja/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..156db9583f7d2e9ca39e9cf7cb1898e9df4c0adf
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-ja/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">詐欺</string>
++    <string name="vq_callerid_spam">迷惑電話</string>
++    <string name="vq_callerid_ads">営業電話</string>
++    <string name="vq_callerid_collectors">債権回収</string>
++    <string name="vq_callerid_survey">アンケート</string>
++    <string name="vq_callerid_safe">迷惑電話ではない</string>
++    <string name="vq_callerid_spoofed">なりすましの可能性</string>
++    <string name="vq_callerid_mark_number">番号をマーク</string>
++    <string name="vq_callerid_clear_mark">マークを解除</string>
++    <string name="vq_callerid_incoming_call">着信: %1$s</string>
++</resources>
 diff --git a/java/com/android/dialer/app/res/values-night/colors.xml b/java/com/android/dialer/app/res/values-night/colors.xml
 index 01b176cea90633963ee31ce1253b7b3cc5093561..194977986f2dd43a1e654ad0672727e24ed14bba 100644
 --- a/java/com/android/dialer/app/res/values-night/colors.xml
@@ -4086,6 +4392,44 @@ index 01b176cea90633963ee31ce1253b7b3cc5093561..194977986f2dd43a1e654ad0672727e2
 +  <color name="dialer_pill_color">@color/vq_com_selection</color>
 +  <color name="dialer_fab_icon_color">@android:color/white</color>
  </resources>
+diff --git a/java/com/android/dialer/app/res/values-pt/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-pt/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b761a7efbf2d2cc7b91437d4aef9dbb1a5005ad1
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-pt/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Golpistas</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Telemarketing</string>
++    <string name="vq_callerid_collectors">Cobrança</string>
++    <string name="vq_callerid_survey">Pesquisa</string>
++    <string name="vq_callerid_safe">Não é spam</string>
++    <string name="vq_callerid_spoofed">Número possivelmente falso</string>
++    <string name="vq_callerid_mark_number">Marcar número</string>
++    <string name="vq_callerid_clear_mark">Remover marca</string>
++    <string name="vq_callerid_incoming_call">Chamada recebida: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-ru/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-ru/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2a347dbfd0a338e6477409e29b86002da4fbb8ea
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-ru/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Мошенники</string>
++    <string name="vq_callerid_spam">Спам</string>
++    <string name="vq_callerid_ads">Реклама</string>
++    <string name="vq_callerid_collectors">Коллекторы</string>
++    <string name="vq_callerid_survey">Опрос</string>
++    <string name="vq_callerid_safe">Не спам</string>
++    <string name="vq_callerid_spoofed">Возможна подмена номера</string>
++    <string name="vq_callerid_mark_number">Пометить номер</string>
++    <string name="vq_callerid_clear_mark">Снять пометку</string>
++    <string name="vq_callerid_incoming_call">Входящий вызов: %1$s</string>
++</resources>
 diff --git a/java/com/android/dialer/app/res/values-ru/veliqen_dialpad_notes.xml b/java/com/android/dialer/app/res/values-ru/veliqen_dialpad_notes.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..f779b588b51897d5bd87f952c3cdd2c86a26c620
@@ -4096,6 +4440,63 @@ index 0000000000000000000000000000000000000000..f779b588b51897d5bd87f952c3cdd2c8
 +<resources>
 +    <string name="vq_dialpad_musical_notes_title">Музыкальный набор</string>
 +    <string name="vq_dialpad_musical_notes_summary">До звонка каждая клавиша звучит как нота. Выключи для обычных тонов.</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-tr/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-tr/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7100d13b64531941fd05764c0ec2aee5296c5e46
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-tr/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Dolandırıcı</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Reklam</string>
++    <string name="vq_callerid_collectors">Tahsilat</string>
++    <string name="vq_callerid_survey">Anket</string>
++    <string name="vq_callerid_safe">Spam değil</string>
++    <string name="vq_callerid_spoofed">Numara sahte olabilir</string>
++    <string name="vq_callerid_mark_number">Numarayı işaretle</string>
++    <string name="vq_callerid_clear_mark">İşareti kaldır</string>
++    <string name="vq_callerid_incoming_call">Gelen arama: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-uk/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-uk/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b640d4419c61cb4ab03003c1ecef4f1ba7f23ff
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-uk/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Шахраї</string>
++    <string name="vq_callerid_spam">Спам</string>
++    <string name="vq_callerid_ads">Реклама</string>
++    <string name="vq_callerid_collectors">Колектори</string>
++    <string name="vq_callerid_survey">Опитування</string>
++    <string name="vq_callerid_safe">Не спам</string>
++    <string name="vq_callerid_spoofed">Можлива підміна номера</string>
++    <string name="vq_callerid_mark_number">Позначити номер</string>
++    <string name="vq_callerid_clear_mark">Зняти позначку</string>
++    <string name="vq_callerid_incoming_call">Вхідний виклик: %1$s</string>
++</resources>
+diff --git a/java/com/android/dialer/app/res/values-vi/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-vi/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..95c613dcea9624437572d9fd7dbf35e449961f77
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-vi/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Lừa đảo</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Tiếp thị qua điện thoại</string>
++    <string name="vq_callerid_collectors">Đòi nợ</string>
++    <string name="vq_callerid_survey">Khảo sát</string>
++    <string name="vq_callerid_safe">Không phải spam</string>
++    <string name="vq_callerid_spoofed">Có thể là số giả mạo</string>
++    <string name="vq_callerid_mark_number">Đánh dấu số</string>
++    <string name="vq_callerid_clear_mark">Bỏ đánh dấu</string>
++    <string name="vq_callerid_incoming_call">Cuộc gọi đến: %1$s</string>
 +</resources>
 diff --git a/java/com/android/dialer/app/res/values-zh-rHK/cm_strings.xml b/java/com/android/dialer/app/res/values-zh-rHK/cm_strings.xml
 index e9f47a8a237a87245233acd974f5de77daf4458b..9ef0e66a7c02f07913864706ee736cb08921cb74 100644
@@ -4116,6 +4517,25 @@ index e9f47a8a237a87245233acd974f5de77daf4458b..9ef0e66a7c02f07913864706ee736cb0
 -    <string name="action_menu_helplines">求助熱線</string>
 -    <string name="default_dialer_action">設為預設</string>
  </resources>
+diff --git a/java/com/android/dialer/app/res/values-zh/veliqen_callerid.xml b/java/com/android/dialer/app/res/values-zh/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b9a56f056b24788b6d30084702f9be43cda6e681
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values-zh/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">诈骗</string>
++    <string name="vq_callerid_spam">骚扰电话</string>
++    <string name="vq_callerid_ads">推销电话</string>
++    <string name="vq_callerid_collectors">催收</string>
++    <string name="vq_callerid_survey">调查</string>
++    <string name="vq_callerid_safe">不是骚扰电话</string>
++    <string name="vq_callerid_spoofed">可能是伪造号码</string>
++    <string name="vq_callerid_mark_number">标记号码</string>
++    <string name="vq_callerid_clear_mark">取消标记</string>
++    <string name="vq_callerid_incoming_call">来电：%1$s</string>
++</resources>
 diff --git a/java/com/android/dialer/app/res/values/colors.xml b/java/com/android/dialer/app/res/values/colors.xml
 index 45aba55684668f8141700ec9d2b58b3df299c33d..138c09a72b5a97f07bd5ddfd95bae6e6df49c20b 100644
 --- a/java/com/android/dialer/app/res/values/colors.xml
@@ -4131,6 +4551,25 @@ index 45aba55684668f8141700ec9d2b58b3df299c33d..138c09a72b5a97f07bd5ddfd95bae6e6
  
    <!-- Material next state on color-->
    <color name="state_on_color">@android:color/system_accent3_100</color>
+diff --git a/java/com/android/dialer/app/res/values/veliqen_callerid.xml b/java/com/android/dialer/app/res/values/veliqen_callerid.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc4531c581f80e21cb021ebc305ce315815f3e37
+--- /dev/null
++++ b/java/com/android/dialer/app/res/values/veliqen_callerid.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="vq_callerid_fraud">Scammers</string>
++    <string name="vq_callerid_spam">Spam</string>
++    <string name="vq_callerid_ads">Telemarketing</string>
++    <string name="vq_callerid_collectors">Debt collectors</string>
++    <string name="vq_callerid_survey">Survey</string>
++    <string name="vq_callerid_safe">Not spam</string>
++    <string name="vq_callerid_spoofed">Possibly spoofed number</string>
++    <string name="vq_callerid_mark_number">Mark number</string>
++    <string name="vq_callerid_clear_mark">Remove mark</string>
++    <string name="vq_callerid_incoming_call">Incoming call: %1$s</string>
++</resources>
 diff --git a/java/com/android/dialer/app/res/values/veliqen_dialpad_notes.xml b/java/com/android/dialer/app/res/values/veliqen_dialpad_notes.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..abb595ce6645b08fdbd3db6954dbd5432f271769
@@ -4159,6 +4598,623 @@ index 86f928486ae6fd5d601ae7e96d1278137384b2dc..d8c944e69b3c86456cbfead274221875
      <ListPreference
          android:entries="@array/dtmf_tone_length_entries"
          android:entryValues="@array/dtmf_tone_length_entry_values"
+diff --git a/java/com/android/dialer/callerid/CallerId.java b/java/com/android/dialer/callerid/CallerId.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb49955cc28d512c2eac2f8b8d4a6340733d64b8
+--- /dev/null
++++ b/java/com/android/dialer/callerid/CallerId.java
+@@ -0,0 +1,255 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.android.dialer.callerid;
++
++import android.Manifest;
++import android.content.Context;
++import android.content.pm.PackageManager;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.Handler;
++import android.os.Looper;
++import android.provider.ContactsContract.PhoneLookup;
++import android.telephony.PhoneNumberUtils;
++import android.text.TextUtils;
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++import androidx.annotation.WorkerThread;
++import com.android.dialer.R;
++import com.android.dialer.common.LogUtil;
++import com.google.i18n.phonenumbers.NumberParseException;
++import com.google.i18n.phonenumbers.PhoneNumberToCarrierMapper;
++import com.google.i18n.phonenumbers.PhoneNumberUtil;
++import com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat;
++import com.google.i18n.phonenumbers.Phonenumber.PhoneNumber;
++import com.google.i18n.phonenumbers.geocoding.PhoneNumberOfflineGeocoder;
++import java.util.Locale;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++
++/**
++ * VELIQEN caller ID, offline: the operator and place of a number, numbers that were never given
++ * to anyone (spoofed), telemarketing numbers where the law sets them apart, and the user's own
++ * marks. Numbers never leave the phone.
++ */
++public final class CallerId {
++
++  public static final int NONE = 0;
++  public static final int FRAUD = 1;
++  public static final int SPAM = 2;
++  public static final int ADS = 3;
++  public static final int COLLECTORS = 4;
++  public static final int SURVEY = 5;
++  public static final int SAFE = 6;
++
++  /** The marks offered to the user, in this order. */
++  static final int[] MARKS = {FRAUD, SPAM, ADS, COLLECTORS, SURVEY, SAFE};
++
++  /** Numbers French telemarketers must call from (ARCEP decision, since 2023). */
++  private static final String[] FR_TELEMARKETING = {
++    "162", "163", "270", "271", "377", "378", "424", "425", "568", "569", "948", "949"
++  };
++
++  private static final ExecutorService executor = Executors.newSingleThreadExecutor();
++  private static final Handler mainHandler = new Handler(Looper.getMainLooper());
++
++  /** What is known about a number. */
++  public static final class Result {
++    /** The user's mark, {@link #NONE} when there is none. */
++    public final int mark;
++
++    /** Warning to show: scam, spam, spoofed number... Null when nothing is wrong. */
++    @Nullable public final String warning;
++
++    /** Operator and place, null when unknown. */
++    @Nullable public final String details;
++
++    private Result(int mark, @Nullable String warning, @Nullable String details) {
++      this.mark = mark;
++      this.warning = warning;
++      this.details = details;
++    }
++  }
++
++  /** Receives a lookup result on the main thread. */
++  public interface Callback {
++    void onResult(@NonNull Result result);
++  }
++
++  private CallerId() {}
++
++  /**
++   * Looks a number up in the background. Numbers of contacts get only the user's mark. The
++   * callback runs on the main thread, and only when something is known.
++   */
++  public static void lookupAsync(
++      Context context, String number, @Nullable String countryIso, Callback callback) {
++    Context appContext = context.getApplicationContext();
++    executor.execute(
++        () -> {
++          Result result;
++          try {
++            result = lookup(appContext, number, countryIso, true);
++          } catch (RuntimeException e) {
++            LogUtil.e("CallerId.lookupAsync", "lookup failed", e);
++            return;
++          }
++          if (result != null) {
++            mainHandler.post(() -> callback.onResult(result));
++          }
++        });
++  }
++
++  /** Looks a number up; null when nothing is known. */
++  @WorkerThread
++  @Nullable
++  public static Result lookup(Context context, @Nullable String number, @Nullable String countryIso) {
++    return lookup(context, number, countryIso, false);
++  }
++
++  @WorkerThread
++  @Nullable
++  private static Result lookup(
++      Context context, @Nullable String number, @Nullable String countryIso, boolean checkContacts) {
++    if (TextUtils.isEmpty(number) || PhoneNumberUtils.isUriNumber(number)) {
++      return null;
++    }
++    String region = region(countryIso);
++    PhoneNumberUtil util = PhoneNumberUtil.getInstance();
++    PhoneNumber parsed = parse(util, number, region);
++    int mark = CallerIdMarks.get(context).get(key(util, parsed, number));
++    if (checkContacts && isContact(context, number)) {
++      return mark == NONE || mark == SAFE ? null : new Result(mark, label(context, mark), null);
++    }
++
++    boolean spoofed = false;
++    boolean telemarketing = false;
++    String details = null;
++    if (parsed != null) {
++      Locale locale = context.getResources().getConfiguration().getLocales().get(0);
++      NumberingPlan.Entry entry =
++          parsed.getCountryCode() == 7 ? NumberingPlan.find(parsed.getNationalNumber()) : null;
++      if (entry != null) {
++        if (entry.allocated) {
++          details = join(entry.operator(locale), entry.place(locale));
++        } else {
++          spoofed = true;
++        }
++      } else if (util.isValidNumber(parsed)) {
++        details =
++            join(
++                PhoneNumberToCarrierMapper.getInstance().getNameForValidNumber(parsed, locale),
++                PhoneNumberOfflineGeocoder.getInstance()
++                    .getDescriptionForNumber(parsed, locale, region));
++        telemarketing =
++            parsed.getCountryCode() == 33 && isFrenchTelemarketing(parsed.getNationalNumber());
++      } else if (util.isPossibleNumber(parsed)) {
++        spoofed = true;
++      }
++    }
++
++    String warning = null;
++    if (mark != NONE && mark != SAFE) {
++      warning = label(context, mark);
++    } else if (mark != SAFE && spoofed) {
++      warning = context.getString(R.string.vq_callerid_spoofed);
++    } else if (mark != SAFE && telemarketing) {
++      warning = context.getString(R.string.vq_callerid_ads);
++    }
++    if (warning == null && details == null && mark == NONE) {
++      return null;
++    }
++    return new Result(mark, warning, details);
++  }
++
++  /** The user's mark of a number, {@link #NONE} when there is none. */
++  public static int getMark(Context context, String number, @Nullable String countryIso) {
++    PhoneNumberUtil util = PhoneNumberUtil.getInstance();
++    return CallerIdMarks.get(context)
++        .get(key(util, parse(util, number, region(countryIso)), number));
++  }
++
++  /** Marks a number; {@link #NONE} removes the mark. */
++  public static void setMark(
++      Context context, String number, @Nullable String countryIso, int mark) {
++    PhoneNumberUtil util = PhoneNumberUtil.getInstance();
++    CallerIdMarks.get(context)
++        .set(key(util, parse(util, number, region(countryIso)), number), mark);
++  }
++
++  static String label(Context context, int mark) {
++    switch (mark) {
++      case FRAUD:
++        return context.getString(R.string.vq_callerid_fraud);
++      case SPAM:
++        return context.getString(R.string.vq_callerid_spam);
++      case ADS:
++        return context.getString(R.string.vq_callerid_ads);
++      case COLLECTORS:
++        return context.getString(R.string.vq_callerid_collectors);
++      case SURVEY:
++        return context.getString(R.string.vq_callerid_survey);
++      case SAFE:
++        return context.getString(R.string.vq_callerid_safe);
++      default:
++        return "";
++    }
++  }
++
++  private static String region(@Nullable String countryIso) {
++    return TextUtils.isEmpty(countryIso)
++        ? Locale.getDefault().getCountry()
++        : countryIso.toUpperCase(Locale.US);
++  }
++
++  @Nullable
++  private static PhoneNumber parse(PhoneNumberUtil util, String number, String region) {
++    try {
++      return util.parse(number, region);
++    } catch (NumberParseException e) {
++      return null;
++    }
++  }
++
++  private static String key(PhoneNumberUtil util, @Nullable PhoneNumber parsed, String number) {
++    return parsed != null
++        ? util.format(parsed, PhoneNumberFormat.E164)
++        : PhoneNumberUtils.normalizeNumber(number);
++  }
++
++  private static boolean isContact(Context context, String number) {
++    if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS)
++        != PackageManager.PERMISSION_GRANTED) {
++      return false;
++    }
++    Uri uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
++    try (Cursor cursor =
++        context
++            .getContentResolver()
++            .query(uri, new String[] {PhoneLookup._ID}, null, null, null)) {
++      return cursor != null && cursor.moveToFirst();
++    } catch (RuntimeException e) {
++      return false;
++    }
++  }
++
++  private static boolean isFrenchTelemarketing(long nationalNumber) {
++    String digits = Long.toString(nationalNumber);
++    if (digits.length() != 9) {
++      return false;
++    }
++    for (String prefix : FR_TELEMARKETING) {
++      if (digits.startsWith(prefix)) {
++        return true;
++      }
++    }
++    return false;
++  }
++
++  @Nullable
++  private static String join(@Nullable String first, @Nullable String second) {
++    if (TextUtils.isEmpty(first)) {
++      return TextUtils.isEmpty(second) ? null : second;
++    }
++    return TextUtils.isEmpty(second) ? first : first + " · " + second;
++  }
++}
+diff --git a/java/com/android/dialer/callerid/CallerIdMarks.java b/java/com/android/dialer/callerid/CallerIdMarks.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..c53479a18ba917a5bb92a2e418ffdeb1ab1c06d3
+--- /dev/null
++++ b/java/com/android/dialer/callerid/CallerIdMarks.java
+@@ -0,0 +1,73 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.android.dialer.callerid;
++
++import android.content.ContentValues;
++import android.content.Context;
++import android.database.Cursor;
++import android.database.sqlite.SQLiteDatabase;
++import android.database.sqlite.SQLiteException;
++import android.database.sqlite.SQLiteOpenHelper;
++import com.android.dialer.common.LogUtil;
++
++/**
++ * Numbers the user marked (scam, spam...). Kept in device protected storage, so that an incoming
++ * call before the first unlock is recognized too.
++ */
++final class CallerIdMarks extends SQLiteOpenHelper {
++
++  private static final String DATABASE = "veliqen_callerid.db";
++  private static final String TABLE = "marks";
++
++  private static CallerIdMarks instance;
++
++  static synchronized CallerIdMarks get(Context context) {
++    if (instance == null) {
++      instance =
++          new CallerIdMarks(context.getApplicationContext().createDeviceProtectedStorageContext());
++    }
++    return instance;
++  }
++
++  private CallerIdMarks(Context context) {
++    super(context, DATABASE, null, 1);
++  }
++
++  @Override
++  public void onCreate(SQLiteDatabase db) {
++    db.execSQL(
++        "CREATE TABLE " + TABLE + " (number TEXT PRIMARY KEY, mark INTEGER NOT NULL,"
++            + " updated INTEGER NOT NULL)");
++  }
++
++  @Override
++  public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {}
++
++  int get(String number) {
++    try (Cursor cursor =
++        getReadableDatabase()
++            .query(TABLE, new String[] {"mark"}, "number = ?", new String[] {number}, null, null,
++                null)) {
++      return cursor.moveToFirst() ? cursor.getInt(0) : CallerId.NONE;
++    } catch (SQLiteException e) {
++      LogUtil.e("CallerIdMarks.get", "cannot read marks", e);
++      return CallerId.NONE;
++    }
++  }
++
++  void set(String number, int mark) {
++    try {
++      SQLiteDatabase db = getWritableDatabase();
++      if (mark == CallerId.NONE) {
++        db.delete(TABLE, "number = ?", new String[] {number});
++        return;
++      }
++      ContentValues values = new ContentValues();
++      values.put("number", number);
++      values.put("mark", mark);
++      values.put("updated", System.currentTimeMillis());
++      db.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE);
++    } catch (SQLiteException e) {
++      LogUtil.e("CallerIdMarks.set", "cannot save mark", e);
++    }
++  }
++}
+diff --git a/java/com/android/dialer/callerid/MarkNumberDialog.java b/java/com/android/dialer/callerid/MarkNumberDialog.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..009187d2cadac1b3b7286ce3466a19d80fc9163d
+--- /dev/null
++++ b/java/com/android/dialer/callerid/MarkNumberDialog.java
+@@ -0,0 +1,51 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.android.dialer.callerid;
++
++import android.app.AlertDialog;
++import android.content.Context;
++import android.text.TextUtils;
++import androidx.annotation.Nullable;
++import com.android.dialer.R;
++
++/** Lets the user mark a number as scam, spam, telemarketing... or as safe. */
++public final class MarkNumberDialog {
++
++  private MarkNumberDialog() {}
++
++  public static void show(
++      Context context, @Nullable String number, @Nullable String countryIso, Runnable onChanged) {
++    if (TextUtils.isEmpty(number)) {
++      return;
++    }
++    int current = CallerId.getMark(context, number, countryIso);
++    CharSequence[] labels = new CharSequence[CallerId.MARKS.length];
++    int checked = -1;
++    for (int i = 0; i < labels.length; i++) {
++      labels[i] = CallerId.label(context, CallerId.MARKS[i]);
++      if (CallerId.MARKS[i] == current) {
++        checked = i;
++      }
++    }
++    AlertDialog.Builder builder =
++        new AlertDialog.Builder(context)
++            .setTitle(R.string.vq_callerid_mark_number)
++            .setSingleChoiceItems(
++                labels,
++                checked,
++                (dialog, which) -> {
++                  CallerId.setMark(context, number, countryIso, CallerId.MARKS[which]);
++                  dialog.dismiss();
++                  onChanged.run();
++                })
++            .setNegativeButton(android.R.string.cancel, null);
++    if (current != CallerId.NONE) {
++      builder.setNeutralButton(
++          R.string.vq_callerid_clear_mark,
++          (dialog, which) -> {
++            CallerId.setMark(context, number, countryIso, CallerId.NONE);
++            onChanged.run();
++          });
++    }
++    builder.show();
++  }
++}
+diff --git a/java/com/android/dialer/callerid/NumberingPlan.java b/java/com/android/dialer/callerid/NumberingPlan.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7146b87ff44dd1821c277e6ebd30562203c6a8ba
+--- /dev/null
++++ b/java/com/android/dialer/callerid/NumberingPlan.java
+@@ -0,0 +1,200 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.android.dialer.callerid;
++
++import androidx.annotation.Nullable;
++import com.android.dialer.common.LogUtil;
++import java.io.File;
++import java.io.IOException;
++import java.io.RandomAccessFile;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.nio.channels.FileChannel;
++import java.nio.charset.StandardCharsets;
++import java.util.Locale;
++
++/**
++ * The Russian numbering plan (open data of the Ministry of Digital Development), compiled by
++ * vendor/aizner/callerid/build-numbering.py: which operator got a number and where.
++ */
++final class NumberingPlan {
++
++  private static final String[] FILES = {
++    "/system/etc/veliqen/numbering-ru.bin", "/product/etc/veliqen/numbering-ru.bin"
++  };
++  private static final int MAGIC = 0x504E5156; // "VQNP"
++  private static final int HEADER = 32;
++  private static final int CODE_SIZE = 12;
++  private static final int ENTRY_SIZE = 8;
++  private static final int GAP = 0xFFFF;
++
++  private static boolean opened;
++  @Nullable private static NumberingPlan instance;
++
++  private final ByteBuffer data;
++  private final int codes;
++  private final int operators;
++  private final int entriesOffset;
++  private final int stringsOffset;
++
++  /** What the plan says about one number. */
++  static final class Entry {
++    static final Entry NOT_GIVEN = new Entry(false, "", "", "", "");
++
++    /** False for a number the plan gives to no operator. */
++    final boolean allocated;
++
++    private final String operatorRu;
++    private final String operatorLatin;
++    private final String placeRu;
++    private final String placeLatin;
++
++    private Entry(
++        boolean allocated,
++        String operatorRu,
++        String operatorLatin,
++        String placeRu,
++        String placeLatin) {
++      this.allocated = allocated;
++      this.operatorRu = operatorRu;
++      this.operatorLatin = operatorLatin;
++      this.placeRu = placeRu;
++      this.placeLatin = placeLatin;
++    }
++
++    String operator(Locale locale) {
++      return pick(locale, operatorRu, operatorLatin);
++    }
++
++    String place(Locale locale) {
++      return pick(locale, placeRu, placeLatin);
++    }
++
++    private static String pick(Locale locale, String ru, String latin) {
++      switch (locale.getLanguage()) {
++        case "ru":
++        case "uk":
++        case "be":
++        case "kk":
++          return ru;
++        default:
++          return latin.isEmpty() ? ru : latin;
++      }
++    }
++  }
++
++  private NumberingPlan(ByteBuffer data) {
++    this.data = data;
++    codes = data.getShort(6) & 0xFFFF;
++    operators = data.getInt(8);
++    entriesOffset = data.getInt(20);
++    stringsOffset = data.getInt(24);
++  }
++
++  /**
++   * Looks up a Russian national number (10 digits, without the leading 7). Returns null when the
++   * plan does not cover its code or the plan file is missing.
++   */
++  @Nullable
++  static Entry find(long nationalNumber) {
++    NumberingPlan plan = get();
++    return plan == null ? null : plan.lookup(nationalNumber);
++  }
++
++  @Nullable
++  private static synchronized NumberingPlan get() {
++    if (!opened) {
++      opened = true;
++      instance = open();
++    }
++    return instance;
++  }
++
++  @Nullable
++  private static NumberingPlan open() {
++    for (String path : FILES) {
++      File file = new File(path);
++      if (!file.canRead()) {
++        continue;
++      }
++      try (RandomAccessFile raf = new RandomAccessFile(file, "r");
++          FileChannel channel = raf.getChannel()) {
++        ByteBuffer map =
++            channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size())
++                .order(ByteOrder.LITTLE_ENDIAN);
++        if (map.capacity() >= HEADER && map.getInt(0) == MAGIC && map.getShort(4) == 1) {
++          return new NumberingPlan(map);
++        }
++        LogUtil.w("NumberingPlan.open", "unknown format: %s", path);
++      } catch (IOException | RuntimeException e) {
++        LogUtil.e("NumberingPlan.open", "cannot read " + path, e);
++      }
++    }
++    return null;
++  }
++
++  @Nullable
++  private Entry lookup(long nationalNumber) {
++    if (nationalNumber < 3_000_000_000L || nationalNumber > 9_999_999_999L) {
++      return null;
++    }
++    int code = (int) (nationalNumber / 10_000_000L);
++    int subscriber = (int) (nationalNumber % 10_000_000L);
++    int low = 0;
++    int high = codes - 1;
++    int block = -1;
++    while (low <= high) {
++      int mid = (low + high) >>> 1;
++      int value = data.getShort(HEADER + CODE_SIZE * mid) & 0xFFFF;
++      if (value < code) {
++        low = mid + 1;
++      } else if (value > code) {
++        high = mid - 1;
++      } else {
++        block = mid;
++        break;
++      }
++    }
++    if (block < 0) {
++      return null;
++    }
++    int first = data.getInt(HEADER + CODE_SIZE * block + 4);
++    int count = data.getInt(HEADER + CODE_SIZE * block + 8);
++    if (count == 0) {
++      return Entry.NOT_GIVEN;
++    }
++    low = 0;
++    high = count - 1;
++    while (low < high) {
++      int mid = (low + high + 1) >>> 1;
++      if (data.getInt(entriesOffset + ENTRY_SIZE * (first + mid)) <= subscriber) {
++        low = mid;
++      } else {
++        high = mid - 1;
++      }
++    }
++    int at = entriesOffset + ENTRY_SIZE * (first + low);
++    int operator = data.getShort(at + 4) & 0xFFFF;
++    if (data.getInt(at) > subscriber || operator == GAP) {
++      return Entry.NOT_GIVEN;
++    }
++    int place = data.getShort(at + 6) & 0xFFFF;
++    String[] operatorNames = strings(operator);
++    String[] placeNames = strings(operators + place);
++    return new Entry(true, operatorNames[0], operatorNames[1], placeNames[0], placeNames[1]);
++  }
++
++  private String[] strings(int index) {
++    int offset = stringsOffset + data.getInt(stringsOffset + 4 * index);
++    String[] names = new String[2];
++    for (int i = 0; i < 2; i++) {
++      int length = data.getShort(offset) & 0xFFFF;
++      byte[] bytes = new byte[length];
++      ByteBuffer view = data.duplicate();
++      view.position(offset + 2);
++      view.get(bytes);
++      names[i] = new String(bytes, StandardCharsets.UTF_8);
++      offset += 2 + length;
++    }
++    return names;
++  }
++}
+diff --git a/java/com/android/dialer/calllogutils/PhoneCallDetails.java b/java/com/android/dialer/calllogutils/PhoneCallDetails.java
+index e321f040fdac8fcad5e3222ed8f9aaf587783ad5..3259d4ec3f50654b64472379fc526410b1a4ec4c 100644
+--- a/java/com/android/dialer/calllogutils/PhoneCallDetails.java
++++ b/java/com/android/dialer/calllogutils/PhoneCallDetails.java
+@@ -124,6 +124,9 @@ public class PhoneCallDetails {
+   // If this call is a spam number.
+   public boolean isSpam = false;
+ 
++  // VELIQEN: why the number is flagged (scammers, spam, spoofed number...).
++  public String spamLabel;
++
+   // If this call is a blocked number.
+   public boolean isBlocked = false;
+ 
 diff --git a/java/com/android/dialer/dialpadview/DialpadFragment.java b/java/com/android/dialer/dialpadview/DialpadFragment.java
 index e8f45f04962b3ee2ccc3732149e30b941f471aef..71c5b958fc036fc12b8c16d91e7e22b4ecd03002 100644
 --- a/java/com/android/dialer/dialpadview/DialpadFragment.java
@@ -4688,6 +5744,123 @@ index 0000000000000000000000000000000000000000..2609652f43ac61b5937fe3cace478f61
 +    <color name="vq_com_button">#B52E3F</color>
 +    <color name="vq_com_button_pressed">#8E2330</color>
 +</resources>
+diff --git a/java/com/android/incallui/CallCardPresenter.java b/java/com/android/incallui/CallCardPresenter.java
+index 44f4d37f120f64c92fbedd48049608948fa4a9ec..54f2c3e0433f39277822e71a7c01cf887a299897 100644
+--- a/java/com/android/incallui/CallCardPresenter.java
++++ b/java/com/android/incallui/CallCardPresenter.java
+@@ -643,7 +643,9 @@ public class CallCardPresenter
+               .setNameIsNumber(nameIsNumber)
+               .setLocation(
+                   shouldShowLocationAsLabel(nameIsNumber, primaryContactInfo.shouldShowLocation)
+-                      ? primaryContactInfo.location
++                      ? (nameIsNumber && primary.getCallerIdDetails() != null
++                          ? primary.getCallerIdDetails()
++                          : primaryContactInfo.location)
+                       : null)
+               .setLabel(isChildNumberShown || isCallSubjectShown ? null : primaryContactInfo.label)
+               .setPhoto(primaryContactInfo.photo)
+@@ -653,6 +655,7 @@ public class CallCardPresenter
+               .setIsContactPhotoShown(showContactPhoto)
+               .setIsWorkCall(hasWorkCallProperty || isWorkContact)
+               .setIsSpam(primary.isSpam())
++              .setSpamLabel(primary.getSpamLabel())
+               .setIsLocalContact(primaryContactInfo.isLocalContact())
+               .setAnsweringDisconnectsOngoingCall(primary.answeringDisconnectsForegroundVideoCall())
+               .setContactInfoLookupKey(primaryContactInfo.lookupKey)
+diff --git a/java/com/android/incallui/StatusBarNotifier.java b/java/com/android/incallui/StatusBarNotifier.java
+index 86c777a8be4ee74ed5c39b011453b4a31d473812..3d0501142fb9a29eb413912ac8a775bc2e0d3c70 100644
+--- a/java/com/android/incallui/StatusBarNotifier.java
++++ b/java/com/android/incallui/StatusBarNotifier.java
+@@ -665,7 +665,10 @@ public class StatusBarNotifier
+ 
+     if (isIncomingOrWaiting) {
+       if (call.isSpam()) {
+-        message = context.getString(R.string.notification_incoming_spam_call);
++        message =
++            TextUtils.isEmpty(call.getSpamLabel())
++                ? context.getString(R.string.notification_incoming_spam_call)
++                : context.getString(R.string.vq_callerid_incoming_call, call.getSpamLabel());
+       } else if (call.hasProperty(Details.PROPERTY_WIFI)) {
+         message = context.getString(R.string.notification_incoming_call_wifi_template, wifiBrand);
+       } else if (call.getAccountHandle() != null && hasMultiplePhoneAccounts(call)) {
+diff --git a/java/com/android/incallui/call/DialerCall.java b/java/com/android/incallui/call/DialerCall.java
+index b4ea597a7d8473ce635f36c08aa635c6cf7dd8d8..6d3c5cc647c1875c6e7f9f038f360eb12ca6f32f 100644
+--- a/java/com/android/incallui/call/DialerCall.java
++++ b/java/com/android/incallui/call/DialerCall.java
+@@ -51,6 +51,7 @@ import androidx.annotation.Nullable;
+ import com.android.contacts.common.compat.CallCompat;
+ import com.android.dialer.R;
+ import com.android.dialer.assisteddialing.TransformationInfo;
++import com.android.dialer.callerid.CallerId;
+ import com.android.dialer.callintent.CallInitiationType;
+ import com.android.dialer.callintent.CallIntentParser;
+ import com.android.dialer.callintent.CallSpecificAppData;
+@@ -167,6 +168,8 @@ public class DialerCall implements VideoTechListener {
+   private boolean isVoicemailNumber;
+   private List<PhoneAccountHandle> callCapableAccounts;
+   private String countryIso;
++  @Nullable private String callerIdNumber;
++  @Nullable private CallerId.Result callerIdResult;
+ 
+   private volatile boolean feedbackRequested = false;
+ 
+@@ -600,9 +603,35 @@ public class DialerCall implements VideoTechListener {
+       callCapableAccounts = telecomManager.getCallCapablePhoneAccounts();
+       countryIso = GeoUtil.getCurrentCountryIso(context);
+     }
++    lookUpCallerId();
+     Trace.endSection();
+   }
+ 
++  /** VELIQEN: offline caller ID for incoming calls (operator, place, scam and spam warnings). */
++  private void lookUpCallerId() {
++    String number = getNumber();
++    if (TextUtils.isEmpty(number)
++        || number.equals(callerIdNumber)
++        || telecomCall.getDetails().getCallDirection() != Call.Details.DIRECTION_INCOMING) {
++      return;
++    }
++    callerIdNumber = number;
++    callerIdResult = null;
++    CallerId.lookupAsync(
++        context,
++        number,
++        countryIso,
++        result -> {
++          if (!number.equals(callerIdNumber)) {
++            return;
++          }
++          callerIdResult = result;
++          for (DialerCallListener listener : listeners) {
++            listener.onDialerCallUpdate();
++          }
++        });
++  }
++
+   /**
+    * Caches frequently used carrier configuration locally.
+    *
+@@ -1212,7 +1241,19 @@ public class DialerCall implements VideoTechListener {
+   }
+ 
+   public boolean isSpam() {
+-    return false;
++    return callerIdResult != null && callerIdResult.warning != null;
++  }
++
++  /** VELIQEN: why the call is flagged (scammers, spam, spoofed number...), null if it is not. */
++  @Nullable
++  public String getSpamLabel() {
++    return callerIdResult == null ? null : callerIdResult.warning;
++  }
++
++  /** VELIQEN: operator and place of the caller's number, null when unknown. */
++  @Nullable
++  public String getCallerIdDetails() {
++    return callerIdResult == null ? null : callerIdResult.details;
+   }
+ 
+   public boolean isBlocked() {
 diff --git a/java/com/android/incallui/commontheme/res/values-night/colors.xml b/java/com/android/incallui/commontheme/res/values-night/colors.xml
 index c3f72285160386f29cf92e0de52537132b38b228..56bc09f1b505042f18b818f43d210a2fd5ea0e07 100644
 --- a/java/com/android/incallui/commontheme/res/values-night/colors.xml
@@ -4711,6 +5884,46 @@ index 3c328b6cf8830f5acb39724970fcf3c6e888bf15..c83f1c9c42360407b3a7e22755bd76bd
 +  <color name="incall_button_background_color">@color/vq_com_button</color>
    <color name="incall_end_call_icon_color">@android:color/white</color>
  </resources>
+diff --git a/java/com/android/incallui/contactgrid/BottomRow.java b/java/com/android/incallui/contactgrid/BottomRow.java
+index d26b93518c32cc617dfed02db49d1c24d9593c57..44738df8d39e242a5a98488b2f415ee0fd9889e8 100644
+--- a/java/com/android/incallui/contactgrid/BottomRow.java
++++ b/java/com/android/incallui/contactgrid/BottomRow.java
+@@ -85,7 +85,10 @@ public class BottomRow {
+     boolean shouldPopulateAccessibilityEvent = true;
+ 
+     if (isIncoming(state) && primaryInfo.isSpam()) {
+-      label = context.getString(R.string.contact_grid_incoming_suspected_spam);
++      label =
++          TextUtils.isEmpty(primaryInfo.spamLabel())
++              ? context.getString(R.string.contact_grid_incoming_suspected_spam)
++              : primaryInfo.spamLabel();
+       isSpamIconVisible = true;
+       isHdIconVisible = false;
+     } else if (state.state() == DialerCallState.DISCONNECTING) {
+diff --git a/java/com/android/incallui/incall/protocol/PrimaryInfo.java b/java/com/android/incallui/incall/protocol/PrimaryInfo.java
+index 89190adc5285d0d67e3212f3f2cc87d24b915ce3..bf1007cb2fccad0d9c59eddd20c7c79ac8ca1784 100644
+--- a/java/com/android/incallui/incall/protocol/PrimaryInfo.java
++++ b/java/com/android/incallui/incall/protocol/PrimaryInfo.java
+@@ -63,6 +63,10 @@ public abstract class PrimaryInfo {
+ 
+   public abstract boolean isSpam();
+ 
++  /** VELIQEN: why the call is flagged as spam, shown instead of the generic text. */
++  @Nullable
++  public abstract String spamLabel();
++
+   public abstract boolean isLocalContact();
+ 
+   public abstract boolean answeringDisconnectsOngoingCall();
+@@ -109,6 +113,8 @@ public abstract class PrimaryInfo {
+ 
+     public abstract Builder setIsSpam(boolean isSpam);
+ 
++    public abstract Builder setSpamLabel(String spamLabel);
++
+     public abstract Builder setIsLocalContact(boolean isLocalContact);
+ 
+     public abstract Builder setAnsweringDisconnectsOngoingCall(
 diff --git a/java/com/android/incallui/theme/res/values-night/colors.xml b/java/com/android/incallui/theme/res/values-night/colors.xml
 index d6522b152fd06c68c2ded6413c01b74a01e82154..6d913390c2dfeaba0d8d12b3422b26673f8e3556 100644
 --- a/java/com/android/incallui/theme/res/values-night/colors.xml

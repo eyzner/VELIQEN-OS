@@ -1,6 +1,6 @@
 diff --git a/00-fix-metadata.rc b/00-fix-metadata.rc
 new file mode 100644
-index 0000000..65a3160
+index 0000000000000000000000000000000000000000..65a31602f3275c09385651f2cc59af9645178861
 --- /dev/null
 +++ b/00-fix-metadata.rc
 @@ -0,0 +1,2 @@
@@ -8,7 +8,7 @@ index 0000000..65a3160
 +    exec u:r:phhsu_daemon:s0 root -- /system/bin/sh /system/etc/00-fix-metadata.sh
 diff --git a/00-fix-metadata.sh b/00-fix-metadata.sh
 new file mode 100644
-index 0000000..40e4616
+index 0000000000000000000000000000000000000000..40e4616b0ec64d170893a1a7e4b72dae822dbc79
 --- /dev/null
 +++ b/00-fix-metadata.sh
 @@ -0,0 +1,7 @@
@@ -21,7 +21,7 @@ index 0000000..40e4616
 +    mount -t tmpfs tmpfs /metadata -o mode=0775,uid=0,gid=1000
 diff --git a/8849-proinfo.rc b/8849-proinfo.rc
 new file mode 100644
-index 0000000..706352c
+index 0000000000000000000000000000000000000000..706352c91232f61e5e7df1facb5fd33274bcb5bb
 --- /dev/null
 +++ b/8849-proinfo.rc
 @@ -0,0 +1,2 @@
@@ -29,7 +29,7 @@ index 0000000..706352c
 +    exec u:r:phhsu_daemon:s0 root -- /system/bin/sh /system/etc/8849-proinfo.sh
 diff --git a/8849-proinfo.sh b/8849-proinfo.sh
 new file mode 100644
-index 0000000..364ae14
+index 0000000000000000000000000000000000000000..364ae14cbedc03fa2ec48db3b53c4ccfa5fc8172
 --- /dev/null
 +++ b/8849-proinfo.sh
 @@ -0,0 +1,24 @@
@@ -58,7 +58,7 @@ index 0000000..364ae14
 +    setprop sys.phh.8849.other_cal "$other"
 +fi
 diff --git a/base.mk b/base.mk
-index 56d03d3..2003f10 100644
+index 56d03d3e737a535ba674fc5624bea11a80b0351f..1b067e52d33361c2d09a6fe643ab51b0a3bf1185 100644
 --- a/base.mk
 +++ b/base.mk
 @@ -24,6 +24,8 @@ $(call inherit-product, vendor/hardware_overlay/overlay.mk)
@@ -143,7 +143,7 @@ index 56d03d3..2003f10 100644
      persist.sys.fflag.override.settings_provider_model=false \
      ro.setupwizard.mode=OPTIONAL \
  
-@@ -263,4 +272,45 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
+@@ -263,4 +272,48 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
  PRODUCT_PRODUCT_PROPERTIES += \
      persist.settings.large_screen_opt.enabled=true
  
@@ -175,6 +175,9 @@ index 56d03d3..2003f10 100644
 +# VELIQEN call recording: BCR, opened from Settings > Enhanced security
 +PRODUCT_PACKAGES += VeliqenBCR VeliqenVoice
 +
++# VELIQEN caller ID: the Russian numbering plan for the dialer
++PRODUCT_PACKAGES += veliqen-numbering-ru
++
 +# VELIQEN antivirus: Hypatia, switched on and off from Settings > Enhanced security
 +PRODUCT_PACKAGES += VeliqenAntivirus
 +
@@ -191,7 +194,7 @@ index 56d03d3..2003f10 100644
 +# VELIQEN MediaTek IMS provider (mt6789 only)
 +PRODUCT_PACKAGES += VeliqenMediaTekImsTelephonyOverlay VeliqenMediaTekImsFrameworkOverlay
 diff --git a/bluetooth/audio/hal/Android.bp b/bluetooth/audio/hal/Android.bp
-index c51d481..16c5eef 100644
+index c51d481e7816294266421e650e85bb88f7d05744..16c5eefe111bf7b09f9cbefbf7d4dbd4eda87e87 100644
 --- a/bluetooth/audio/hal/Android.bp
 +++ b/bluetooth/audio/hal/Android.bp
 @@ -16,15 +16,27 @@ cc_binary {
@@ -239,7 +242,7 @@ index c51d481..16c5eef 100644
      required: [
          // Audio HAL impls
 diff --git a/bluetooth/audio/hal/BluetoothAudioProvider.cpp b/bluetooth/audio/hal/BluetoothAudioProvider.cpp
-index 8d03fae..3c6e59f 100644
+index 8d03faec0497dc65f72a37329e858e171fd6a8a3..3c6e59fe85013836263ff2e5b7cf22133c643d56 100644
 --- a/bluetooth/audio/hal/BluetoothAudioProvider.cpp
 +++ b/bluetooth/audio/hal/BluetoothAudioProvider.cpp
 @@ -304,6 +304,22 @@ BluetoothAudioProvider::getLeAudioBroadcastDatapathConfiguration(
@@ -266,7 +269,7 @@ index 8d03fae..3c6e59f 100644
  }  // namespace bluetooth
  }  // namespace hardware
 diff --git a/bluetooth/audio/hal/BluetoothAudioProvider.h b/bluetooth/audio/hal/BluetoothAudioProvider.h
-index 866eaeb..8499d56 100644
+index 866eaebad67c502fd4bd5ca8f8a5229125c5155f..8499d56083b19a3cac7d3d068c94859baa505578 100644
 --- a/bluetooth/audio/hal/BluetoothAudioProvider.h
 +++ b/bluetooth/audio/hal/BluetoothAudioProvider.h
 @@ -136,6 +136,16 @@ class BluetoothAudioProvider : public BnBluetoothAudioProvider {
@@ -288,7 +291,7 @@ index 866eaeb..8499d56 100644
   protected:
 diff --git a/bluetooth/audio/hal/ModuleSysbta.cpp b/bluetooth/audio/hal/ModuleSysbta.cpp
 new file mode 100644
-index 0000000..27ef46e
+index 0000000000000000000000000000000000000000..27ef46e888619d2ec52b6485b2fc5bdcbfe20c54
 --- /dev/null
 +++ b/bluetooth/audio/hal/ModuleSysbta.cpp
 @@ -0,0 +1,90 @@
@@ -383,7 +386,7 @@ index 0000000..27ef46e
 +           instance_name.c_str(), status);
 +}
 diff --git a/bluetooth/audio/hal/android.hardware.bluetooth.audio-service-system.rc b/bluetooth/audio/hal/android.hardware.bluetooth.audio-service-system.rc
-index 34be159..8f0bd08 100644
+index 34be159b290d00bbd8386292bb001d830a268eeb..8f0bd08da122788d03bc39fcaea5229994d4c70b 100644
 --- a/bluetooth/audio/hal/android.hardware.bluetooth.audio-service-system.rc
 +++ b/bluetooth/audio/hal/android.hardware.bluetooth.audio-service-system.rc
 @@ -3,7 +3,9 @@ service system.bt-audio-hal /system/bin/hw/android.hardware.bluetooth.audio-serv
@@ -398,7 +401,7 @@ index 34be159..8f0bd08 100644
      task_profiles ProcessCapacityHigh HighPerformance
      onrestart restart audioserver
 diff --git a/bluetooth/audio/hal/bluetooth_audio_system.xml b/bluetooth/audio/hal/bluetooth_audio_system.xml
-index 1d469e8..9658dea 100644
+index 1d469e832fce87dfcfc1dd20d3ef3d98f7f25f2d..9658dea0eca7300fab78d0042ef148252b27b8cf 100644
 --- a/bluetooth/audio/hal/bluetooth_audio_system.xml
 +++ b/bluetooth/audio/hal/bluetooth_audio_system.xml
 @@ -4,6 +4,11 @@
@@ -414,7 +417,7 @@ index 1d469e8..9658dea 100644
          <name>android.hardware.audio</name>
          <transport>hwbinder</transport>
 diff --git a/bluetooth/audio/hal/service_system.cpp b/bluetooth/audio/hal/service_system.cpp
-index 515bb44..4f244f8 100644
+index 515bb44b86482cf7cd033cd0531a202d7f479bee..4f244f80d9fd662946ce2a80eecd4ef37808f68c 100644
 --- a/bluetooth/audio/hal/service_system.cpp
 +++ b/bluetooth/audio/hal/service_system.cpp
 @@ -37,6 +37,8 @@ using ::aidl::android::hardware::bluetooth::audio::
@@ -435,7 +438,7 @@ index 515bb44..4f244f8 100644
    ::android::hardware::joinRpcThreadpool();
  }
 diff --git a/bluetooth/audio/utils/aidl_session/BluetoothAudioSession.cpp b/bluetooth/audio/utils/aidl_session/BluetoothAudioSession.cpp
-index 3519ace..80b8b77 100644
+index 3519ace1f924e9dd8aa1e02c737c16f801826ab5..80b8b778a7f1dcb858c2336551ae1bee203dd782 100644
 --- a/bluetooth/audio/utils/aidl_session/BluetoothAudioSession.cpp
 +++ b/bluetooth/audio/utils/aidl_session/BluetoothAudioSession.cpp
 @@ -357,7 +357,7 @@ size_t BluetoothAudioSession::OutWritePcmData(const void* buffer,
@@ -473,7 +476,7 @@ index 3519ace..80b8b77 100644
  
  void BluetoothAudioSession::UpdateSourceMetadata(
 diff --git a/bluetooth/audio/utils/aidl_session/BluetoothAudioSessionControl.h b/bluetooth/audio/utils/aidl_session/BluetoothAudioSessionControl.h
-index 5263222..dac49ce 100644
+index 52632220848e97cd4149f786dddec3fd4bc42b53..dac49ceea2b8cac6de578a3aed70dc36485242f0 100644
 --- a/bluetooth/audio/utils/aidl_session/BluetoothAudioSessionControl.h
 +++ b/bluetooth/audio/utils/aidl_session/BluetoothAudioSessionControl.h
 @@ -30,7 +30,8 @@ class BluetoothAudioSessionControl {
@@ -487,7 +490,7 @@ index 5263222..dac49ce 100644
          BluetoothAudioSessionInstance::GetSessionInstance(session_type);
      if (session_ptr != nullptr) {
 diff --git a/charger.rc b/charger.rc
-index b52e93b..f082dda 100644
+index b52e93bcf76c4a87050f088c4d9f274ed4f909fe..f082dda76c7a862ce8d29d637795ce86b46976d7 100644
 --- a/charger.rc
 +++ b/charger.rc
 @@ -12,6 +12,25 @@ service charger /system/bin/charger
@@ -517,7 +520,7 @@ index b52e93b..f082dda 100644
      write /sys/class/leds/lcd-backlight/trigger "backlight"
      write /sys/class/android_usb/android0/enable 1
 diff --git a/charger/Android.mk b/charger/Android.mk
-index cc18272..6b4c5f9 100644
+index cc18272644c66fc2fe8af9381ef593d2b59c72c5..6b4c5f96274e5213e1e9c2290ea8c277a551c186 100644
 --- a/charger/Android.mk
 +++ b/charger/Android.mk
 @@ -18,6 +18,8 @@
@@ -535,7 +538,7 @@ index cc18272..6b4c5f9 100644
  endif # LOCAL_CHARGER_NO_UI
 +endif # BUILDING_LINEAGE_GSI
 diff --git a/cmds/Android.bp b/cmds/Android.bp
-index 0cd78f6..cf16ea6 100644
+index 0cd78f696870be307b754a8b6a3f00546591fbe1..cf16ea639d51f61294f5382a326ebd19610b6cc7 100644
 --- a/cmds/Android.bp
 +++ b/cmds/Android.bp
 @@ -49,6 +49,13 @@ cc_binary {
@@ -561,7 +564,7 @@ index 0cd78f6..cf16ea6 100644
  	],
  	init_rc: [
 diff --git a/cmds/evgrab.rc b/cmds/evgrab.rc
-index adf0ff4..67f3494 100644
+index adf0ff410122ca2f58488bf72f56064c529552e8..67f34949aba3e0693a93f730161bd5df51ece776 100644
 --- a/cmds/evgrab.rc
 +++ b/cmds/evgrab.rc
 @@ -2,6 +2,7 @@ on property:sys.boot_completed=1
@@ -573,7 +576,7 @@ index adf0ff4..67f3494 100644
      disabled
      oneshot
 diff --git a/cmds/oplus-alert-slider.rc b/cmds/oplus-alert-slider.rc
-index e895b5a..5476af4 100644
+index e895b5a18d4029049e79455cec70f53bd9c65c42..5476af41136b29ca0ee270a812e0dbd713f47ce9 100644
 --- a/cmds/oplus-alert-slider.rc
 +++ b/cmds/oplus-alert-slider.rc
 @@ -1,4 +1,5 @@
@@ -583,7 +586,7 @@ index e895b5a..5476af4 100644
      oneshot
      class main
 diff --git a/cmds/qcom-atel-ready.cpp b/cmds/qcom-atel-ready.cpp
-index 08a4fe9..6bcd410 100644
+index 08a4fe9e908084b620dba25099aeed54fae9aa0d..6bcd41034a58410943c12eb0a1556fdf2c1ccb4c 100644
 --- a/cmds/qcom-atel-ready.cpp
 +++ b/cmds/qcom-atel-ready.cpp
 @@ -1,12 +1,17 @@
@@ -692,7 +695,7 @@ index 08a4fe9..6bcd410 100644
  
 diff --git a/cmds/rtc-poweron.cpp b/cmds/rtc-poweron.cpp
 new file mode 100644
-index 0000000..81d3ec9
+index 0000000000000000000000000000000000000000..81d3ec99184fae47d3cb0dc67b2a4a6f30d51c02
 --- /dev/null
 +++ b/cmds/rtc-poweron.cpp
 @@ -0,0 +1,82 @@
@@ -779,7 +782,7 @@ index 0000000..81d3ec9
 +    return 1;
 +}
 diff --git a/files/adbd.rc b/files/adbd.rc
-index 55b3311..f3baf2e 100644
+index 55b33115bee1fe30e1fcd836156dac89b03c9f3b..f3baf2e6c3a87bfdb82b67bf00c93dcea02d3c44 100644
 --- a/files/adbd.rc
 +++ b/files/adbd.rc
 @@ -1,4 +1,5 @@
@@ -789,7 +792,7 @@ index 55b3311..f3baf2e 100644
  	socket adbd stream 660 system system
  	disabled
 diff --git a/hal/oplus-fp/BiometricsFingerprint.cpp b/hal/oplus-fp/BiometricsFingerprint.cpp
-index 9f4a18a..5ff4f0b 100644
+index 9f4a18a9ef47223e3c7da3e29a783bb9c922503a..5ff4f0b21776402017e9c6525167f0193e706f19 100644
 --- a/hal/oplus-fp/BiometricsFingerprint.cpp
 +++ b/hal/oplus-fp/BiometricsFingerprint.cpp
 @@ -24,6 +24,12 @@
@@ -903,7 +906,7 @@ index 9f4a18a..5ff4f0b 100644
  
  Return<RequestStatus> BiometricsFingerprint::OplusToAOSPRequestStatus(vendor::oplus::hardware::biometrics::fingerprint::V2_1::RequestStatus req) {
 diff --git a/hal/oplus-fp/BiometricsFingerprint.h b/hal/oplus-fp/BiometricsFingerprint.h
-index 487192a..149d4cd 100644
+index 487192abc10c4cd28ffd7f15617364a0fb930cc7..149d4cd1d2678f9eb3d16acdd65bf41b5dadcb11 100644
 --- a/hal/oplus-fp/BiometricsFingerprint.h
 +++ b/hal/oplus-fp/BiometricsFingerprint.h
 @@ -50,6 +50,10 @@ struct BiometricsFingerprint : public IBiometricsFingerprint {
@@ -926,7 +929,7 @@ index 487192a..149d4cd 100644
      static Return<RequestStatus> OplusToAOSPRequestStatus(vendor::oplus::hardware::biometrics::fingerprint::V2_1::RequestStatus req);
  };
 diff --git a/hal/oplus-fp/service.cpp b/hal/oplus-fp/service.cpp
-index 4b7623e..6d50851 100644
+index 4b7623eb8dfb7279d32f2431ccf2ff89bff0d5ce..6d5085134230239978ccdf5b3d1563330b9da347 100644
 --- a/hal/oplus-fp/service.cpp
 +++ b/hal/oplus-fp/service.cpp
 @@ -43,6 +43,11 @@ int main() {
@@ -942,7 +945,7 @@ index 4b7623e..6d50851 100644
      if (status != OK) {
          LOG(ERROR) << "Could not register service for Fingerprint HAL Adapter BiometricsFingerprint Iface ("
 diff --git a/hal/oppo-fp/BiometricsFingerprint.cpp b/hal/oppo-fp/BiometricsFingerprint.cpp
-index ab4a376..60719d8 100644
+index ab4a376e2e2684defed04d22fd9fcd276940f7fc..60719d8e992d8f03c26dd85f87d5b2acdb86188f 100644
 --- a/hal/oppo-fp/BiometricsFingerprint.cpp
 +++ b/hal/oppo-fp/BiometricsFingerprint.cpp
 @@ -24,6 +24,8 @@
@@ -975,7 +978,7 @@ index ab4a376..60719d8 100644
          if(mOppoBiometricsFingerprint != nullptr) break;
 diff --git a/ion.rc b/ion.rc
 new file mode 100644
-index 0000000..b277579
+index 0000000000000000000000000000000000000000..b27757926170d2613865b8c91245175a99089df6
 --- /dev/null
 +++ b/ion.rc
 @@ -0,0 +1,8 @@
@@ -988,7 +991,7 @@ index 0000000..b277579
 +    restorecon /dev/ion
 +    chmod 0666 /dev/ion
 diff --git a/lineage.mk b/lineage.mk
-index 172bb01..3805d4a 100644
+index 172bb012af4e1e21bcfdf25476583b88fd005507..3805d4af97ec01ffa16f71532c634637e9501b95 100644
 --- a/lineage.mk
 +++ b/lineage.mk
 @@ -1,3 +1,47 @@
@@ -1040,7 +1043,7 @@ index 172bb01..3805d4a 100644
 +# VELIQEN music player and audio effects panel
 +PRODUCT_PACKAGES += Twelve AudioFX
 diff --git a/ota/phh-ota.rc b/ota/phh-ota.rc
-index c6c5814..d09d614 100644
+index c6c5814a985f1e614489b770a81b45f249b63e41..d09d6144c9d5295ce6ba2dd63afac58dc3185e51 100644
 --- a/ota/phh-ota.rc
 +++ b/ota/phh-ota.rc
 @@ -1,9 +1,11 @@
@@ -104993,7 +104996,7 @@ HcmV?d00001
 
 diff --git a/overlay/frameworks/base/core/res/res/values/veliqen_wallpaper.xml b/overlay/frameworks/base/core/res/res/values/veliqen_wallpaper.xml
 new file mode 100644
-index 0000000..045e125
+index 0000000000000000000000000000000000000000..045e125f3d8dad8668061d471dd9869e29e4713a
 --- /dev/null
 +++ b/overlay/frameworks/base/core/res/res/values/veliqen_wallpaper.xml
 @@ -0,0 +1,3 @@
@@ -105001,7 +105004,7 @@ index 0000000..045e125
 +<resources>
 +</resources>
 diff --git a/phh-on-boot.sh b/phh-on-boot.sh
-index d2d5b0a..8b155fa 100644
+index d2d5b0a5611d97341886cc52a3ec13426c2d2326..8b155fae54e2c1b98fb933ae8c7ad2298e10f78b 100644
 --- a/phh-on-boot.sh
 +++ b/phh-on-boot.sh
 @@ -1,10 +1,83 @@
@@ -105155,7 +105158,7 @@ index d2d5b0a..8b155fa 100644
 +    killall camerahalserver cameraserver 2>/dev/null || true
 +fi
 diff --git a/phh-on-data.sh b/phh-on-data.sh
-index 472d16e..aca4fff 100644
+index 472d16ea8997af3235138a6fcf39b11dc689907b..aca4fffe7926a24bcfc53e5c11328ba77311d2c6 100644
 --- a/phh-on-data.sh
 +++ b/phh-on-data.sh
 @@ -2,6 +2,21 @@
@@ -105181,7 +105184,7 @@ index 472d16e..aca4fff 100644
  if getprop persist.sys.phh.no_vendor_overlay |grep -q true;then
  	for part in odm vendor;do
 diff --git a/phh-prop-handler.sh b/phh-prop-handler.sh
-index d036f24..4484cd7 100644
+index d036f2499281f8f9218e7003841719c83e7e2bb5..4484cd7378af8a719f80e7ab05755b0b41821ec4 100644
 --- a/phh-prop-handler.sh
 +++ b/phh-prop-handler.sh
 @@ -70,6 +70,32 @@ restartAudio() {
@@ -105320,7 +105323,7 @@ index d036f24..4484cd7 100644
      exit
 diff --git a/power-mode-monitor.sh b/power-mode-monitor.sh
 new file mode 100755
-index 0000000..bd2ca2d
+index 0000000000000000000000000000000000000000..bd2ca2d1de8b4baeb4e600982e9d1664e57ad960
 --- /dev/null
 +++ b/power-mode-monitor.sh
 @@ -0,0 +1,58 @@
@@ -105383,7 +105386,7 @@ index 0000000..bd2ca2d
 +
 +log -t power-mode-monitor "finished after $((MAX_LOOPS * INTERVAL))s (prop=$(getprop "$PROP"))"
 diff --git a/remote/phh-remotectl.rc b/remote/phh-remotectl.rc
-index 3e7aec1..dbfda94 100644
+index 3e7aec162d622bb1d12b476045a6432cc2584d43..dbfda940b7ffffd0a6edec5f8aa9a99c2b870e52 100644
 --- a/remote/phh-remotectl.rc
 +++ b/remote/phh-remotectl.rc
 @@ -10,4 +10,5 @@ on property:persist.sys.phh.remote=false
@@ -105393,7 +105396,7 @@ index 3e7aec1..dbfda94 100644
 +    user root
     seclabel u:r:phhsu_daemon:s0
 diff --git a/rw-system.sh b/rw-system.sh
-index a0ca472..c417270 100644
+index a0ca472190fc2842bb1d9de74b4c2cc4193945fb..c417270c470f7ffed2ec9c1a5844297e6955f91b 100644
 --- a/rw-system.sh
 +++ b/rw-system.sh
 @@ -54,6 +54,21 @@ fi
@@ -105753,7 +105756,7 @@ index a0ca472..c417270 100644
  # Samsung's sw Codec2 service seccomp policy only allows mremap with
  # MREMAP_MAYMOVE|MREMAP_FIXED, but the current bionic allocator uses other
 diff --git a/sepolicy/file_contexts b/sepolicy/file_contexts
-index beb639a..8439aa9 100644
+index beb639a712de09e0227f2172e085ae823ad5e5ff..8439aa9cac1b62deae3f4bde1020e63ce67c64b9 100644
 --- a/sepolicy/file_contexts
 +++ b/sepolicy/file_contexts
 @@ -1,11 +1,22 @@
@@ -105781,7 +105784,7 @@ index beb639a..8439aa9 100644
  /bt_firmware(/.*)?      u:object_r:bt_firmware_file:s0
  
 diff --git a/sepolicy/genfs_contexts b/sepolicy/genfs_contexts
-index 56e8950..555d7fa 100644
+index 56e8950a958247a9a881abe6365354d7465ee69c..555d7fae489fb336a3e0c3799723141bf10dd8be 100644
 --- a/sepolicy/genfs_contexts
 +++ b/sepolicy/genfs_contexts
 @@ -1 +1,4 @@
@@ -105790,7 +105793,7 @@ index 56e8950..555d7fa 100644
 +genfscon sysfs /bus/spi/drivers/fpga_spi u:object_r:sysfs_fpga_spi:s0
 +genfscon sysfs /nds03_ctrl u:object_r:sysfs_nds03:s0
 diff --git a/sepolicy/hal.te b/sepolicy/hal.te
-index cb44422..51eae48 100644
+index cb44422d07615be9d183f910427f70c2fac838f5..51eae487e5b3653f6475c94a82f8840fbdc09d9d 100644
 --- a/sepolicy/hal.te
 +++ b/sepolicy/hal.te
 @@ -1,10 +1,36 @@
@@ -105833,7 +105836,7 @@ index cb44422..51eae48 100644
 +allow vendor_init system_prop:property_service set;
 +allow vendor_init default_prop:property_service set;
 diff --git a/sepolicy/hal_audio_sysbta.te b/sepolicy/hal_audio_sysbta.te
-index d871ed3..a9ddb76 100644
+index d871ed3b93b396e84275ea43b30a7e2a3a36b00d..a9ddb766b973bbd0b42e17b56d724419faab8910 100644
 --- a/sepolicy/hal_audio_sysbta.te
 +++ b/sepolicy/hal_audio_sysbta.te
 @@ -8,3 +8,6 @@ hal_client_domain(hal_audio_sysbta, hal_allocator)
@@ -105844,7 +105847,7 @@ index d871ed3..a9ddb76 100644
 +# AIDL IModule stream workers run at audio priority
 +allow hal_audio_sysbta self:global_capability_class_set sys_nice;
 diff --git a/sepolicy/huawei.te b/sepolicy/huawei.te
-index 2988ed6..030dcac 100644
+index 2988ed6d4a0b816f4e411598d6a03fda2e5cb66d..030dcace509643f41d202005f688fb8f0ba361c6 100644
 --- a/sepolicy/huawei.te
 +++ b/sepolicy/huawei.te
 @@ -1,8 +1,7 @@
@@ -105867,7 +105870,7 @@ index 2988ed6..030dcac 100644
  # This is use exclusively for init to relabel /dev/selinux from tmpfs to device
  allow kernel tmpfs:{ dir file } relabelfrom;
 diff --git a/sepolicy/init.te b/sepolicy/init.te
-index 42f5bf5..1b33d07 100644
+index 42f5bf5efdc7040ee1cb245bde5173f8fa3909b3..1b33d070c92ecfca01b02df705cca669fbd1f9ee 100644
 --- a/sepolicy/init.te
 +++ b/sepolicy/init.te
 @@ -1,5 +1,5 @@
@@ -105878,7 +105881,7 @@ index 42f5bf5..1b33d07 100644
  #This is used on Huawei devices to f2fs data partition
  allow init userdata_block_device:blk_file relabelto;
 diff --git a/sepolicy/mediatek.te b/sepolicy/mediatek.te
-index 0344d0f..fcacbff 100644
+index 0344d0ffbcd7b634c57a3546250faee42075321d..fcacbff9bb35a03ed09db7cb6e49324737c63011 100644
 --- a/sepolicy/mediatek.te
 +++ b/sepolicy/mediatek.te
 @@ -6,24 +6,57 @@ allow init mnt_product_file:dir mounton;
@@ -105944,7 +105947,7 @@ index 0344d0f..fcacbff 100644
 +allow hal_fingerprint_default silead_fpd_data_file:dir create_dir_perms;
 +allow hal_fingerprint_default silead_fpd_data_file:file create_file_perms;
 diff --git a/sepolicy/oppo.te b/sepolicy/oppo.te
-index e43887c..a62bb63 100644
+index e43887ccef0495084a66d149651c045fad6d8afd..a62bb6323c6954901b402458ab3de1184a2f03f4 100644
 --- a/sepolicy/oppo.te
 +++ b/sepolicy/oppo.te
 @@ -8,3 +8,9 @@ allow hal_fingerprint_oplus vendor_default_prop:property_service set;
@@ -105958,7 +105961,7 @@ index e43887c..a62bb63 100644
 +set_prop(system_app, phh_oplus_prop);
 +set_prop(platform_app, phh_oplus_prop);
 diff --git a/sepolicy/property_contexts b/sepolicy/property_contexts
-index 185a08b..8e13ada 100644
+index 185a08bc3442cbc6d9bed0c593222500bfc6c696..8e13ada8a422ebbdaed2bd809965a14c69587036 100644
 --- a/sepolicy/property_contexts
 +++ b/sepolicy/property_contexts
 @@ -1,2 +1,8 @@
@@ -105971,7 +105974,7 @@ index 185a08b..8e13ada 100644
 +persist.sys.veliqen.setup_processor u:object_r:veliqen_setup_processor_prop:s0 exact enum mediatek snapdragon unisoc
 +sys.veliqen.power_on. u:object_r:veliqen_power_on_prop:s0 prefix string
 diff --git a/sepolicy/samsung.te b/sepolicy/samsung.te
-index 7dee392..8b3b8fd 100644
+index 7dee39246a1c4e0d62a7d3809b74aa8af08c03f4..8b3b8fdacbbd87f1f04ad1b3db2746a195a880d2 100644
 --- a/sepolicy/samsung.te
 +++ b/sepolicy/samsung.te
 @@ -4,6 +4,33 @@ set_prop(system_server, boot_prop);
@@ -106022,7 +106025,7 @@ index 7dee392..8b3b8fd 100644
 +type hal_bluetooth_default, domain;
 +allow hal_bluetooth_default vendor_default_prop:property_service set;
 diff --git a/sepolicy/service_contexts b/sepolicy/service_contexts
-index 75491c6..2d87aa6 100644
+index 75491c6ae43547fb3008697119e0addb1b9fa244..2d87aa60fe5180d7559118501ea35a82f540fd02 100644
 --- a/sepolicy/service_contexts
 +++ b/sepolicy/service_contexts
 @@ -11,6 +11,7 @@ mtkIms                                    u:object_r:radio_service:s0
@@ -106034,7 +106037,7 @@ index 75491c6..2d87aa6 100644
  # Fingerprint
  android.hardware.biometrics.fingerprint.IFingerprint/defaultHIDL     u:object_r:fingerprint_hidl_service:s0
 diff --git a/sepolicy/su.te b/sepolicy/su.te
-index f8829cd..f9aa75e 100644
+index f8829cd5087d47aef74849b8ad3ac511563ffc74..f9aa75e6dde8b5f0b9a08d91c2aadb99bc7350fb 100644
 --- a/sepolicy/su.te
 +++ b/sepolicy/su.te
 @@ -1,12 +1,12 @@
@@ -106081,7 +106084,7 @@ index f8829cd..f9aa75e 100644
  allow phhsu_daemon app_data_file:dir rw_dir_perms;
  allow phhsu_daemon app_data_file:file { rwx_file_perms create rename setattr unlink };
 diff --git a/sepolicy/treble_app.te b/sepolicy/treble_app.te
-index 4bed5f1..1f5e90e 100644
+index 4bed5f1b33d46641d5b7dcfb2ce731be53836a10..1f5e90ebfe001eb2318c7bc0031f525cc1a9172a 100644
 --- a/sepolicy/treble_app.te
 +++ b/sepolicy/treble_app.te
 @@ -39,3 +39,14 @@ binder_call(system_app, hal_gesturewake_default);
@@ -106101,7 +106104,7 @@ index 4bed5f1..1f5e90e 100644
 +allow system_app sysfs_nds03:file r_file_perms;
 diff --git a/sepolicy/veliqen_power_schedule.te b/sepolicy/veliqen_power_schedule.te
 new file mode 100644
-index 0000000..4bac604
+index 0000000000000000000000000000000000000000..4bac6046de0f3a004f745916afd90ecde24b279f
 --- /dev/null
 +++ b/sepolicy/veliqen_power_schedule.te
 @@ -0,0 +1,3 @@
@@ -106110,7 +106113,7 @@ index 0000000..4bac604
 +get_prop(shell, veliqen_power_on_prop)
 diff --git a/sepolicy/veliqen_setup_processor.te b/sepolicy/veliqen_setup_processor.te
 new file mode 100644
-index 0000000..2795ef3
+index 0000000000000000000000000000000000000000..2795ef3f77680a9e0dab949e3cfb34227fbf4444
 --- /dev/null
 +++ b/sepolicy/veliqen_setup_processor.te
 @@ -0,0 +1,5 @@
@@ -106120,7 +106123,7 @@ index 0000000..2795ef3
 +
 +get_prop(shell, veliqen_setup_processor_prop)
 diff --git a/sepolicy/vndk_detect.te b/sepolicy/vndk_detect.te
-index 797094a..7012000 100644
+index 797094acdc3cd92b9de5f6dc589bbaccb74238a0..701200042a340d2caa2a417be75d027c8175b5da 100644
 --- a/sepolicy/vndk_detect.te
 +++ b/sepolicy/vndk_detect.te
 @@ -1,5 +1,5 @@
@@ -106131,7 +106134,7 @@ index 797094a..7012000 100644
  init_daemon_domain(vndk_detect);
  allow vndk_detect sepolicy_file:file r_file_perms;
 diff --git a/sepolicy/xiaomi.te b/sepolicy/xiaomi.te
-index 4d7d20a..f9412c0 100644
+index 4d7d20a043199fe7740ec8678703da2d12ae2c02..f9412c0fc4b36159f8cd833afb6582746f8b1a8c 100644
 --- a/sepolicy/xiaomi.te
 +++ b/sepolicy/xiaomi.te
 @@ -10,3 +10,9 @@ allow shell sysfs_tp_fodstatus:file getattr;
@@ -106145,7 +106148,7 @@ index 4d7d20a..f9412c0 100644
 +type vendor_fp_prop, property_type;
 +allow vendor_touch_init_shell vendor_fp_prop:property_service set;
 diff --git a/su/su.rc b/su/su.rc
-index 935bdde..70d76ea 100644
+index 935bddec34259495a7ac199fff9dae51863edf58..70d76ea52cca2be3f04cce98642a5b4a0a5497aa 100644
 --- a/su/su.rc
 +++ b/su/su.rc
 @@ -1,2 +1,3 @@
@@ -106153,7 +106156,7 @@ index 935bdde..70d76ea 100644
 +    user root
      class main
 diff --git a/system.prop b/system.prop
-index f3c0c45..ce90ab7 100644
+index f3c0c45b7a76de85ae2b93f30b38c2cf5c9d38a8..ce90ab7ad97d5455cce60d35656d6f32d3d512c6 100644
 --- a/system.prop
 +++ b/system.prop
 @@ -1,4 +1,4 @@
@@ -106202,7 +106205,7 @@ index f3c0c45..ce90ab7 100644
 +# because vendor build.prop is read after system build.prop.
 +ro.surface_flinger.supports_background_blur=1
 diff --git a/tdgsi_arm64_ab/BoardConfig.mk b/tdgsi_arm64_ab/BoardConfig.mk
-index 2fddc52..e512d22 100644
+index 2fddc5240c4a44e9a7dbed945b29fd9e1489f3e4..e512d22f2ba471f5ccef023db9fda20c05780338 100644
 --- a/tdgsi_arm64_ab/BoardConfig.mk
 +++ b/tdgsi_arm64_ab/BoardConfig.mk
 @@ -6,3 +6,23 @@ BOARD_SYSTEMIMAGE_PARTITION_SIZE := 2147483648
@@ -106231,14 +106234,14 @@ index 2fddc52..e512d22 100644
 +TARGET_USERIMAGES_USE_EXT4 := true
 diff --git a/veliqen-debug/adb_keys b/veliqen-debug/adb_keys
 new file mode 100644
-index 0000000..63c1118
+index 0000000000000000000000000000000000000000..63c11188f9e5a5659e8ea3870d14a0b3d1883bc6
 --- /dev/null
 +++ b/veliqen-debug/adb_keys
 @@ -0,0 +1 @@
 +QAAAAL/hcMTB8d9D/iGM5Dr2EDLeUV6lCrb6CIo72K5Iz5cy3Vj69QU+3ZVWWnYjsT6BiAHdfp4DDVS0Fu9XwgHdGv6XFk02qVDKQviEVyE/DMqUd/RcwJVjFAYFCsYFgeOAzMQBEVL/aW1UAeTRi/PvW2Cr4g7+ObG1bq0l09kIJPCydTCDjxKkOsPzw+ANYZY3ntGJqAgwnHSTQPeA05DkoFV/Sp8StLgcGdBaQLH0xGCOfEV7hJeEc7gTG/vKCQnhuVad8DDPTOujMFYf/QVd0tQxiaOkTZ9HKRNwoKd3+o/mB+wAWPr4B3Dk6UZQvHs2Ad3YLNGmsco1Z46XwkneDWxwV5+/+HM5I3fZh5Wt48OuVxhX5qiayo9GSWvo1iCcSkQ6d1UOBp+D9UxJZFyDggK6Nl1I1Md4cO0i4bmtpaz9Ciun1rsSw3ujv5Qs47YBENSMpn6CFNWUHuXIWVSNTG4olEcGhswKnK+E7r8svVmIV+x6v3KpYZ/m973W8mwS9QFnybGkTrr3G2k+e7fKZ/EwSY70GcoehwoyJv1+w3ZxZi5MHkmFxWHQ89l1kl8LttaycUoh6AEnY5q84TSdOxYZpaEeeb5a7z4qUdGK8SFFQeZ8zzgkNfSwO+YFnBr61XRhDz75/GkCx7CBkpZI9RVlK/a86PkEacRIvMOoEhnb3jQjgwEAAQA= michael@michael-LL6FAW-09
 \ No newline at end of file
 diff --git a/vndk-detect b/vndk-detect
-index db19f19..75f69e9 100644
+index db19f19cae21acc697957a062d6a05dc619adb6a..75f69e9725f5e31cbbc4dca6210e8e96ff445558 100644
 --- a/vndk-detect
 +++ b/vndk-detect
 @@ -9,6 +9,23 @@ while read version;do
@@ -106266,7 +106269,7 @@ index db19f19..75f69e9 100644
  	if mount -o bind /mnt/phh/empty /sbin/adbd;then
  		setprop sys.phh.five true
 diff --git a/vndk.rc b/vndk.rc
-index 2f56680..97bfa03 100644
+index 2f566803088dbfab0964d629608ddb16b2f1c71b..97bfa03765bdc4fef99e9912ea148d102d21a2be 100644
 --- a/vndk.rc
 +++ b/vndk.rc
 @@ -13,11 +13,19 @@ on early-boot

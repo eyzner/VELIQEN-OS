@@ -6,7 +6,7 @@ build/release	c85f4aebe46714235599a9bd6430a0fe30c6e8d5	3	8	2	patches/build_relea
 build/soong	e25cd8c9937ec7a739a209a310986064d4785dce	2	27	2	patches/build_soong.patch
 device/generic/common	2daf417b6d1ed7c43e45ad166343b9792a3b06f6	1	1	1	patches/device_generic_common.patch
 device/lineage/atv	24042ea763730b9968670b0f9bb6db3fc1a2b060	1	0	3	patches/device_lineage_atv.patch
-device/phh/treble	ad694645eb591f00b3acced10b546397812435ec	69	1332	79	patches/device_phh_treble.patch
+device/phh/treble	ad694645eb591f00b3acced10b546397812435ec	69	1335	79	patches/device_phh_treble.patch
 device/qcom/sepolicy	98d96fe9b1f4ea0b35a8bb5ce0ac2ae3bf766647	2	5	0	patches/device_qcom_sepolicy.patch
 device/qcom/sepolicy_vndr/legacy-um	d8b5ffdf51074f0931096991d9e9a9294ad31c98	5	107	62	patches/device_qcom_sepolicy_vndr_legacy-um.patch
 device/qcom/sepolicy_vndr/sm8450	a6bcda4da1e7fc3677c61b24495e00671294dfc5	1	4	0	patches/device_qcom_sepolicy_vndr_sm8450.patch
@@ -21,8 +21,8 @@ external/libjxl	8f6c04effd294e395427e0bac642145e0fa28712	1	0	1	patches/external_
 external/openthread	39a30a1f966eebc95599d22550e904a6d2568d64	1	2	2	patches/external_openthread.patch
 external/selinux	fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4	8	142	17	patches/external_selinux.patch
 external/setupcompat	15f79d6014e9cc3c70819d81ccb70687ed2dab28	2	15	0	patches/external_setupcompat.patch
-frameworks/av	ae8bda2e78587e102674a90c4f473c5653c863dd	31	1307	64	patches/frameworks_av.patch
-frameworks/base	2944bd692daa13ad76fdf9a1914f15d62b2f846f	270	11792	613	patches/frameworks_base.patch
+frameworks/av	ae8bda2e78587e102674a90c4f473c5653c863dd	33	1350	66	patches/frameworks_av.patch
+frameworks/base	2944bd692daa13ad76fdf9a1914f15d62b2f846f	271	11829	614	patches/frameworks_base.patch
 frameworks/native	2366c0f273df2d37a667e96c1c267d3459bf4568	55	760	43	patches/frameworks_native.patch
 frameworks/opt/net/ims	314c843f3627f936c46c9e6d61cb30017bd71fd3	2	49	0	patches/frameworks_opt_net_ims.patch
 frameworks/opt/telephony	3e3411c08a55b32f42dd5d7cbcd10bc33c12f705	14	467	6	patches/frameworks_opt_telephony.patch
@@ -49,7 +49,7 @@ packages/apps/Canvas	f052bbe094a76ef42cd744c338a0c9fdf82599ec	1	0	18	patches/pac
 packages/apps/Car/Settings	803cf48af7c2d2b5be18c59470a3c44bb5afe681	2	448	852	patches/packages_apps_Car_Settings.patch
 packages/apps/Contacts	117939bb307da6953448ee26d08f65a2526862c9	34	228	291	patches/packages_apps_Contacts.patch
 packages/apps/DeskClock	1ecb2d712df706066438973c82c2312695c5cb00	88	2053	421	patches/packages_apps_DeskClock.patch
-packages/apps/Dialer	c628530c872f618521f5c1bde9aa101e8687124f	46	323	75	patches/packages_apps_Dialer.patch
+packages/apps/Dialer	c628530c872f618521f5c1bde9aa101e8687124f	75	1220	80	patches/packages_apps_Dialer.patch
 packages/apps/DocumentsUI	b7e7415db70ceb7d51e539dab36cb59e716698ca	22	155	209	patches/packages_apps_DocumentsUI.patch
 packages/apps/Etar	8173ec802ed046d1670ec03962e686e393a85335	17	131	194	patches/packages_apps_Etar.patch
 packages/apps/ExactCalculator	f389b50e25aa159f260c80628d1c2f89b86152d3	17	38	28	patches/packages_apps_ExactCalculator.patch
@@ -64,7 +64,7 @@ packages/apps/MusicFX	f77abb40ac7fe8cafb41b3856eca7a8943dadc76	5	9	1	patches/pac
 packages/apps/QcRilAm	dc599b67cc1e7e9a62ca15eef605e3b2546d0d42	2	105	65	patches/packages_apps_QcRilAm.patch
 packages/apps/Recorder	28c19e7e57839cb28c924b2bea9f34846966e6ca	87	2028	158	patches/packages_apps_Recorder.patch
 packages/apps/Seedvault	cd6ab3fa1631d8c230b16a66239faca1e370b27e	5	9	1	patches/packages_apps_Seedvault.patch
-packages/apps/Settings	43296e921508de6d1152c3b44d736bd528d09ff3	444	15545	5904	patches/packages_apps_Settings.patch
+packages/apps/Settings	43296e921508de6d1152c3b44d736bd528d09ff3	461	15700	5906	patches/packages_apps_Settings.patch
 packages/apps/SettingsIntelligence	cd1325fdb721479d6936b3b045a13107584fd134	1	27	1	patches/packages_apps_SettingsIntelligence.patch
 packages/apps/SetupWizard	4465a90710837dae1308a60423c2f506a23c5401	78	3868	526	patches/packages_apps_SetupWizard.patch
 packages/apps/Stk	e151371efea4f06f1ef54f0bbf58524d76c84c88	4	13	3	patches/packages_apps_Stk.patch

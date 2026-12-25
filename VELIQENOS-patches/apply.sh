@@ -1,5 +1,5 @@
 #!/bin/bash
-# VELIQEN OS changes over LineageOS 24 (lineage-24.0), 2026-12-24 (26-12-24B).
+# VELIQEN OS changes over LineageOS 24 (lineage-24.0), 2026-12-25.
 #
 # Usage: ./apply.sh /path/to/lineage-24.0/tree
 #

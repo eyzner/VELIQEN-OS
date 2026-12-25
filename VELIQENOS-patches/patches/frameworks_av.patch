@@ -223,6 +223,30 @@ index 458ac9c9e4ff4334b769b5626ff81bccdf3de166..b49b6f706fdd92e7e28f9806e30778ad
      Mutex::Autolock _l(mLock);
  
      status_t err = mOwner->freeNode(this);
+diff --git a/services/audiopolicy/common/managerdefinitions/include/DeviceDescriptor.h b/services/audiopolicy/common/managerdefinitions/include/DeviceDescriptor.h
+index 9e4a735894e7cc7266903f5a6d4a41fa00a8e9c7..231f8fa8b01258a99968d4da85879402ab72ee44 100644
+--- a/services/audiopolicy/common/managerdefinitions/include/DeviceDescriptor.h
++++ b/services/audiopolicy/common/managerdefinitions/include/DeviceDescriptor.h
+@@ -65,6 +65,11 @@ public:
+     void setDynamic() { mIsDynamic = true; }
+     bool isDynamic() const { return mIsDynamic; }
+ 
++    // VELIQEN: kept for capture although the HAL refused to open it at start; call routing
++    // treats it as absent.
++    void setCaptureOnly() { mCaptureOnly = true; }
++    bool isCaptureOnly() const { return mCaptureOnly; }
++
+     // PolicyAudioPortConfig
+     virtual sp<PolicyAudioPort> getPolicyAudioPort() const {
+         return static_cast<PolicyAudioPort*>(const_cast<DeviceDescriptor*>(this));
+@@ -109,6 +114,7 @@ private:
+     std::string mTagName; // Unique human readable identifier for a device port found in conf file.
+     audio_format_t      mCurrentEncodedFormat;
+     bool                mIsDynamic = false;
++    bool                mCaptureOnly = false;
+     std::string         mDeclaredAddress; // Original device address
+     std::optional<audio_config_base_t> mPreferredConfig;
+     int mPreferredConfigUsedCount = 0;
 diff --git a/services/audiopolicy/common/managerdefinitions/include/HwModule.h b/services/audiopolicy/common/managerdefinitions/include/HwModule.h
 index 0c695fd7cdd9222df74445944b29c3de9fd0dfaa..f3b75771eac5cc0eda60ed7e7152d39b8027a95b 100644
 --- a/services/audiopolicy/common/managerdefinitions/include/HwModule.h
@@ -354,7 +378,7 @@ index ca2b2775e76b60f5db1018ee528efb69c50d6b0f..93702bfd81874c8dcccb1195b3693d57
  }
  
 diff --git a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
-index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3779e1450 100644
+index 6f19a7a145963238fa90d69746963d44becb916d..660f86a7fa743f5283fa1981d65458393d856103 100644
 --- a/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
 +++ b/services/audiopolicy/common/managerdefinitions/src/Serializer.cpp
 @@ -22,9 +22,12 @@
@@ -504,7 +528,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
      std::string sourcesAttr = getXmlAttribute(cur, Attributes::sources);
      if (sourcesAttr.empty()) {
          ALOGE("%s: No %s found", __func__, Attributes::sources);
-@@ -644,7 +688,20 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
+@@ -644,7 +688,29 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
          if (strlen(devTag) != 0) {
              sp<PolicyAudioPort> source = ctx->findPortByTagName(devTag);
              if (source == NULL) {
@@ -517,8 +541,17 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
 +                source = NULL;
 +            } else if (disableVoiceCallIn && strcmp(devTag, "Voice Call In") == 0 &&
 +                      (sinkAttr == "voice tx" || sinkAttr == "voice_tx")) {
-+                ALOGW("Skipping route source \"%s\" as it breaks audio on calls", devTag);
-+                source = NULL;
++                // VELIQEN: keep the source for call recording, as capture only: call routing
++                // still treats the device as absent, which is what keeps call audio working.
++                sp<DeviceDescriptor> voiceCallIn =
++                        ctx->getDeclaredDevices().getDeviceFromTagName(devTag);
++                if (voiceCallIn != nullptr) {
++                    ALOGI("Route source \"%s\" kept for call recording only", devTag);
++                    voiceCallIn->setCaptureOnly();
++                } else {
++                    ALOGW("Skipping route source \"%s\" as it breaks audio on calls", devTag);
++                    source = NULL;
++                }
 +            }
 +
 +            if (source == NULL) {
@@ -526,7 +559,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
                      ALOGE("%s: no source found with name \"%s\"", __func__, devTag);
                      return BAD_VALUE;
                  } else {
-@@ -667,6 +724,98 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
+@@ -667,6 +733,98 @@ std::variant<status_t, RouteTraits::Element> PolicySerializer::deserialize<Route
      return route;
  }
  
@@ -625,7 +658,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
  template<>
  std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<ModuleTraits>(
          const xmlNode *cur, ModuleTraits::PtrSerializingCtx ctx)
-@@ -682,6 +831,7 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
+@@ -682,6 +840,7 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
          ALOGE("%s: No %s found", __func__, Attributes::name);
          return BAD_VALUE;
      }
@@ -633,7 +666,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
      uint32_t versionMajor = 0, versionMinor = 0;
      std::string versionLiteral = getXmlAttribute(cur, Attributes::version);
      if (!versionLiteral.empty()) {
-@@ -707,6 +857,25 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
+@@ -707,6 +866,25 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
      if (status != NO_ERROR) {
          return status;
      }
@@ -659,7 +692,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
      module->setDeclaredDevices(devicePorts);
  
      RouteTraits::Collection routes;
-@@ -714,6 +883,7 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
+@@ -714,6 +892,7 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
      if (status != NO_ERROR) {
          return status;
      }
@@ -667,7 +700,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
      module->setRoutes(routes);
  
      for (const xmlNode *children = cur->xmlChildrenNode; children != NULL;
-@@ -766,6 +936,14 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
+@@ -766,6 +945,14 @@ std::variant<status_t, ModuleTraits::Element> PolicySerializer::deserialize<Modu
              }
          }
      }
@@ -682,7 +715,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
      return module;
  }
  
-@@ -888,6 +1066,20 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
+@@ -888,6 +1075,20 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
                  __func__, version.c_str());
          return BAD_VALUE;
      }
@@ -703,7 +736,7 @@ index 6f19a7a145963238fa90d69746963d44becb916d..1cc9bd7c875143c494c17c07d20a9ab3
      // Let's deserialize children
      // Modules
      ModuleTraits::Collection modules;
-@@ -895,6 +1087,33 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
+@@ -895,6 +1096,33 @@ status_t PolicySerializer::deserialize(const char *configFile, AudioPolicyConfig
      if (status != NO_ERROR) {
          return status;
      }
@@ -1063,8 +1096,24 @@ index 2aa57b4b353f940fcba47fb735a3cf13621ccded..a4f42e3a28d5e864ba2470c6524d4133
      } else {
          ALOGE("No readable audio policy config file found");
          return BAD_VALUE;
+diff --git a/services/audiopolicy/enginedefault/src/Engine.cpp b/services/audiopolicy/enginedefault/src/Engine.cpp
+index 25c223b3a48ad0cdb2e9249fef24d5a3d1b2f655..1a98c71b1c579e367ad408de07430d49db21af7d 100644
+--- a/services/audiopolicy/enginedefault/src/Engine.cpp
++++ b/services/audiopolicy/enginedefault/src/Engine.cpp
+@@ -201,8 +201,9 @@ void Engine::filterOutputDevicesForStrategy(legacy_strategy strategy,
+                 availPrimaryOutputDevices.add(
+                         availableOutputDevices.getDevicesFromType(AUDIO_DEVICE_OUT_HEARING_AID));
+ 
+-                if ((availableInputDevices.getDevice(AUDIO_DEVICE_IN_TELEPHONY_RX,
+-                                                     String8(""), AUDIO_FORMAT_DEFAULT) == nullptr)
++                sp<DeviceDescriptor> telephonyRx = availableInputDevices.getDevice(
++                        AUDIO_DEVICE_IN_TELEPHONY_RX, String8(""), AUDIO_FORMAT_DEFAULT);
++                if ((telephonyRx == nullptr || telephonyRx->isCaptureOnly())
+                     || ((availPrimaryInputDevices.getDevice(
+                             txDevice, String8(""), AUDIO_FORMAT_DEFAULT) != nullptr) &&
+                      (primaryOutput->getPolicyAudioPort()->getModuleVersionMajor() < 3))) {
 diff --git a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
-index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02204265d9 100644
+index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..5539436b627506798f64c8de1b7d3174efe350c5 100644
 --- a/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
 +++ b/services/audiopolicy/managerdefault/AudioPolicyManager.cpp
 @@ -203,6 +203,7 @@ void AudioPolicyManager::addRoutableDeviceToProfiles(const sp<DeviceDescriptor>
@@ -1075,7 +1124,19 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
                  mpClientInterface->getAudioMixPort(&devicePort, &mixPort,
                                                     profile->getHalId()) == OK;
  
-@@ -807,6 +808,17 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
+@@ -758,6 +759,11 @@ DeviceVector AudioPolicyManager::selectBestRxSinkDevicesForCall(bool fromCache)
+         // retrieve Rx Source device descriptor
+         sp<DeviceDescriptor> rxSourceDevice = mAvailableInputDevices.getDevice(
+                     AUDIO_DEVICE_IN_TELEPHONY_RX, String8(), AUDIO_FORMAT_DEFAULT);
++        // VELIQEN: a capture-only telephony RX device is invisible to call routing
++        if (rxSourceDevice != nullptr && rxSourceDevice->isCaptureOnly()) {
++            rxSourceDevice = nullptr;
++            telephonyRxModule = nullptr;
++        }
+ 
+         // RX Telephony and Rx sink devices are declared by Primary Audio HAL
+         if (isPrimaryModule(telephonyRxModule) && (telephonyRxModule->getHalVersionMajor() >= 3) &&
+@@ -807,6 +813,17 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
      ALOGV("%s device rxDevice %s txDevice %s", __func__,
            rxDevices.itemAt(0)->toString().c_str(), txSourceDevice->toString().c_str());
  
@@ -1093,7 +1154,21 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
      auto telephonyRxModule =
          mHwModules.getModuleForDeviceType(AUDIO_DEVICE_IN_TELEPHONY_RX, AUDIO_FORMAT_DEFAULT);
      auto telephonyTxModule =
-@@ -829,9 +841,20 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
+@@ -816,6 +833,13 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
+         mAvailableInputDevices.getDevice(AUDIO_DEVICE_IN_TELEPHONY_RX,
+                                          String8(),
+                                          AUDIO_FORMAT_DEFAULT);
++    // VELIQEN: a capture-only telephony RX device is invisible to call routing: no device and no
++    // module, so voice calls keep the legacy routing of the primary output, which is what turns
++    // the call audio on (MediaTek)
++    if (rxSourceDevice != nullptr && rxSourceDevice->isCaptureOnly()) {
++        rxSourceDevice = nullptr;
++        telephonyRxModule = nullptr;
++    }
+     sp<DeviceDescriptor> txSinkDevice =
+         mAvailableOutputDevices.getDevice(AUDIO_DEVICE_OUT_TELEPHONY_TX,
+                                           String8(),
+@@ -829,9 +853,20 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
              ALOGE("%s() no telephony Tx and/or RX device", __func__);
              return INVALID_OPERATION;
          }
@@ -1117,7 +1192,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
      } else {
          // If the RX device is on the primary HW module, then use legacy routing method for
          // voice calls via setOutputDevice() on primary output.
-@@ -853,7 +876,14 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
+@@ -853,7 +888,14 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
          }
          muteWaitMs = setOutputDevices(__func__, mPrimaryOutput, rxDevices, true, delayMs);
      } else { // create RX path audio patch
@@ -1133,7 +1208,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
          // If the TX device is on the primary HW module but RX device is
          // on other HW module, SinkMetaData of telephony input should handle it
          // assuming the device uses audio HAL V5.0 and above
-@@ -868,7 +898,12 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
+@@ -868,7 +910,12 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
                  closeActiveClients(activeDesc);
              }
          }
@@ -1147,7 +1222,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
      } else {
          disconnectTelephonyAudioSource(mCallTxSourceClient);
      }
-@@ -878,6 +913,36 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
+@@ -878,6 +925,36 @@ status_t AudioPolicyManager::updateCallRoutingInternal(
      return NO_ERROR;
  }
  
@@ -1184,7 +1259,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
  bool AudioPolicyManager::isDeviceOfModule(
          const sp<DeviceDescriptor>& devDesc, const char *moduleId) const {
      sp<HwModule> module = mHwModules.getModuleFromName(moduleId);
-@@ -5988,7 +6053,7 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
+@@ -5988,7 +6065,7 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
                  // in config XML to reach the sink so that is can be declared as available.
                  audio_io_handle_t output = AUDIO_IO_HANDLE_NONE;
                  sp<SwAudioOutputDescriptor> outputDesc;
@@ -1193,7 +1268,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
                      // take care of dynamic routing for SwOutput selection,
                      audio_attributes_t attributes = sourceDesc->attributes();
                      audio_stream_type_t stream = sourceDesc->stream();
-@@ -6034,7 +6099,7 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
+@@ -6034,7 +6111,7 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
                      if (!secondarySourcePatch) {
                          sourceDesc->setSwOutput(outputDesc, closeOutput);
                      }
@@ -1202,7 +1277,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
                      // Same for "raw patches" aka created from createAudioPatch API
                      std::set<audio_io_handle_t> outputs =
                              getOutputsForDevices(DeviceVector(sinkDevice), mOutputs);
-@@ -6060,18 +6125,33 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
+@@ -6060,18 +6137,33 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
                  // - source and sink devices are on different HW modules OR
                  // - audio HAL version is < 3.0
                  // - audio HAL version is >= 3.0 but no route has been declared between devices
@@ -1239,7 +1314,7 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
                          sourceDesc->setUseSwBridge();
                      }
                      if (outputDesc != nullptr) {
-@@ -6079,7 +6159,8 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
+@@ -6079,7 +6171,8 @@ status_t AudioPolicyManager::createAudioPatchInternal(const struct audio_patch *
                          outputDesc->toAudioPortConfig(&srcMixPortConfig, nullptr);
                          // for volume control, we may need a valid stream
                          srcMixPortConfig.ext.mix.usecase.stream =
@@ -1249,6 +1324,26 @@ index 2b588eceec2d6b7a644ee5e1d8e8c39a27c3b368..18636aa6864222693b48e6774a6fcc02
                                      mEngine->getStreamTypeForAttributes(sourceDesc->attributes()) :
                                      AUDIO_STREAM_PATCH;
                          patchBuilder.addSource(srcMixPortConfig);
+@@ -7423,6 +7516,19 @@ void AudioPolicyManager::onNewAudioModulesAvailableInt(DeviceVector *newDevices)
+                 ALOGW("%s: Cannot open input stream for device %s for profile %s on hw module %s",
+                         __func__, availProfileDevices.toString().c_str(),
+                         inProfile->getTagName().c_str(), hwModule->getName());
++                // VELIQEN: some HALs (MediaTek) open the voice call capture only during a call.
++                // Keep a device the config loader kept for call recording (capture only) anyway.
++                for (const auto &device : availProfileDevices) {
++                    if (!device->isAttached() && device->isCaptureOnly()) {
++                        ALOGI("%s: keeping %s for call recording only", __func__,
++                                device->toString().c_str());
++                        device->attach(hwModule);
++                        device->importAudioPortAndPickAudioProfile(inProfile, true);
++                        mAvailableInputDevices.add(device);
++                        if (newDevices) newDevices->add(device);
++                        setEngineDeviceConnectionState(device, AUDIO_POLICY_DEVICE_STATE_AVAILABLE);
++                    }
++                }
+                 continue;
+             }
+             for (const auto &device : availProfileDevices) {
 diff --git a/services/audiopolicy/managerdefault/AudioPolicyManager.h b/services/audiopolicy/managerdefault/AudioPolicyManager.h
 index bdd656a28c4892ebfe952dde5cccafc33712bf8d..b3ba682e71961862d14e59bbce6dee4bd93324bb 100644
 --- a/services/audiopolicy/managerdefault/AudioPolicyManager.h
