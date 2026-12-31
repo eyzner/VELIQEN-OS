@@ -1,0 +1,18 @@
+[
+  {
+    "datetime": 1798732645,
+    "type": "unofficial",
+    "version": "26-12-31-ext4",
+    "files": [
+      {
+        "filename": "VELIQEN-26-12-31-ext4-microg-ext4-MAX_5-from-26-12-28B-ext4-ota.zip",
+        "sha256": "fc857085ee0c764563e8a24ec04ff63533b825ed7ac1a015bad148588e495330",
+        "size": 36038204,
+        "url": "https://github.com/eyzner/VELIQEN-OS/releases/download/26-12-31-ext4/VELIQEN-26-12-31-ext4-microg-ext4-MAX_5-from-26-12-28B-ext4-ota.zip",
+        "os_patch_level": "2026-12-01",
+        "os_sdk_level": 37,
+        "ota_property_files": "payload_metadata.bin:3650:184366,payload.bin:3650:36031325,payload_properties.txt:36035033:154,apex_info.pb:1860:1569,care_map.pb:3476:127,metadata:69:798,metadata.pb:935:877"
+      }
+    ]
+  }
+]
